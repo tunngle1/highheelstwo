@@ -37,6 +37,8 @@ import {
   hapticImpact,
   hapticNotification,
   hapticSelection,
+  playOnboardingExplosionHaptic,
+  startOnboardingPulse,
 } from '../utils/haptics';
 
 interface TelegramEntryProps {
@@ -331,6 +333,11 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   const [levelViewMode, setLevelViewMode] = useState<'result' | 'choose' | 'confirm'>('result');
   const [evaluatingLevel, setEvaluatingLevel] = useState(false);
   const [savingAssessment, setSavingAssessment] = useState(false);
+
+  useEffect(() => {
+    if (savingAssessment) return;
+    return startOnboardingPulse(step);
+  }, [step, savingAssessment]);
   const [evalError, setEvalError] = useState<string | null>(null);
 
   const [customPathNote, setCustomPathNote] = useState('');
@@ -469,7 +476,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       setSavingAssessment(false);
     }
 
-    hapticNotification('success');
+    playOnboardingExplosionHaptic();
     onComplete({
       directionId,
       selectedGoals: selectedGoals.length ? selectedGoals : [ONBOARDING_GOALS[0]],
