@@ -33,6 +33,11 @@ import { LevelOrganicStep } from './onboarding/LevelOrganicStep';
 import { SkillsOrganicStep } from './onboarding/SkillsOrganicStep';
 import { WelcomeOrganicStep } from './onboarding/WelcomeOrganicStep';
 import { SketchStar, SketchUnderline } from './Y2KDoodles';
+import {
+  hapticImpact,
+  hapticNotification,
+  hapticSelection,
+} from '../utils/haptics';
 
 interface TelegramEntryProps {
   onLoginExisting: () => void;
@@ -303,6 +308,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   }, [availableGoals]);
 
   const handleToggleDirection = (id: DirectionId) => {
+    hapticSelection();
     setSelectedDirections((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
@@ -363,18 +369,23 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   );
 
   const toggleGoal = (goal: string) => {
+    hapticSelection();
     setSelectedGoals((prev) =>
       prev.includes(goal) ? prev.filter((g) => g !== goal) : [...prev, goal]
     );
   };
 
   const handleRateSkill = (skillId: SkillId, value: number) => {
+    if (draftScores[skillId] !== value) {
+      hapticSelection();
+    }
     setEvalError(null);
     setDraftScores((prev) => ({ ...prev, [skillId]: value }));
   };
 
   const handleEvaluateLevel = async () => {
     if (!allSixRated) {
+      hapticNotification('warning');
       setEvalError(`Оцени все 6 навыков перед расчётом уровня (осталось: ${6 - ratedCount}).`);
       return;
     }
@@ -389,11 +400,13 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       setSelectedLevel(serverEval.calculated_level);
       setPendingManualLevel(null);
       setLevelViewMode('result');
+      hapticNotification('success');
       setStep(4);
     } catch {
       // Фолбэк на идентичный локальный модуль при сетевой ошибке
       const localEval = evaluateDancerLevel(inputs);
       if (!localEval.valid) {
+        hapticNotification('warning');
         setEvalError(localEval.error);
         setEvaluatingLevel(false);
         return;
@@ -402,6 +415,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       setSelectedLevel(localEval.calculated_level);
       setPendingManualLevel(null);
       setLevelViewMode('result');
+      hapticNotification('success');
       setStep(4);
     } finally {
       setEvaluatingLevel(false);
@@ -455,6 +469,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       setSavingAssessment(false);
     }
 
+    hapticNotification('success');
     onComplete({
       directionId,
       selectedGoals: selectedGoals.length ? selectedGoals : [ONBOARDING_GOALS[0]],
@@ -480,7 +495,10 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         cycleNumber={cycleNumber}
         canCancel={canCancel}
         onCancel={onCancel}
-        onStart={() => setStep(1)}
+        onStart={() => {
+          hapticImpact('light');
+          setStep(1);
+        }}
       />
     );
   }
@@ -495,8 +513,14 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
             stepIndexLabel="1/7"
             canCancel={canCancel}
             onToggleDirection={handleToggleDirection}
-            onBack={() => setStep(0)}
-            onNext={() => setStep(2)}
+            onBack={() => {
+              hapticImpact('soft');
+              setStep(0);
+            }}
+            onNext={() => {
+              hapticImpact('light');
+              setStep(2);
+            }}
             onCancel={onCancel}
             customPathNote={customPathNote}
             onChangeCustomPathNote={(note) => {
@@ -521,8 +545,14 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         stepIndexLabel="2/7"
         canCancel={canCancel}
         onToggleGoal={toggleGoal}
-        onBack={() => setStep(1)}
-        onNext={() => setStep(3)}
+        onBack={() => {
+          hapticImpact('soft');
+          setStep(1);
+        }}
+        onNext={() => {
+          hapticImpact('light');
+          setStep(3);
+        }}
         onCancel={onCancel}
       />
     );
@@ -543,11 +573,17 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         onRateSkill={handleRateSkill}
         onApplyOverride={
           initialScoresOverride
-            ? () => setDraftScores({ ...initialScoresOverride })
+            ? () => {
+                hapticSelection();
+                setDraftScores({ ...initialScoresOverride });
+              }
             : undefined
         }
         onEvaluate={handleEvaluateLevel}
-        onBack={() => setStep(2)}
+        onBack={() => {
+          hapticImpact('soft');
+          setStep(2);
+        }}
         onCancel={onCancel}
       />
     );
@@ -564,23 +600,36 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         stepIndexLabel="4/7"
         canCancel={canCancel}
         onConfirmCalculated={() => {
+          hapticImpact('light');
           setSelectedLevel(evaluation.calculated_level);
           setStep(5);
         }}
-        onOpenChoose={() => setLevelViewMode('choose')}
+        onOpenChoose={() => {
+          hapticSelection();
+          setLevelViewMode('choose');
+        }}
         onPickManualLevel={(lvl) => {
+          hapticSelection();
           setPendingManualLevel(lvl);
           setLevelViewMode('confirm');
         }}
         onConfirmManualLevel={() => {
           if (!pendingManualLevel) return;
+          hapticImpact('light');
           setSelectedLevel(pendingManualLevel);
           setLevelViewMode('result');
           setStep(5);
         }}
-        onBackToResult={() => setLevelViewMode('result')}
-        onBackToChoose={() => setLevelViewMode('choose')}
+        onBackToResult={() => {
+          hapticSelection();
+          setLevelViewMode('result');
+        }}
+        onBackToChoose={() => {
+          hapticSelection();
+          setLevelViewMode('choose');
+        }}
         onBack={() => {
+          hapticImpact('soft');
           if (levelViewMode === 'confirm') {
             setLevelViewMode('choose');
             return;
@@ -605,8 +654,14 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         stepIndexLabel="5/7"
         canCancel={canCancel}
         onChangeGoal={setGoal12Weeks}
-        onBack={() => setStep(4)}
-        onNext={() => setStep(6)}
+        onBack={() => {
+          hapticImpact('soft');
+          setStep(4);
+        }}
+        onNext={() => {
+          hapticImpact('light');
+          setStep(6);
+        }}
         onCancel={onCancel}
       />
     );
@@ -625,6 +680,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         stepIndexLabel="6/7"
         canCancel={canCancel}
         onToggleVideoInputs={() => {
+          hapticSelection();
           setShowVideoInputs((v) => !v);
           setVideoDeferred(false);
         }}
@@ -635,14 +691,19 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         }}
         onChangeVideoComment={setVideoComment}
         onProceedNow={() => {
+          hapticImpact('light');
           setVideoDeferred(false);
           setStep(7);
         }}
         onDeferVideo={() => {
+          hapticImpact('light');
           setVideoDeferred(true);
           setStep(7);
         }}
-        onBack={() => setStep(5)}
+        onBack={() => {
+          hapticImpact('soft');
+          setStep(5);
+        }}
         onCancel={onCancel}
       />
     );
@@ -660,7 +721,10 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         stepIndexLabel="7/7"
         canCancel={canCancel}
         onFinish={finalizeOnboarding}
-        onBack={() => setStep(6)}
+        onBack={() => {
+          hapticImpact('soft');
+          setStep(6);
+        }}
         onCancel={onCancel}
       />
     );

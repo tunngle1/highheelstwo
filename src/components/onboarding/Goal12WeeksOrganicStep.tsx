@@ -11,6 +11,7 @@ import {
   OrganicStepHeader,
   OrganicSvgDefs,
 } from './OrganicDesignKit';
+import { hapticSelection } from '../../utils/haptics';
 
 const TEMPLATE_RADII = [
   '26px 14px 26px 14px',
@@ -231,7 +232,10 @@ export const Goal12WeeksOrganicStep: React.FC<Goal12WeeksOrganicStepProps> = ({
                   key={tpl}
                   type="button"
                   whileTap={{ scale: 0.98 }}
-                  onClick={() => onChangeGoal(tpl)}
+                  onClick={() => {
+                    hapticSelection();
+                    onChangeGoal(tpl);
+                  }}
                   style={{ borderRadius: TEMPLATE_RADII[idx % TEMPLATE_RADII.length] }}
                   className={`flex min-h-[44px] w-full items-center justify-between gap-2.5 border-2 px-3.5 py-2 text-left text-[11.5px] font-extrabold transition-colors ${
                     active

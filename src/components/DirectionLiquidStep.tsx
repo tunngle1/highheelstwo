@@ -8,6 +8,7 @@ import {
   GlossyBlackDrop,
   OrganicSvgDefs,
 } from './onboarding/OrganicDesignKit';
+import { hapticSelection } from '../utils/haptics';
 
 interface DirectionLiquidStepProps {
   selectedDirections: DirectionId[];
@@ -471,10 +472,14 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
         {/* ==================== LAYER 5: «ИЛИ ВЫБЕРИ СВОЙ ПУТЬ» ON BOTTOM-LEFT BLACK LIQUID WAVE ==================== */}
         <g transform="translate(22, 748)">
           <motion.g
-            onClick={() => setShowCustomPathSheet(true)}
+            onClick={() => {
+              hapticSelection();
+              setShowCustomPathSheet(true);
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
+                hapticSelection();
                 setShowCustomPathSheet(true);
               }
             }}
