@@ -140,8 +140,8 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
         <path
           d="M -60 -50
              L 326 -50
-             C 304 24, 272 108, 224 164
-             C 172 224, 64 236, -60 218 Z"
+             C 304 44, 272 152, 224 214
+             C 172 280, 64 294, -60 278 Z"
           fill="url(#hhc-s3-black-gloss)"
         />
         <path
@@ -200,7 +200,7 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
             <br />
             <span className="text-[#F72585]">УРОВЕНЬ</span>
           </h1>
-          <p className="mt-1.5 text-[11.5px] font-semibold leading-snug text-[#F5DDE7]/90">
+          <p className="mt-1.5 rounded-2xl bg-[#080808]/82 px-3 py-2 text-[11.5px] font-semibold leading-snug text-[#F7F0F2]">
             Нам важно понять, на каком этапе твоего танцевального пути ты находишься. Оцени каждый
             навык максимально честно.
           </p>

@@ -71,7 +71,7 @@ export const TelegramEntryScreen: React.FC<TelegramEntryProps> = ({
         />
 
         {/* Top header with stacked logo + pink Y2K star */}
-        <div className="relative z-10 flex items-start justify-between px-6 pt-7">
+        <div className="relative z-10 flex items-start justify-between px-6 pt-safe sm:pt-7">
           <div className="font-display text-[22px] leading-[0.88] uppercase text-white">
             HIGH
             <br />
@@ -181,7 +181,7 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
 }) => {
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-[#120F10] sm:p-6">
-      <div className="relative flex min-h-[100dvh] w-full max-w-[430px] flex-col justify-between overflow-hidden bg-[#0D090B] px-6 py-8 text-white sm:min-h-[780px] sm:rounded-[36px] sm:border sm:border-white/10">
+      <div className="relative flex min-h-[100dvh] w-full max-w-[430px] flex-col justify-between overflow-hidden bg-[#0D090B] px-6 py-8 pt-safe pb-safe text-white sm:min-h-[780px] sm:rounded-[36px] sm:border sm:border-white/10">
         <img
           src="/assets/onboarding/pink_heels_stage.jpg"
           alt="High Heels Club"

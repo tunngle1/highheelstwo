@@ -144,8 +144,11 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#F7F3F2] text-[#111111]">
       {/* Sticky Top Header matching the exact reference screen */}
-      <header className="sticky top-0 z-30 h-[58px] bg-[#F7F3F2]/95 backdrop-blur-md">
-        <div className="mx-auto flex h-full max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
+      <header
+        className="sticky top-0 z-30 bg-[#F7F3F2]/95 backdrop-blur-md"
+        style={{ paddingTop: 'var(--hhc-top-inset, env(safe-area-inset-top, 0px))' }}
+      >
+        <div className="mx-auto flex h-[58px] max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
           {/* Left: Hamburger menu button */}
           <div className="flex items-center gap-3 shrink-0">
             <button

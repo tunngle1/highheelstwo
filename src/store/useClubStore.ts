@@ -42,6 +42,11 @@ declare global {
         expand: () => void;
         disableVerticalSwipes?: () => void;
         isVerticalSwipesEnabled?: boolean;
+        isFullscreen?: boolean;
+        safeAreaInset?: { top: number; bottom: number; left: number; right: number };
+        contentSafeAreaInset?: { top: number; bottom: number; left: number; right: number };
+        onEvent?: (eventType: string, callback: () => void) => void;
+        offEvent?: (eventType: string, callback: () => void) => void;
         setHeaderColor?: (color: string) => void;
         setBackgroundColor?: (color: string) => void;
         HapticFeedback?: {
@@ -349,16 +354,52 @@ export function useClubStore() {
     return demo;
   });
 
-  // Инициализация Telegram WebApp SDK
+  // Инициализация Telegram WebApp SDK и синхронизация fullscreen safe-area отступов
   useEffect(() => {
     const tg = window.Telegram?.WebApp;
-    if (tg) {
-      tg.ready();
-      tg.expand();
-      tg.disableVerticalSwipes?.();
-      tg.setHeaderColor?.('#F7F3F2');
-      tg.setBackgroundColor?.('#F7F3F2');
-    }
+    if (!tg) return;
+
+    tg.ready();
+    tg.expand();
+    tg.disableVerticalSwipes?.();
+    tg.setHeaderColor?.('#F7F3F2');
+    tg.setBackgroundColor?.('#F7F3F2');
+
+    const syncSafeAreas = () => {
+      const safeTop = tg.safeAreaInset?.top ?? 0;
+      const contentTop = tg.contentSafeAreaInset?.top ?? (tg.isFullscreen ? 46 : 0);
+      const totalTop = safeTop + contentTop;
+
+      const safeBottom = tg.safeAreaInset?.bottom ?? 0;
+      const contentBottom = tg.contentSafeAreaInset?.bottom ?? 0;
+      const totalBottom = safeBottom + contentBottom;
+
+      const rootStyle = document.documentElement.style;
+      if (totalTop > 0) {
+        rootStyle.setProperty('--hhc-top-inset', `${totalTop}px`);
+      } else {
+        rootStyle.removeProperty('--hhc-top-inset');
+      }
+
+      if (totalBottom > 0) {
+        rootStyle.setProperty('--hhc-bottom-inset', `${totalBottom}px`);
+      } else {
+        rootStyle.removeProperty('--hhc-bottom-inset');
+      }
+    };
+
+    syncSafeAreas();
+    tg.onEvent?.('safeAreaChanged', syncSafeAreas);
+    tg.onEvent?.('contentSafeAreaChanged', syncSafeAreas);
+    tg.onEvent?.('fullscreenChanged', syncSafeAreas);
+    tg.onEvent?.('viewportChanged', syncSafeAreas);
+
+    return () => {
+      tg.offEvent?.('safeAreaChanged', syncSafeAreas);
+      tg.offEvent?.('contentSafeAreaChanged', syncSafeAreas);
+      tg.offEvent?.('fullscreenChanged', syncSafeAreas);
+      tg.offEvent?.('viewportChanged', syncSafeAreas);
+    };
   }, []);
 
   // Автосохранение при каждом изменении
