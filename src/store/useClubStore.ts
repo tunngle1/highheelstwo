@@ -47,6 +47,12 @@ declare global {
         contentSafeAreaInset?: { top: number; bottom: number; left: number; right: number };
         onEvent?: (eventType: string, callback: () => void) => void;
         offEvent?: (eventType: string, callback: () => void) => void;
+        BackButton?: {
+          show: () => void;
+          hide: () => void;
+          onClick: (cb: () => void) => void;
+          offClick: (cb: () => void) => void;
+        };
         setHeaderColor?: (color: string) => void;
         setBackgroundColor?: (color: string) => void;
         HapticFeedback?: {
@@ -374,7 +380,17 @@ export function useClubStore() {
       const contentBottom = tg.contentSafeAreaInset?.bottom ?? 0;
       const totalBottom = safeBottom + contentBottom;
 
-      const rootStyle = document.documentElement.style;
+      const root = document.documentElement;
+      const rootStyle = root.style;
+
+      root.dataset.tgFullscreen = tg.isFullscreen ? 'true' : 'false';
+
+      if (safeTop > 0) {
+        rootStyle.setProperty('--hhc-status-top', `${safeTop}px`);
+      } else {
+        rootStyle.removeProperty('--hhc-status-top');
+      }
+
       if (totalTop > 0) {
         rootStyle.setProperty('--hhc-top-inset', `${totalTop}px`);
       } else {

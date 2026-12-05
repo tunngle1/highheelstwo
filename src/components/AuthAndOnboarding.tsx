@@ -329,6 +329,38 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   const [selectedLevel, setSelectedLevel] = useState<DifficultyLevel | null>(null);
   const [pendingManualLevel, setPendingManualLevel] = useState<DifficultyLevel | null>(null);
   const [levelViewMode, setLevelViewMode] = useState<'result' | 'choose' | 'confirm'>('result');
+
+  useEffect(() => {
+    const backBtn = window.Telegram?.WebApp?.BackButton;
+    if (!backBtn) return;
+
+    if (step === 0) {
+      backBtn.hide();
+      return;
+    }
+
+    const handleTgBack = () => {
+      hapticImpact('light');
+      if (step === 4) {
+        if (levelViewMode === 'confirm') {
+          setLevelViewMode('choose');
+          return;
+        }
+        if (levelViewMode === 'choose') {
+          setLevelViewMode('result');
+          return;
+        }
+      }
+      setStep((s) => Math.max(0, s - 1));
+    };
+
+    backBtn.show();
+    backBtn.onClick(handleTgBack);
+    return () => {
+      backBtn.offClick(handleTgBack);
+      backBtn.hide();
+    };
+  }, [step, levelViewMode]);
   const [evaluatingLevel, setEvaluatingLevel] = useState(false);
   const [savingAssessment, setSavingAssessment] = useState(false);
   const [evalError, setEvalError] = useState<string | null>(null);

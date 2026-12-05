@@ -538,7 +538,7 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
 
       {/* ==================== TOP OVERLAY: LOGO, BACK, STEP COUNTER, HEADLINE (OVER ORGANIC CANVAS) ==================== */}
       <div className="pointer-events-none relative z-20 px-5 pt-safe sm:pt-5">
-        <div className="flex items-start justify-between">
+        <div className="tg-non-fullscreen-only flex items-start justify-between">
           <div className="pointer-events-auto flex items-start gap-2.5">
             <button
               type="button"
@@ -571,6 +571,18 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
                 <X className="h-4 w-4" />
               </button>
             )}
+          </div>
+        </div>
+
+        {/* Полноэкранный режим Telegram: компактная пилюля по центру между кнопками TG */}
+        <div className="tg-fullscreen-only flex h-[38px] items-center justify-center px-[104px]">
+          <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-[#F7F0F2]/85 px-3.5 py-1.5 text-[#080808]">
+            <span className="font-display text-[13px] leading-none tracking-[0.02em] uppercase whitespace-nowrap">
+              HIGH HEELS CLUB
+            </span>
+            <span className="font-mono text-[12px] font-extrabold text-[#F72585] tabular-nums">
+              {stepIndexLabel}
+            </span>
           </div>
         </div>
 

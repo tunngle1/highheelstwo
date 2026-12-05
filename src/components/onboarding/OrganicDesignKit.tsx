@@ -184,59 +184,82 @@ export const OrganicStepHeader: React.FC<OrganicStepHeaderProps> = ({
   const isLightCounter = counterTone === 'light';
 
   return (
-    <div className="pointer-events-none relative z-20 flex items-start justify-between px-5 pt-safe sm:pt-5">
-      <div className="pointer-events-auto flex items-start gap-2.5">
-        {showBack && onBack && (
-          <button
-            type="button"
-            onClick={onBack}
-            className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors ${
-              isLightLogo
-                ? 'bg-[#F7F0F2]/20 text-[#F7F0F2] hover:bg-[#F7F0F2]/28'
-                : 'bg-[#080808]/12 text-[#080808] hover:bg-[#080808]/18'
+    <div className="pointer-events-none relative z-20 px-5 pt-safe sm:pt-5">
+      {/* Обычный режим / десктоп: слева Назад + логотип, справа счётчик */}
+      <div className="tg-non-fullscreen-only flex items-start justify-between">
+        <div className="pointer-events-auto flex items-start gap-2.5">
+          {showBack && onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors ${
+                isLightLogo
+                  ? 'bg-[#F7F0F2]/20 text-[#F7F0F2] hover:bg-[#F7F0F2]/28'
+                  : 'bg-[#080808]/12 text-[#080808] hover:bg-[#080808]/18'
+              }`}
+              aria-label="Вернуться назад"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+          )}
+          <div
+            className={`font-display text-[19px] leading-[0.86] tracking-[-0.02em] uppercase sm:text-[21px] ${
+              isLightLogo ? 'text-[#F7F0F2]' : 'text-[#080808]'
             }`}
-            aria-label="Вернуться назад"
           >
-            <ArrowLeft className="h-4 w-4" />
-          </button>
-        )}
-        <div
-          className={`font-display text-[19px] leading-[0.86] tracking-[-0.02em] uppercase sm:text-[21px] ${
-            isLightLogo ? 'text-[#F7F0F2]' : 'text-[#080808]'
-          }`}
-        >
-          HIGH
-          <br />
-          HEELS
-          <br />
-          CLUB
+            HIGH
+            <br />
+            HEELS
+            <br />
+            CLUB
+          </div>
+        </div>
+
+        <div className="pointer-events-auto flex items-center gap-2 pt-1">
+          {stepIndexLabel && (
+            <span
+              className={`font-mono text-[15px] font-extrabold tabular-nums ${
+                isLightCounter ? 'text-[#F7F0F2]' : 'text-[#080808]'
+              }`}
+            >
+              {stepIndexLabel}
+            </span>
+          )}
+          {canCancel && onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+                isLightCounter
+                  ? 'bg-[#F7F0F2]/16 text-[#F7F0F2] hover:bg-[#F7F0F2]/26'
+                  : 'bg-[#080808]/10 text-[#080808] hover:bg-[#080808]/18'
+              }`}
+              aria-label="Закрыть онбординг"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="pointer-events-auto flex items-center gap-2 pt-1">
-        {stepIndexLabel && (
-          <span
-            className={`font-mono text-[15px] font-extrabold tabular-nums ${
-              isLightCounter ? 'text-[#F7F0F2]' : 'text-[#080808]'
-            }`}
-          >
-            {stepIndexLabel}
+      {/* Полноэкранный режим Telegram: логотип и счётчик по центру между системными кнопками TG */}
+      <div className="tg-fullscreen-only flex h-[38px] items-center justify-center px-[104px]">
+        <div
+          className={`pointer-events-auto inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 ${
+            isLightLogo
+              ? 'bg-[#080808]/55 text-[#F7F0F2]'
+              : 'bg-[#F7F0F2]/85 text-[#080808]'
+          }`}
+        >
+          <span className="font-display text-[13px] leading-none tracking-[0.02em] uppercase whitespace-nowrap">
+            HIGH HEELS CLUB
           </span>
-        )}
-        {canCancel && onCancel && (
-          <button
-            type="button"
-            onClick={onCancel}
-            className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
-              isLightCounter
-                ? 'bg-[#F7F0F2]/16 text-[#F7F0F2] hover:bg-[#F7F0F2]/26'
-                : 'bg-[#080808]/10 text-[#080808] hover:bg-[#080808]/18'
-            }`}
-            aria-label="Закрыть онбординг"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        )}
+          {stepIndexLabel && (
+            <span className="font-mono text-[12px] font-extrabold text-[#F72585] tabular-nums">
+              {stepIndexLabel}
+            </span>
+          )}
+        </div>
       </div>
     </div>
   );
