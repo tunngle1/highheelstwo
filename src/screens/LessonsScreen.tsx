@@ -45,11 +45,17 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
       {/* Header */}
       <div>
         <p className="text-xs font-semibold text-[#777174]">
-          Единая библиотека Кристины · 6 направлений × 3 уровня · Пополняется
+          Единая библиотека Кристины · 6 навыков × 3 уровня · Пополняется
         </p>
         <h1 className="font-display mt-1 text-2xl uppercase text-[#111111] sm:text-4xl">
           УРОКИ И БИБЛИОТЕКА
         </h1>
+        {state.route?.isPreliminary && (
+          <p className="mt-2 rounded-xl border border-[#F20A83]/25 bg-[#FAF2F5] px-3.5 py-2 text-xs font-semibold text-[#111111]">
+            Пока куратор проверяет стартовую видео-диагностику, тебе полностью открыт пул базовых
+            уроков (<span className="text-[#F20A83]">Level 1 · База</span>).
+          </p>
+        )}
       </div>
 
       {/* Scope segmented switch: Assigned Route vs Full Library vs Saved */}
@@ -221,6 +227,14 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
                   <div>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#777174]">
                       <span className="font-bold text-[#111111]">{lesson.levelLabel}</span>
+                      {lesson.level === 1 && state.route?.isPreliminary && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="rounded-full bg-[#3D8B68]/15 px-2 py-0.5 text-[10px] font-bold text-[#3D8B68]">
+                            Базовый пул
+                          </span>
+                        </>
+                      )}
                       {weeks.length > 0 && (
                         <>
                           <span aria-hidden="true">·</span>

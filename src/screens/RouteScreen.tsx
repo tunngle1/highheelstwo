@@ -11,6 +11,7 @@ import {
 import { getStatusLabel } from '../components/LessonDetailModal';
 import { LESSON_MAP, SKILL_MAP } from '../data/lessons';
 import { DANCER_LEVELS } from '../engine/levelEngine';
+import { getBaseStarterLessons } from '../engine/routeEngine';
 import { MemberState } from '../types/club';
 
 interface RouteScreenProps {
@@ -48,6 +49,8 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   const diagnosticSubmissions = submissions.filter((s) => s.type === 'diagnostic');
   const latestDiag = diagnosticSubmissions[0];
   const diagStatus = getStatusLabel(latestDiag?.status ?? 'not_submitted');
+  const baseStarterLessons = getBaseStarterLessons();
+  const isPreliminaryRoute = route.isPreliminary ?? latestDiag?.status !== 'approved';
 
   const handleDiagSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,12 +74,25 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold text-[#777174]">
-            Цикл #{route.cycleNumber} · Модель {route.algorithmVersion} · {route.startedAt} —{' '}
-            {route.targetEndDate}
+            Цикл #{route.cycleNumber} · Ориентир: 6 уроков / мес (18 за 12 нед.) ·{' '}
+            {route.startedAt} — {route.targetEndDate}
           </p>
-          <h1 className="font-display mt-1 text-2xl uppercase text-[#111111] sm:text-4xl">
-            ПЕРСОНАЛЬНЫЙ МАРШРУТ
-          </h1>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <h1 className="font-display text-2xl uppercase text-[#111111] sm:text-4xl">
+              ПЕРСОНАЛЬНЫЙ МАРШРУТ
+            </h1>
+            <span
+              className={`rounded-full px-3 py-1 text-[11px] font-bold ${
+                isPreliminaryRoute
+                  ? 'bg-[#F4A6C8]/35 text-[#111111]'
+                  : 'bg-[#3D8B68]/15 text-[#3D8B68]'
+              }`}
+            >
+              {isPreliminaryRoute
+                ? 'Предварительный (по самооценке)'
+                : 'Подтверждён куратором по видео'}
+            </span>
+          </div>
         </div>
         <button
           type="button"
@@ -145,6 +161,38 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
           <span className={`text-xs font-bold ${diagStatus.colorClass}`}>{diagStatus.text}</span>
         </div>
 
+        {isPreliminaryRoute && (
+          <div className="mt-3 rounded-2xl border border-[#F20A83]/25 bg-[#FAF2F5] p-3.5 text-xs">
+            <p className="font-bold text-[#111111]">
+              Стартовый пул базовых уроков (доступно пока ждёшь диагностику)
+            </p>
+            <p className="mt-0.5 text-[#777174]">
+              Куратор посмотрит видео и скорректирует план, а базовые уроки Level 1 открыты уже
+              сейчас:
+            </p>
+            <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {baseStarterLessons.map((lesson) => (
+                <button
+                  key={lesson.id}
+                  type="button"
+                  onClick={() => onOpenLesson(lesson.id)}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-[#E7DFE2] bg-white px-3 py-2 text-left transition-colors hover:border-[#F20A83]"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-[11px] font-bold text-[#111111]">
+                      {lesson.issueCode} · {lesson.title}
+                    </p>
+                    <p className="text-[10px] text-[#777174]">
+                      {SKILL_MAP[lesson.skillId].shortName} · {lesson.durationMinutes} мин
+                    </p>
+                  </div>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[#F20A83]" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {latestDiag ? (
           <div className="mt-3 space-y-2.5 text-xs">
             <p className="text-[#777174]">
@@ -171,8 +219,8 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
         ) : (
           <div className="mt-2.5">
             <p className="text-xs leading-relaxed text-[#777174]">
-              Ты выбрала отправить стартовое видео позже. Загрузи 30–60 секунд танца, когда будешь
-              готова — куратор проверит базу и при необходимости скорректирует приоритеты.
+              Ты выбрала отправить стартовое видео позже. Загрузи 1–1,5 минуты танца, когда будешь
+              готова — куратор оценит фактические навыки и при необходимости скорректирует маршрут.
             </p>
             {!showDiagForm && (
               <button

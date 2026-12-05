@@ -98,7 +98,10 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
             <MessageCircle className="h-5 w-5 shrink-0 text-[#F4A6C8]" />
             <div>
               <p className="text-sm font-bold">Свой кураторский чат</p>
-              <p className="text-xs text-white/70">Куратор {user.curatorName} · вопросы и разборы</p>
+              <p className="text-xs text-white/70">
+                {user.curatorName}
+                {user.curatorGroupLabel ? ` · ${user.curatorGroupLabel}` : ''}
+              </p>
             </div>
           </div>
           <ExternalLink className="h-4 w-4 shrink-0 opacity-75" />
@@ -126,7 +129,7 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
         {[
           { id: 'events' as const, label: 'События' },
           { id: 'community' as const, label: 'Сообщество' },
-          { id: 'media' as const, label: 'Подкасты и эфиры' },
+          { id: 'media' as const, label: 'Записи эфиров и подкасты' },
           { id: 'explore' as const, label: 'Вдохновение' },
         ].map((t) => (
           <button
@@ -147,6 +150,10 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
       {/* ==================== TAB 1: EVENTS ==================== */}
       {subTab === 'events' && (
         <div className="space-y-4">
+          <div className="rounded-2xl border border-[#E7DFE2] bg-white px-4 py-3 text-xs text-[#777174]">
+            Прямые эфиры и Zoom-разборы проходят на внешней площадке, а их записи загружаются в
+            раздел «Записи эфиров и подкасты».
+          </div>
           {/* Horizontal date selector from JSON spec */}
           <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
             <button
@@ -407,8 +414,8 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
       {subTab === 'media' && (
         <div className="space-y-4">
           <p className="text-xs text-[#777174]">
-            Подкасты Кристины, записи живых эфиров и дополнительные уроки пополняются по мере выхода
-            новых выпусков.
+            Эфиры проходят на внешней площадке (Telegram / Zoom), а записи, подкасты и доп.
+            материалы загружаются сюда в библиотеку клуба по мере выхода.
           </p>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

@@ -134,6 +134,7 @@ export interface CuratorRouteOverride {
   note: string;
   priorityOrder: SkillId[];
   levelOverrides: Partial<Record<SkillId, DifficultyLevel>>;
+  diagnosticScores?: Record<SkillId, number>;
 }
 
 export interface PersonalRoute {
@@ -142,6 +143,8 @@ export interface PersonalRoute {
   targetEndDate: string;
   currentWeek: number;
   baseLevel: DifficultyLevel;
+  isPreliminary?: boolean;
+  curatorDiagnosticScores?: Record<SkillId, number>;
   gapCompensatedSkills: SkillId[];
   prioritySkills: SkillId[];
   recommendedLevels: Record<SkillId, DifficultyLevel>;
@@ -263,6 +266,26 @@ export interface ClubNotification {
   targetTab?: TabId;
 }
 
+export interface CuratorRosterItem {
+  id: string;
+  level: DifficultyLevel;
+  name: string;
+  handle: string;
+  groupLabel: string;
+  chatLink: string;
+  capacity: number;
+  scaleCapacity: number;
+  assignedMembers: number;
+  activeMembers: number;
+  incomingChecks: number;
+  reviewedChecks: number;
+  pendingDiagnostics: number;
+  pendingPractices: number;
+  avgFeedbackHours: number;
+  overdueCount: number;
+  slaHours: number;
+}
+
 export interface TelegramUserProfile {
   telegramId: string;
   username: string;
@@ -275,6 +298,7 @@ export interface TelegramUserProfile {
   subscriptionValidUntil: string;
   curatorName: string;
   curatorHandle: string;
+  curatorGroupLabel?: string;
   curatorChatLink: string;
   communityChatLink: string;
 }

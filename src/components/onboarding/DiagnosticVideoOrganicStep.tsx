@@ -199,8 +199,9 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
             </span>
           </h1>
           <p className="mt-2.5 rounded-2xl bg-[#080808]/78 px-3 py-2 text-[12.5px] font-semibold leading-snug text-[#F7F0F2]">
-            Отправь короткое видео (30–60 сек), чтобы куратор {curatorName} точнее настроил твой
-            12-недельный маршрут.
+            Отправь короткое видео (1–1,5 минуты), чтобы куратор {curatorName} оценила базу и
+            скорректировала твой 12-недельный маршрут. Пока ждёшь разбор — уже открыты базовые
+            уроки.
           </p>
         </div>
 
@@ -229,7 +230,7 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-[14px] font-extrabold leading-tight text-[#080808]">
-                Отправь стартовое видео (30–60 сек)
+                Отправь стартовое видео (1–1,5 мин)
               </p>
               <p className="mt-0.5 text-xs font-semibold text-[#080808]/60">
                 {videoFileName

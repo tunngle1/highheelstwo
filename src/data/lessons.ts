@@ -1,4 +1,4 @@
-import { DirectionOption, Lesson, SkillId, SkillMeta } from '../types/club';
+import { DirectionId, DirectionOption, Lesson, SkillId, SkillMeta } from '../types/club';
 
 export const SKILLS: SkillMeta[] = [
   {
@@ -109,14 +109,62 @@ export const DIRECTIONS: DirectionOption[] = [
   },
 ];
 
+export const DIRECTION_GOALS: Record<DirectionId, string[]> = {
+  heels_base: [
+    'Чувствовать уверенный баланс на каблуках 9–11 см',
+    'Поставить чистый шаг без завала стопы и боли в коленях',
+    'Укрепить корпус, голеностоп и опору для устойчивости',
+    'Убрать зажимы и скованность в начале пути',
+    'Освоить базовые элементы для перехода к связкам',
+  ],
+  stage_choreo: [
+    'Снять красивое сольное видео на камеру',
+    'Точнее попадать в музыкальные акценты и паузы',
+    'Удерживать уверенный взгляд и сценическую подачу',
+    'Собирать чистые хореографические связки в темпе трека',
+    'Перестать теряться при съёмке и оценке со стороны',
+  ],
+  sensual_flow: [
+    'Сделать движения мягкими, плавными и женственными',
+    'Освоить красивые волны корпусом, работу кистей и партер',
+    'Научиться чувственно проживать музыку и паузы',
+    'Раскрыть пластику и гибкость без резких зажимов',
+    'Почувствовать лёгкость и уверенность в своём теле',
+  ],
+  freestyle_freedom: [
+    'Научиться свободно импровизировать под любимые треки',
+    'Перестать зажиматься и бояться оценки в фристайле',
+    'Слышать текстуры, синкопы и переходы незнакомого трека',
+    'Создавать авторские связки на лету без заучивания',
+    'Танцевать свободно дома и в зале без страха ошибки',
+  ],
+};
+
+export function getGoalsForDirections(directionIds: DirectionId[]): string[] {
+  const validIds = directionIds.filter((id) => Boolean(DIRECTION_GOALS[id]));
+  if (validIds.length === 0) return DIRECTION_GOALS.stage_choreo;
+  if (validIds.length === 1) return DIRECTION_GOALS[validIds[0]];
+
+  const seen = new Set<string>();
+  const result: string[] = [];
+  const maxLen = Math.max(...validIds.map((id) => DIRECTION_GOALS[id].length));
+  for (let i = 0; i < maxLen && result.length < 6; i++) {
+    for (const id of validIds) {
+      const goal = DIRECTION_GOALS[id][i];
+      if (goal && !seen.has(goal)) {
+        seen.add(goal);
+        result.push(goal);
+        if (result.length >= 6) break;
+      }
+    }
+  }
+  return result;
+}
+
 export const ONBOARDING_GOALS: string[] = [
+  ...DIRECTION_GOALS.stage_choreo,
   'Чувствовать уверенный баланс на каблуках 9–11 см',
-  'Снять красивое сольное видео на камеру',
-  'Перестать зажиматься и бояться оценки',
-  'Точнее попадать в музыкальные акценты и паузы',
   'Сделать движения мягкими, плавными и женственными',
-  'Укрепить корпус и ноги для сложных элементов',
-  'Научиться свободно импровизировать под любимые треки',
 ];
 
 export const GOAL_12_WEEKS_TEMPLATES: string[] = [

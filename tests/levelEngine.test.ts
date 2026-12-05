@@ -5,7 +5,8 @@ import {
   DEFAULT_LEVEL_THRESHOLDS,
   evaluateDancerLevel,
 } from '../src/engine/levelEngine.ts';
-import { generatePersonalRoute } from '../src/engine/routeEngine.ts';
+import { generatePersonalRoute, getBaseStarterLessons } from '../src/engine/routeEngine.ts';
+import { getGoalsForDirections } from '../src/data/lessons.ts';
 
 function runTest(name: string, fn: () => void) {
   fn();
@@ -182,6 +183,43 @@ runTest('Уровень ПРОФИ (3) при музыкальности 3 ба�
   assert.ok(route.recommendedLevels.musicality <= 2);
   // В 1-й неделе назначен урок по музыкальности
   assert.equal(route.weeks[0].focusSkillId, 'musicality');
+});
+
+// 7. Ориентир ТЗ — 6 рекомендованных уроков в месяц и стартовый пул базовых уроков
+runTest('Маршрут ориентирован на 6 рекомендованных уроков в месяц (не более 6 за 4 недели)', () => {
+  const route = generatePersonalRoute({
+    directionId: 'stage_choreo',
+    selectedLevel: 2,
+    scores: {
+      technique: 4,
+      musicality: 5,
+      plasticity: 5,
+      strength: 4,
+      expression: 6,
+      improvisation: 4,
+    },
+  });
+
+  const month1Lessons = route.weeks.slice(0, 4).reduce((s, w) => s + w.assignedLessonIds.length, 0);
+  const month2Lessons = route.weeks.slice(4, 8).reduce((s, w) => s + w.assignedLessonIds.length, 0);
+  const month3Lessons = route.weeks.slice(8, 12).reduce((s, w) => s + w.assignedLessonIds.length, 0);
+  assert.ok(month1Lessons <= 6 && month1Lessons >= 4);
+  assert.ok(month2Lessons <= 6 && month2Lessons >= 4);
+  assert.ok(month3Lessons <= 6 && month3Lessons >= 4);
+  assert.equal(route.isPreliminary, true);
+
+  const starter = getBaseStarterLessons();
+  assert.equal(starter.length, 6);
+  assert.ok(starter.every((l) => l.level === 1));
+});
+
+// 8. Цели в онбординге зависят от выбранного направления
+runTest('Варианты целей в онбординге зависят от выбранного направления', () => {
+  const baseGoals = getGoalsForDirections(['heels_base']);
+  const freestyleGoals = getGoalsForDirections(['freestyle_freedom']);
+  assert.ok(baseGoals.length >= 4);
+  assert.ok(freestyleGoals.length >= 4);
+  assert.notDeepEqual(baseGoals, freestyleGoals);
 });
 
 console.log('ALL LEVEL ENGINE & ROUTE INTEGRATION TESTS PASSED');

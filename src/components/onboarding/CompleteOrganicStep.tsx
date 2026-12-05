@@ -187,7 +187,7 @@ export const CompleteOrganicStep: React.FC<CompleteOrganicStepProps> = ({
             ТЫ В КЛУБЕ!
           </h1>
           <p className="mt-1.5 text-[13.5px] font-extrabold leading-snug text-[#080808]/90">
-            Твой персональный маршрут на 12 недель уже готов.
+            Твой предварительный маршрут на 12 недель готов (6 уроков/мес).
           </p>
         </motion.div>
       </div>
@@ -231,8 +231,8 @@ export const CompleteOrganicStep: React.FC<CompleteOrganicStepProps> = ({
 
           <p className="mt-1.5 text-[11px] font-medium text-[#F5DDE7]/75">
             {videoDeferred
-              ? 'Стартовое видео можно загрузить позже в разделе «Маршрут».'
-              : 'Стартовое видео передано куратору на диагностику.'}
+              ? 'Базовые уроки уже открыты! Стартовое видео для диагностики можно загрузить позже в разделе «Маршрут».'
+              : 'Стартовое видео передано куратору на диагностику. Пока ждёшь разбор, уже открыты базовые уроки.'}
           </p>
         </motion.div>
 

@@ -1,7 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Lock } from 'lucide-react';
 import { evaluateLevelOnServer, saveMemberAssessmentOnServer } from '../api/levelApi';
-import { GOAL_12_WEEKS_TEMPLATES, ONBOARDING_GOALS, SKILLS } from '../data/lessons';
+import {
+  DIRECTIONS,
+  getGoalsForDirections,
+  GOAL_12_WEEKS_TEMPLATES,
+  ONBOARDING_GOALS,
+  SKILLS,
+} from '../data/lessons';
 import {
   buildDancerLevelAssessment,
   evaluateDancerLevel,
@@ -277,10 +283,24 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   }, [step]);
   const [selectedDirections, setSelectedDirections] = useState<DirectionId[]>(['stage_choreo']);
   const directionId: DirectionId = selectedDirections[0] ?? 'stage_choreo';
-  const [selectedGoals, setSelectedGoals] = useState<string[]>([
-    ONBOARDING_GOALS[0],
-    ONBOARDING_GOALS[1],
-  ]);
+  const availableGoals = useMemo(
+    () => getGoalsForDirections(selectedDirections),
+    [selectedDirections]
+  );
+  const directionTitle = useMemo(
+    () => DIRECTIONS.find((d) => d.id === directionId)?.title ?? '',
+    [directionId]
+  );
+  const [selectedGoals, setSelectedGoals] = useState<string[]>(() =>
+    getGoalsForDirections(['stage_choreo']).slice(0, 2)
+  );
+
+  useEffect(() => {
+    setSelectedGoals((prev) => {
+      const valid = prev.filter((g) => availableGoals.includes(g));
+      return valid.length > 0 ? valid : availableGoals.slice(0, 2);
+    });
+  }, [availableGoals]);
 
   const handleToggleDirection = (id: DirectionId) => {
     setSelectedDirections((prev) =>
@@ -496,6 +516,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     return (
       <GoalsOrganicStep
         selectedGoals={selectedGoals}
+        availableGoals={availableGoals}
+        directionTitle={directionTitle}
         stepIndexLabel="2/7"
         canCancel={canCancel}
         onToggleGoal={toggleGoal}

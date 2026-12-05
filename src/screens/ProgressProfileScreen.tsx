@@ -154,6 +154,7 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
               </h1>
               <p className="text-xs text-white/70">
                 {user.username} · Куратор: {user.curatorName}
+                {user.curatorGroupLabel ? ` (${user.curatorGroupLabel})` : ''}
               </p>
             </div>
           </div>
@@ -383,6 +384,7 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
           </h2>
           <p className="mt-1 text-xs text-[#777174]">
             Сравнение стартовой анкеты и подтверждённого результата цикла #{route.cycleNumber}.
+            Твой прогресс виден только тебе и куратору.
           </p>
           <div className="mt-4 flex justify-center">
             <SkillRadar

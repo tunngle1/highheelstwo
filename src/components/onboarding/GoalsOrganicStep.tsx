@@ -12,6 +12,8 @@ import {
 
 interface GoalsOrganicStepProps {
   selectedGoals: string[];
+  availableGoals?: string[];
+  directionTitle?: string;
   stepIndexLabel: string;
   canCancel?: boolean;
   onToggleGoal: (goal: string) => void;
@@ -41,6 +43,8 @@ const GOAL_ORGANIC_STYLES = [
  */
 export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
   selectedGoals,
+  availableGoals,
+  directionTitle,
   stepIndexLabel,
   canCancel,
   onToggleGoal,
@@ -48,6 +52,7 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
   onNext,
   onCancel,
 }) => {
+  const goalsList = availableGoals && availableGoals.length > 0 ? availableGoals : ONBOARDING_GOALS;
   const [isMorphingOut, setIsMorphingOut] = useState(false);
   const proceedTimerRef = useRef<number | null>(null);
 
@@ -235,7 +240,11 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
             ЦЕЛИ
           </h1>
           <p className="mt-2 text-[14px] font-bold leading-snug text-[#080808]">
-            <span>Что для тебя важно в этом сезоне?</span>
+            <span>
+              {directionTitle
+                ? `Цели под «${directionTitle}»:`
+                : 'Что для тебя важно в этом сезоне?'}
+            </span>
             {selectedGoals.length > 0 && (
               <span className="ml-2 inline-flex items-center rounded-full bg-[#080808] px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#F7F0F2] tabular-nums">
                 · {selectedGoals.length}
@@ -246,7 +255,7 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
 
         {/* Асимметричные органические капсулы выбора целей, вплетённые в композицию */}
         <div className="my-auto space-y-2.5 py-4">
-          {ONBOARDING_GOALS.map((goal, idx) => {
+          {goalsList.map((goal, idx) => {
             const selected = selectedGoals.includes(goal);
             const shape = GOAL_ORGANIC_STYLES[idx % GOAL_ORGANIC_STYLES.length];
 

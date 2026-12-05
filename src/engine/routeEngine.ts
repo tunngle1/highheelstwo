@@ -188,6 +188,8 @@ export function generatePersonalRoute(params: {
   cycleNumber?: number;
   startedAt?: string;
   currentWeek?: number;
+  isPreliminary?: boolean;
+  curatorDiagnosticScores?: Record<SkillId, number>;
   curatorOverride?: CuratorRouteOverride;
   config?: RouteEngineConfig;
 }): PersonalRoute {
@@ -198,6 +200,8 @@ export function generatePersonalRoute(params: {
     cycleNumber = 1,
     startedAt = '20 декабря 2026',
     currentWeek = 1,
+    isPreliminary,
+    curatorDiagnosticScores,
     curatorOverride,
     config = DEFAULT_ROUTE_ENGINE_CONFIG,
   } = params;
@@ -276,10 +280,11 @@ export function generatePersonalRoute(params: {
     const secondaryLessonId = findLessonBySkillAndLevel(secondarySkillId, secondaryLevel);
 
     const primaryLesson = KRISTINA_LESSONS.find((l) => l.id === primaryLessonId);
+    // Ориентир ТЗ — 6 рекомендованных уроков в месяц (нечётные недели: 2 урока, чётные: 1 урок + закрепление)
     const assignedLessonIds =
-      primaryLessonId === secondaryLessonId
-        ? [primaryLessonId]
-        : [primaryLessonId, secondaryLessonId];
+      weekNumber % 2 === 1 && primaryLessonId !== secondaryLessonId
+        ? [primaryLessonId, secondaryLessonId]
+        : [primaryLessonId];
 
     const criteria = primaryLesson
       ? [
@@ -313,6 +318,8 @@ export function generatePersonalRoute(params: {
     targetEndDate: cycleNumber === 1 ? '14 марта 2027' : '15 июня 2027',
     currentWeek,
     baseLevel: derivedBaseLevel,
+    isPreliminary: isPreliminary ?? !curatorOverride,
+    curatorDiagnosticScores: curatorDiagnosticScores ?? curatorOverride?.diagnosticScores,
     gapCompensatedSkills,
     prioritySkills,
     recommendedLevels,
@@ -320,6 +327,11 @@ export function generatePersonalRoute(params: {
     curatorOverride,
     algorithmVersion: config.version,
   };
+}
+
+/** Базовые уроки Level 1, доступные участнице сразу, пока она ждёт видео-диагностику куратора */
+export function getBaseStarterLessons() {
+  return KRISTINA_LESSONS.filter((lesson) => lesson.level === 1);
 }
 
 export function getAssignedLessonWeekMap(route: PersonalRoute | null): Record<string, number[]> {

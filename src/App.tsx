@@ -526,6 +526,8 @@ export default function App() {
         user={state.user}
         route={state.route}
         levelAssessment={state.onboarding.levelAssessment}
+        initialScores={state.onboarding.initialScores}
+        watchedLessonIds={state.watchedLessonIds}
         messages={state.curatorMessages}
         submissions={state.submissions}
         onClose={() => setCuratorOpen(false)}

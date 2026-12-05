@@ -4,10 +4,126 @@ import {
   ClubNotification,
   CommunityPost,
   CuratorMessage,
+  CuratorRosterItem,
+  DifficultyLevel,
   MoodboardItem,
   PracticeSubmission,
   TelegramUserProfile,
 } from '../types/club';
+
+export const CURATORS_BY_LEVEL: Record<DifficultyLevel, CuratorRosterItem> = {
+  1: {
+    id: 'cur-lvl-1',
+    level: 1,
+    name: 'Алина Соколова',
+    handle: '@alina_curator',
+    groupLabel: 'Группа Ур. 1 · База',
+    chatLink: 'https://t.me/highheelsclub_lvl1',
+    capacity: 50,
+    scaleCapacity: 30,
+    assignedMembers: 50,
+    activeMembers: 46,
+    incomingChecks: 38,
+    reviewedChecks: 33,
+    pendingDiagnostics: 3,
+    pendingPractices: 2,
+    avgFeedbackHours: 14.5,
+    overdueCount: 0,
+    slaHours: 24,
+  },
+  2: {
+    id: 'cur-lvl-2',
+    level: 2,
+    name: 'Мария Громова',
+    handle: '@masha_curator',
+    groupLabel: 'Группа Ур. 2 · Усложнённый',
+    chatLink: 'https://t.me/highheelsclub_lvl2',
+    capacity: 50,
+    scaleCapacity: 30,
+    assignedMembers: 50,
+    activeMembers: 47,
+    incomingChecks: 44,
+    reviewedChecks: 39,
+    pendingDiagnostics: 2,
+    pendingPractices: 3,
+    avgFeedbackHours: 16.2,
+    overdueCount: 1,
+    slaHours: 24,
+  },
+  3: {
+    id: 'cur-lvl-3',
+    level: 3,
+    name: 'Дарья Волкова',
+    handle: '@daria_curator',
+    groupLabel: 'Группа Ур. 3 · PRO',
+    chatLink: 'https://t.me/highheelsclub_lvl3',
+    capacity: 50,
+    scaleCapacity: 30,
+    assignedMembers: 50,
+    activeMembers: 45,
+    incomingChecks: 41,
+    reviewedChecks: 38,
+    pendingDiagnostics: 1,
+    pendingPractices: 2,
+    avgFeedbackHours: 11.8,
+    overdueCount: 0,
+    slaHours: 24,
+  },
+};
+
+export interface CuratorMemberQueueRow {
+  id: string;
+  memberName: string;
+  handle: string;
+  level: DifficultyLevel;
+  curatorName: string;
+  lastFeedbackAt: string;
+  unreviewedTasks: number;
+  diagnosticStatus: 'Подтверждена' | 'Ожидает проверки' | 'Не отправлена';
+}
+
+export const CURATOR_MEMBER_QUEUE_DEMO: CuratorMemberQueueRow[] = [
+  {
+    id: 'mq-1',
+    memberName: 'Анна К.',
+    handle: '@anna_k',
+    level: 1,
+    curatorName: 'Алина Соколова',
+    lastFeedbackAt: 'Сегодня, 11:10',
+    unreviewedTasks: 1,
+    diagnosticStatus: 'Ожидает проверки',
+  },
+  {
+    id: 'mq-2',
+    memberName: 'Полина М.',
+    handle: '@polina_heels',
+    level: 2,
+    curatorName: 'Мария Громова',
+    lastFeedbackAt: 'Вчера, 19:40',
+    unreviewedTasks: 2,
+    diagnosticStatus: 'Подтверждена',
+  },
+  {
+    id: 'mq-3',
+    memberName: 'Екатерина В.',
+    handle: '@katya_v',
+    level: 3,
+    curatorName: 'Дарья Волкова',
+    lastFeedbackAt: 'Сегодня, 09:25',
+    unreviewedTasks: 0,
+    diagnosticStatus: 'Подтверждена',
+  },
+  {
+    id: 'mq-4',
+    memberName: 'София Р.',
+    handle: '@sofia_r',
+    level: 1,
+    curatorName: 'Алина Соколова',
+    lastFeedbackAt: 'Нет ответа (26 ч)',
+    unreviewedTasks: 1,
+    diagnosticStatus: 'Ожидает проверки',
+  },
+];
 
 export const CLUB_EVENTS: ClubEvent[] = [
   {
@@ -19,11 +135,11 @@ export const CLUB_EVENTS: ClubEvent[] = [
     dayShort: 'ВС',
     dayNumber: '20',
     time: '19:00 МСК',
-    format: 'Прямой эфир в закрытом канале',
+    format: 'Внешний эфир в закрытом Telegram-канале · запись добавим в клуб',
     spotsTotal: 150,
     spotsBooked: 118,
     description:
-      'Старт 12-недельного цикла для первых 150 участниц: как выжать максимум из персонального маршрута, снять стартовую диагностику и не слиться на 3-й неделе.',
+      'Старт 12-недельного цикла для первых 150 участниц: как выжать максимум из персонального маршрута, снять стартовую диагностику и не слиться на 3-й неделе. Запись будет доступна в медиатеке клуба.',
     visualTheme: 'hot_pink',
   },
   {
@@ -35,11 +151,11 @@ export const CLUB_EVENTS: ClubEvent[] = [
     dayShort: 'ЧТ',
     dayNumber: '24',
     time: '20:00 МСК',
-    format: 'Онлайн-практика + ответы на вопросы',
+    format: 'Внешний Zoom-разбор · запись загрузим в библиотеку клуба',
     spotsTotal: 60,
     spotsBooked: 47,
     description:
-      'Живой технический разбор постановки стопы, подбора колодки и упражнений на голеностоп. Занимаемся вместе в прямом эфире.',
+      'Живой технический разбор постановки стопы, подбора колодки и упражнений на голеностоп. Занимаемся вместе на внешней площадке, а запись выложим в приложение.',
     visualTheme: 'noir',
   },
   {
@@ -51,7 +167,7 @@ export const CLUB_EVENTS: ClubEvent[] = [
     dayShort: 'ВС',
     dayNumber: '27',
     time: '18:00 МСК',
-    format: 'Zoom-сессия мини-группы (до 25 чел.)',
+    format: 'Zoom-сессия кураторской группы · запись сохраним в клубе',
     spotsTotal: 25,
     spotsBooked: 19,
     description:
@@ -262,9 +378,10 @@ export const DEMO_EXISTING_USER: TelegramUserProfile = {
   launchDateLabel: '20 декабря 2026',
   subscriptionStatus: 'active',
   subscriptionValidUntil: '20 марта 2027',
-  curatorName: 'Алина Соколова',
-  curatorHandle: '@alina_curator',
-  curatorChatLink: 'https://t.me/highheelsclub_curator',
+  curatorName: 'Мария Громова',
+  curatorHandle: '@masha_curator',
+  curatorGroupLabel: 'Группа Ур. 2 · Усложнённый',
+  curatorChatLink: 'https://t.me/highheelsclub_lvl2',
   communityChatLink: 'https://t.me/highheelsclub_cohort1',
 };
 

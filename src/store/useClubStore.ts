@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ensureMemberSession, fetchMemberAssessment } from '../api/levelApi';
 import {
+  CURATORS_BY_LEVEL,
   DEMO_CURATOR_MESSAGES,
   DEMO_EXISTING_USER,
   DEMO_INITIAL_SUBMISSIONS,
@@ -71,9 +72,10 @@ export function getTelegramDetectedUser(): TelegramUserProfile | null {
     launchDateLabel: '20 декабря 2026',
     subscriptionStatus: 'active',
     subscriptionValidUntil: '20 марта 2027',
-    curatorName: 'Алина Соколова',
-    curatorHandle: '@alina_curator',
-    curatorChatLink: 'https://t.me/highheelsclub_curator',
+    curatorName: CURATORS_BY_LEVEL[1].name,
+    curatorHandle: CURATORS_BY_LEVEL[1].handle,
+    curatorGroupLabel: CURATORS_BY_LEVEL[1].groupLabel,
+    curatorChatLink: CURATORS_BY_LEVEL[1].chatLink,
     communityChatLink: 'https://t.me/highheelsclub_cohort1',
   };
 }
@@ -152,6 +154,8 @@ function buildDemoReturningState(): MemberState {
     cycleNumber: 1,
     startedAt: '20 декабря 2026',
     currentWeek: 2,
+    isPreliminary: false,
+    curatorDiagnosticScores: confirmedScores,
     curatorOverride,
   });
 
@@ -437,9 +441,10 @@ export function useClubStore() {
       launchDateLabel: '20 декабря 2026',
       subscriptionStatus: 'active',
       subscriptionValidUntil: '20 марта 2027',
-      curatorName: 'Алина Соколова',
-      curatorHandle: '@alina_curator',
-      curatorChatLink: 'https://t.me/highheelsclub_curator',
+      curatorName: CURATORS_BY_LEVEL[1].name,
+      curatorHandle: CURATORS_BY_LEVEL[1].handle,
+      curatorGroupLabel: CURATORS_BY_LEVEL[1].groupLabel,
+      curatorChatLink: CURATORS_BY_LEVEL[1].chatLink,
       communityChatLink: 'https://t.me/highheelsclub_cohort1',
     };
     const next = buildEmptyMemberState(newUser);
@@ -490,6 +495,7 @@ export function useClubStore() {
           params.levelAssessment ??
           createFallbackAssessment(params.initialScores, params.selectedLevel);
 
+        const assignedCurator = CURATORS_BY_LEVEL[resolvedAssessment.selected_level];
         const route = generatePersonalRoute({
           directionId: params.directionId,
           scores: params.initialScores,
@@ -497,6 +503,7 @@ export function useClubStore() {
           cycleNumber: nextCycleNumber,
           startedAt: nextCycleNumber === 1 ? '20 декабря 2026' : '16 марта 2027',
           currentWeek: 1,
+          isPreliminary: true,
         });
 
         const onboarding: OnboardingData = {
@@ -519,7 +526,7 @@ export function useClubStore() {
             videoTitle: params.introVideo.title || 'Стартовая видео-диагностика',
             videoSourceType: params.introVideo.sourceType,
             videoUrl: params.introVideo.videoUrl,
-            durationLabel: '00:58',
+            durationLabel: '01:15',
             memberComment: params.introVideo.comment || 'Стартовое видео на диагностику куратору.',
             status: 'in_review',
           });
@@ -543,10 +550,19 @@ export function useClubStore() {
               ]
             : prev.levelHistory);
 
-        const levelTitle = DANCER_LEVELS[resolvedAssessment.selected_level].name;
+        const nextUser = prev.user
+          ? {
+              ...prev.user,
+              curatorName: assignedCurator.name,
+              curatorHandle: assignedCurator.handle,
+              curatorGroupLabel: assignedCurator.groupLabel,
+              curatorChatLink: assignedCurator.chatLink,
+            }
+          : prev.user;
 
         return {
           ...prev,
+          user: nextUser,
           onboarding,
           route,
           confirmedScores: { ...params.initialScores },
@@ -555,10 +571,10 @@ export function useClubStore() {
           notifications: [
             {
               id: `notif-route-${Date.now()}`,
-              title: `Маршрут Цикла #${nextCycleNumber} готов · Уровень ${resolvedAssessment.selected_level} (${levelTitle})`,
+              title: `Предварительный маршрут готов · ${assignedCurator.groupLabel}`,
               body: params.introVideo
-                ? 'Стартовое видео передано куратору. Пока идёт проверка, можно начать 1-ю неделю!'
-                : 'Предварительный план на 12 недель сформирован с учётом твоего уровня и пробелов по навыкам.',
+                ? `Стартовое видео передано куратору (${assignedCurator.name}). Пока ждёшь диагностику, открыты базовые уроки!`
+                : `Предварительный план сформирован (6 уроков/мес), куратор: ${assignedCurator.name}. Базовые уроки уже доступны.`,
               category: 'route',
               createdAt: formatNowRu(),
               read: false,
@@ -718,19 +734,24 @@ export function useClubStore() {
           };
         });
 
-        // Продвигаем текущую неделю, если практика текущей недели зачтена
+        // Продвигаем текущую неделю, если практика текущей недели зачтена; снимаем статус предварительного при зачёте диагностики
         let nextRoute = prev.route;
-        if (
-          params.decision === 'approved' &&
-          target.weekNumber &&
-          prev.route &&
-          target.weekNumber === prev.route.currentWeek &&
-          prev.route.currentWeek < 12
-        ) {
-          nextRoute = {
-            ...prev.route,
-            currentWeek: prev.route.currentWeek + 1,
-          };
+        if (params.decision === 'approved' && prev.route) {
+          if (target.type === 'diagnostic') {
+            nextRoute = {
+              ...prev.route,
+              isPreliminary: false,
+            };
+          } else if (
+            target.weekNumber &&
+            target.weekNumber === prev.route.currentWeek &&
+            prev.route.currentWeek < 12
+          ) {
+            nextRoute = {
+              ...prev.route,
+              currentWeek: prev.route.currentWeek + 1,
+            };
+          }
         }
 
         return {
@@ -759,40 +780,47 @@ export function useClubStore() {
     []
   );
 
-  // Действие куратора: корректировка приоритетов и сложности после диагностики
+  // Действие куратора: корректировка приоритетов, сложности и фактических оценок после видео-диагностики
   const curatorUpdateRoute = useCallback(
     (params: {
       priorityOrder: SkillId[];
       levelOverrides: Partial<Record<SkillId, DifficultyLevel>>;
+      diagnosticScores?: Record<SkillId, number>;
       note: string;
     }) => {
       setState((prev) => {
         if (!prev.onboarding || !prev.route) return prev;
+        const effectiveScores = params.diagnosticScores ?? prev.confirmedScores;
         const override: CuratorRouteOverride = {
           updatedAt: formatNowRu(),
           curatorName: prev.user?.curatorName || 'Алина Соколова',
           note: params.note,
           priorityOrder: params.priorityOrder,
           levelOverrides: params.levelOverrides,
+          diagnosticScores: params.diagnosticScores ?? prev.route.curatorDiagnosticScores,
         };
 
         const updatedRoute = generatePersonalRoute({
           directionId: prev.onboarding.directionId,
-          scores: prev.confirmedScores,
+          scores: effectiveScores,
           selectedLevel: prev.onboarding.levelAssessment.selected_level,
           cycleNumber: prev.route.cycleNumber,
           startedAt: prev.route.startedAt,
           currentWeek: prev.route.currentWeek,
+          isPreliminary: false,
+          curatorDiagnosticScores:
+            params.diagnosticScores ?? prev.route.curatorDiagnosticScores,
           curatorOverride: override,
         });
 
         return {
           ...prev,
+          confirmedScores: effectiveScores,
           route: updatedRoute,
           notifications: [
             {
               id: `notif-adj-${Date.now()}`,
-              title: 'Куратор скорректировала твой 12-недельный маршрут',
+              title: 'Куратор подтвердила диагностику и обновила маршрут',
               body: params.note,
               category: 'route',
               createdAt: formatNowRu(),
@@ -849,6 +877,7 @@ export function useClubStore() {
 
         // Перестраиваем сложность уроков в маршруте под новый selected_level,
         // сохраняя текущую неделю, просмотренные уроки, сданные видео и подтверждённые баллы
+        const nextCurator = CURATORS_BY_LEVEL[params.newLevel];
         const updatedRoute = generatePersonalRoute({
           directionId: prev.onboarding.directionId,
           scores: prev.confirmedScores,
@@ -856,10 +885,21 @@ export function useClubStore() {
           cycleNumber: prev.route.cycleNumber,
           startedAt: prev.route.startedAt,
           currentWeek: prev.route.currentWeek,
+          isPreliminary: prev.route.isPreliminary,
+          curatorDiagnosticScores: prev.route.curatorDiagnosticScores,
         });
 
         return {
           ...prev,
+          user: prev.user
+            ? {
+                ...prev.user,
+                curatorName: nextCurator.name,
+                curatorHandle: nextCurator.handle,
+                curatorGroupLabel: nextCurator.groupLabel,
+                curatorChatLink: nextCurator.chatLink,
+              }
+            : prev.user,
           onboarding: {
             ...prev.onboarding,
             levelAssessment: nextAssessment,
