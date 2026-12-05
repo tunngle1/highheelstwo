@@ -107,9 +107,9 @@ export const TelegramEntryScreen: React.FC<TelegramEntryProps> = ({
               <button
                 type="button"
                 onClick={() => setShowNewForm(true)}
-                className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#F20A83] px-6 text-[15px] font-extrabold text-white shadow-[0_8px_24px_rgba(242,10,131,0.45)] transition-transform hover:bg-[#d80774] active:scale-[0.98]"
+                className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#D62868] px-6 text-[15px] font-extrabold text-white shadow-[0_8px_24px_rgba(214,40,104,0.4)] transition-transform hover:bg-[#b81f57] active:scale-[0.98]"
               >
-                <span>Начать онбординг</span>
+                <span>Войти в клуб</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
 
@@ -155,7 +155,7 @@ export const TelegramEntryScreen: React.FC<TelegramEntryProps> = ({
               />
               <button
                 type="submit"
-                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#F20A83] px-6 text-sm font-extrabold text-white transition-colors hover:bg-[#d80774]"
+                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#D62868] px-6 text-sm font-extrabold text-white transition-colors hover:bg-[#b81f57]"
               >
                 <span>Продолжить</span>
                 <ArrowRight className="h-4 w-4" />
@@ -535,35 +535,31 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     );
   }
 
-  // STEP 1: «ВЫБЕРИ НАПРАВЛЕНИЕ» (1/7) — Full-Screen Organic Metaball Interface
+  // STEP 1: «КЕМ ТЫ ХОЧЕШЬ СТАТЬ?» (1/7)
   if (step === 1) {
     return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-[#080808] sm:bg-[#E8E0DC] sm:p-5">
-        <div className="relative flex h-[100dvh] min-h-0 w-full max-w-[440px] flex-col overflow-hidden sm:h-[860px] sm:min-h-[820px] sm:rounded-[36px] sm:shadow-club-floating">
-          <DirectionLiquidStep
-            selectedDirections={selectedDirections}
-            stepIndexLabel="1/7"
-            canCancel={canCancel}
-            onToggleDirection={handleToggleDirection}
-            onBack={() => {
-              hapticImpact('light');
-              setStep(0);
-            }}
-            onNext={() => {
-              hapticImpact('medium');
-              setStep(2);
-            }}
-            onCancel={onCancel}
-            customPathNote={customPathNote}
-            onChangeCustomPathNote={(note) => {
-              setCustomPathNote(note);
-              if (note.trim()) {
-                setGoal12Weeks(note);
-              }
-            }}
-          />
-        </div>
-      </div>
+      <DirectionLiquidStep
+        selectedDirections={selectedDirections}
+        stepIndexLabel="1/7"
+        canCancel={canCancel}
+        onToggleDirection={handleToggleDirection}
+        onBack={() => {
+          hapticImpact('light');
+          setStep(0);
+        }}
+        onNext={() => {
+          hapticImpact('medium');
+          setStep(2);
+        }}
+        onCancel={onCancel}
+        customPathNote={customPathNote}
+        onChangeCustomPathNote={(note) => {
+          setCustomPathNote(note);
+          if (note.trim()) {
+            setGoal12Weeks(note);
+          }
+        }}
+      />
     );
   }
 

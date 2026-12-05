@@ -1,13 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { motion } from 'motion/react';
 import { ArrowRight } from 'lucide-react';
-import {
-  ChromeY2KStar,
-  GlossyBlackDrop,
-  OrganicScreenShell,
-  OrganicStepHeader,
-  OrganicSvgDefs,
-} from './OrganicDesignKit';
+import { OrganicScreenShell, OrganicStepHeader } from './OrganicDesignKit';
 
 interface WelcomeOrganicStepProps {
   firstName: string;
@@ -18,10 +12,7 @@ interface WelcomeOrganicStepProps {
 }
 
 /**
- * ШАГ 0: «OWN YOUR POWER.»
- * Композиция: глубокий чёрный couture-фон, гигантский асимметричный органический фото-портал
- * с портретом в очках, перетекающая сверху-слева вниз-вправо горяче-розовая metaball-корона,
- * капля со сценическими каблуками и хромированные Y2K-звёзды.
+ * ШАГ 0: Обложка входа в личный вектор — чистый editorial dark noir с одним фокусным портретом
  */
 export const WelcomeOrganicStep: React.FC<WelcomeOrganicStepProps> = ({
   firstName,
@@ -30,255 +21,70 @@ export const WelcomeOrganicStep: React.FC<WelcomeOrganicStepProps> = ({
   onCancel,
   onStart,
 }) => {
-  const [isMorphingOut, setIsMorphingOut] = useState(false);
-  const startTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (startTimerRef.current !== null) {
-        window.clearTimeout(startTimerRef.current);
-      }
-    };
-  }, []);
-
-  const handleStart = () => {
-    if (isMorphingOut) return;
-    setIsMorphingOut(true);
-    startTimerRef.current = window.setTimeout(() => onStart(), 200);
-  };
-
   return (
-    <OrganicScreenShell backgroundStyle="radial-gradient(circle at 75% 25%, #1E0D15 0%, #080808 62%, #050505 100%)">
-      {/* ==================== FULL-SCREEN ORGANIC METABALL CANVAS ==================== */}
-      <motion.svg
-        viewBox="0 0 430 932"
-        preserveAspectRatio="xMidYMid slice"
-        className="pointer-events-none absolute inset-0 h-full w-full"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.35 }}
-      >
-        <OrganicSvgDefs prefix="hhc-w0">
-          {/* Гигантская органическая маска главного портрета */}
-          <clipPath id="hhc-w0-hero-mask">
-            <path d="M 88 44 C 194 -18, 376 -10, 444 96 C 482 158, 474 344, 424 446 C 378 540, 266 568, 174 544 C 74 518, 14 438, 12 316 C 10 198, 22 84, 88 44 Z" />
-          </clipPath>
+    <OrganicScreenShell tone="dark">
+      {/* Один фокусный портрет без лишних стикеров и пятен */}
+      <img
+        src="/assets/onboarding/welcome_sunglasses.jpg"
+        alt="High Heels Club"
+        className="pointer-events-none absolute top-0 right-0 h-[68%] w-full object-cover object-top opacity-80"
+      />
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'linear-gradient(180deg, rgba(16,15,17,0.45) 0%, rgba(16,15,17,0.22) 34%, rgba(16,15,17,0.92) 60%, #100F11 100%)',
+        }}
+      />
 
-          {/* Вторичная органическая капля — розовые шпильки */}
-          <clipPath id="hhc-w0-heels-drop">
-            <path d="M 332 456 C 392 444, 456 490, 454 562 C 452 630, 396 676, 332 666 C 272 656, 250 604, 262 544 C 272 492, 294 464, 332 456 Z" />
-          </clipPath>
-
-          <linearGradient id="hhc-w0-photo-fade" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#080808" stopOpacity="0.12" />
-            <stop offset="68%" stopColor="#080808" stopOpacity="0.18" />
-            <stop offset="100%" stopColor="#080808" stopOpacity="0.82" />
-          </linearGradient>
-        </OrganicSvgDefs>
-
-        {/* LAYER 1: Светлая молочно-розовая подложка в верхнем левом углу для контраста */}
-        <motion.path
-          d="M -60 -60 L 210 -60 C 176 28, 134 94, 70 132 C 16 164, -18 192, -60 226 Z"
-          fill="url(#hhc-w0-soft-milk)"
-          animate={isMorphingOut ? { scale: 1.35, opacity: 0 } : { scale: 1, opacity: 1 }}
-          transition={{ duration: 0.36 }}
-        />
-
-        {/* LAYER 2: Живая розовая река, обвивающая главный портрет */}
-        <motion.g
-          animate={isMorphingOut ? { scale: 1.24, y: -20 } : { scale: 1, y: 0 }}
-          transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-          style={{ transformOrigin: '240px 420px' }}
-        >
-          <path
-            transform="translate(0, 10)"
-            d="M -70 198
-               C 14 152, 74 206, 82 288
-               C 90 364, 102 454, 174 494
-               C 242 532, 344 496, 408 424
-               C 448 380, 474 410, 510 472
-               L 510 676
-               C 440 704, 356 694, 294 648
-               C 226 598, 152 574, 62 576
-               C 2 578, -38 548, -70 508 Z"
-            fill="#8C0D4A"
-            opacity="0.18"
-          />
-
-          {/* Основной розовый перелив вдоль левого и нижнего края портрета */}
-          <path
-            d="M -70 198
-               C 14 152, 74 206, 82 288
-               C 90 364, 102 454, 174 494
-               C 242 532, 344 496, 408 424
-               C 448 380, 474 410, 510 472
-               L 510 676
-               C 440 704, 356 694, 294 648
-               C 226 598, 152 574, 62 576
-               C 2 578, -38 548, -70 508 Z"
-            fill="url(#hhc-w0-hot-pink-3d)"
-          />
-
-          <circle cx="56" cy="474" r="46" fill="#F72585" />
-          <ellipse cx="236" cy="558" rx="64" ry="40" fill="#F72585" />
-          <circle cx="396" cy="650" r="42" fill="#F72585" />
-
-          {/* Глянцевые 3D-блики */}
-          <path
-            d="M 18 242 C 52 276, 62 342, 64 412"
-            fill="none"
-            stroke="rgba(247,240,242,0.44)"
-            strokeWidth="5"
-            strokeLinecap="round"
-          />
-          <ellipse
-            cx="216"
-            cy="546"
-            rx="52"
-            ry="18"
-            fill="url(#hhc-w0-pink-sheen)"
-            transform="rotate(14 216 546)"
-          />
-        </motion.g>
-
-        {/* LAYER 3: Главная фотография в органическом портале */}
-        <motion.g
-          initial={{ scale: 0.96, opacity: 0 }}
-          animate={
-            isMorphingOut
-              ? { scale: 1.06, opacity: 0 }
-              : { scale: 1, opacity: 1 }
-          }
-          transition={{ duration: 0.35 }}
-          style={{ transformOrigin: '240px 280px' }}
-        >
-          <g clipPath="url(#hhc-w0-hero-mask)">
-            <image
-              href="/assets/onboarding/welcome_sunglasses.jpg"
-              x="0"
-              y="-12"
-              width="454"
-              height="590"
-              preserveAspectRatio="xMidYMin slice"
-            />
-            <rect x="0" y="0" width="454" height="580" fill="url(#hhc-w0-photo-fade)" />
-          </g>
-          <path
-            d="M 88 44 C 194 -18, 376 -10, 444 96 C 482 158, 474 344, 424 446 C 378 540, 266 568, 174 544 C 74 518, 14 438, 12 316 C 10 198, 22 84, 88 44 Z"
-            fill="none"
-            stroke="rgba(247,240,242,0.22)"
-            strokeWidth="2"
-          />
-        </motion.g>
-
-        {/* LAYER 4: Вторичная органическая фото-капля (шпильки в розовом свете) */}
-        <motion.g
-          initial={{ scale: 0.92, opacity: 0 }}
-          animate={
-            isMorphingOut
-              ? { scale: 1.08, opacity: 0 }
-              : { scale: 1, opacity: 1 }
-          }
-          transition={{ duration: 0.4, delay: 0.05 }}
-          style={{ transformOrigin: '356px 560px' }}
-        >
-          <g clipPath="url(#hhc-w0-heels-drop)">
-            <image
-              href="/assets/onboarding/pink_heels_stage.jpg"
-              x="248"
-              y="448"
-              width="216"
-              height="228"
-              preserveAspectRatio="xMidYMid slice"
-            />
-          </g>
-          <path
-            d="M 332 456 C 392 444, 456 490, 454 562 C 452 630, 396 676, 332 666 C 272 656, 250 604, 262 544 C 272 492, 294 464, 332 456 Z"
-            fill="none"
-            stroke="#F72585"
-            strokeWidth="9"
-            strokeOpacity="0.32"
-          />
-          <path
-            d="M 332 456 C 392 444, 456 490, 454 562 C 452 630, 396 676, 332 666 C 272 656, 250 604, 262 544 C 272 492, 294 464, 332 456 Z"
-            fill="none"
-            stroke="#F72585"
-            strokeWidth="3"
-          />
-        </motion.g>
-
-        {/* LAYER 5: Нижняя скульптурная чёрная волна-сцена под типографику */}
-        <path
-          d="M -60 546
-             C 34 510, 144 532, 212 586
-             C 278 638, 344 696, 510 660
-             L 510 990 L -60 990 Z"
-          fill="url(#hhc-w0-black-gloss)"
-        />
-
-        {/* LAYER 6: Хромированные Y2K-звёзды и глянцевая капля */}
-        <ChromeY2KStar prefix="hhc-w0" x={368} y={98} scale={1.1} baseRotate={-10} />
-        <ChromeY2KStar prefix="hhc-w0" x={66} y={534} scale={0.62} baseRotate={14} />
-        <GlossyBlackDrop prefix="hhc-w0" x={118} y={136} scale={0.78} rotate={-16} />
-      </motion.svg>
-
-      {/* ==================== TOP BAR ==================== */}
       <OrganicStepHeader
-        logoTone="dark"
+        logoTone="light"
         counterTone="light"
         showBack={false}
         canCancel={canCancel}
         onCancel={onCancel}
       />
 
-      {/* ==================== BOTTOM EDITORIAL HERO CONTENT ==================== */}
       <div className="relative z-20 mt-auto px-5 pt-4 pb-6 pb-safe">
         <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={isMorphingOut ? { opacity: 0, y: -12 } : { opacity: 1, y: 0 }}
-          transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
         >
-          <p className="font-mono text-[11px] font-extrabold tracking-[0.14em] text-[#F5DDE7] uppercase">
+          <span className="inline-flex rounded-full bg-white/12 px-3 py-1 font-mono text-[10.5px] font-bold tracking-[0.1em] text-[#F2B6CC] uppercase">
             ЦИКЛ #{cycleNumber} · {firstName} · 12 НЕДЕЛЬ
-          </p>
-          <h1 className="font-display mt-2 text-[58px] leading-[0.84] tracking-[-0.02em] uppercase text-[#F7F0F2] sm:text-[64px]">
-            OWN YOUR
+          </span>
+
+          <h1 className="font-display mt-3.5 text-[34px] leading-[0.96] tracking-[-0.025em] uppercase text-white sm:text-[40px]">
+            ТВОЙ ЛИЧНЫЙ
             <br />
-            <span className="text-[#F72585]">POWER.</span>
+            <span className="text-[#F2B6CC]">ВЕКТОР.</span>
           </h1>
 
-          <div className="mt-3.5 flex items-end justify-between gap-4">
-            <p className="text-[15px] font-extrabold leading-[1.25] text-[#F7F0F2]">
-              Танцуй смело.
-              <br />
-              Двигайся свободно.
-              <br />
-              Будь собой.
-            </p>
-            <p className="max-w-[185px] text-right text-[11.5px] font-medium leading-snug text-[#F5DDE7]/80">
-              За 2 минуты определим твой уровень и соберём личный 12-недельный маршрут.
-            </p>
-          </div>
+          <p className="mt-3 max-w-[340px] text-sm font-medium leading-relaxed text-white/80">
+            За 2 минуты определим, кем ты хочешь стать в танце, оценим 6 навыков и соберём
+            персональный маршрут на 12 недель.
+          </p>
         </motion.div>
 
-        <div className="mt-5 space-y-2.5">
+        <div className="mt-6 space-y-2.5">
           <motion.button
             type="button"
-            onClick={handleStart}
+            onClick={onStart}
             whileTap={{ scale: 0.98 }}
-            className="font-display flex min-h-[56px] w-full items-center justify-center gap-2.5 rounded-full bg-[#F72585] px-6 text-[22px] tracking-[0.02em] uppercase text-[#080808] shadow-[0_10px_28px_rgba(247,37,133,0.46)] transition-opacity hover:opacity-95"
+            className="font-display flex min-h-[54px] w-full items-center justify-center gap-2 rounded-full bg-[#D62868] px-6 text-[15px] tracking-[0.02em] uppercase text-white shadow-[0_10px_28px_rgba(214,40,104,0.38)] transition-colors hover:bg-[#b81f57]"
           >
             <span>НАЧАТЬ</span>
-            <ArrowRight className="h-5 w-5" strokeWidth={2.6} />
+            <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
           </motion.button>
 
           {canCancel && onCancel && (
             <button
               type="button"
               onClick={onCancel}
-              className="flex min-h-[36px] w-full items-center justify-center text-xs font-bold text-[#F5DDE7]/75 underline underline-offset-4 hover:text-[#F7F0F2]"
+              className="flex min-h-[38px] w-full items-center justify-center text-xs font-bold text-white/65 underline underline-offset-4 hover:text-white"
             >
-              Пропустить
+              Вернуться на главную
             </button>
           )}
         </div>
