@@ -1117,6 +1117,15 @@ export function useClubStore() {
     });
   }, []);
 
+  // Сброс онбординга для демонстрации стартового главного экрана (до выбора вектора)
+  const resetOnboardingForPreview = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      onboarding: null,
+      route: null,
+    }));
+  }, []);
+
   return {
     state,
     loginAsReturningMember,
@@ -1139,5 +1148,6 @@ export function useClubStore() {
     addPostComment,
     createCommunityPost,
     finishCurrentCycleAndStartNew,
+    resetOnboardingForPreview,
   };
 }

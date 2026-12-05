@@ -26,6 +26,7 @@ interface RouteScreenProps {
     memberComment: string;
   }) => void;
   onOpenCuratorStudio: () => void;
+  onStartOnboarding?: () => void;
 }
 
 export const RouteScreen: React.FC<RouteScreenProps> = ({
@@ -34,6 +35,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   onSelectCurrentWeek,
   onSubmitDiagnostic,
   onOpenCuratorStudio,
+  onStartOnboarding,
 }) => {
   const { route, onboarding, submissions, watchedLessonIds } = state;
   const [selectedWeek, setSelectedWeek] = useState<number>(route?.currentWeek ?? 1);
@@ -43,13 +45,78 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   const [diagLink, setDiagLink] = useState('');
   const [diagComment, setDiagComment] = useState('');
 
-  if (!route || !onboarding) return null;
+  const baseStarterLessons = getBaseStarterLessons();
+
+  if (!route || !onboarding) {
+    return (
+      <div className="space-y-6 pb-8">
+        <div>
+          <p className="text-xs font-semibold text-[#6E6A6D]">
+            Личный 12-недельный путь · 6 уроков в месяц
+          </p>
+          <h1 className="font-display mt-1 text-2xl uppercase text-[#100F11] sm:text-3xl">
+            ПЕРСОНАЛЬНЫЙ МАРШРУТ
+          </h1>
+        </div>
+
+        <section className="editorial-paper-grid rounded-[24px] border border-[#100F11]/12 bg-[#F2B6CC]/55 p-5 sm:p-6">
+          <p className="font-mono text-[11px] font-bold tracking-wider text-[#D62868] uppercase">
+            ШАГ 1 · ЛИЧНЫЙ ВЕКТОР
+          </p>
+          <h2 className="font-display mt-1.5 text-xl uppercase text-[#100F11] sm:text-2xl">
+            МАРШРУТ ЕЩЁ НЕ СФОРМИРОВАН
+          </h2>
+          <p className="mt-2 max-w-xl text-xs leading-relaxed text-[#100F11]/80 sm:text-sm">
+            Выбери, кем хочешь стать в танце, отметь цели и оцени 6 навыков — алгоритм соберёт
+            программу на 12 недель, а куратор уточнит её после диагностики.
+          </p>
+          {onStartOnboarding && (
+            <button
+              type="button"
+              onClick={onStartOnboarding}
+              className="mt-4 inline-flex min-h-[46px] items-center justify-center rounded-full bg-[#100F11] px-6 text-xs font-extrabold tracking-wide text-white uppercase transition-colors hover:bg-[#D62868]"
+            >
+              Определить личный вектор →
+            </button>
+          )}
+        </section>
+
+        <section className="rounded-[20px] border border-[#E6E1E3] bg-white p-5">
+          <p className="text-sm font-bold text-[#100F11]">
+            Стартовый пул базовых уроков (открыт уже сейчас)
+          </p>
+          <p className="mt-1 text-xs text-[#6E6A6D]">
+            Пока ты формируешь маршрут, можно сразу начать с базовых классов Level 1:
+          </p>
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {baseStarterLessons.map((lesson) => (
+              <button
+                key={lesson.id}
+                type="button"
+                onClick={() => onOpenLesson(lesson.id)}
+                className="flex items-center justify-between gap-2 rounded-xl border border-[#E6E1E3] bg-[#F7F5F4] px-3.5 py-2.5 text-left transition-colors hover:border-[#D62868]"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-bold text-[#100F11]">
+                    {lesson.issueCode} · {lesson.title}
+                  </p>
+                  <p className="text-[11px] text-[#6E6A6D]">
+                    {SKILL_MAP[lesson.skillId].shortName} · {lesson.durationMinutes} мин
+                  </p>
+                </div>
+                <ChevronRight className="h-4 w-4 shrink-0 text-[#D62868]" />
+              </button>
+            ))}
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   const weekPlan = route.weeks.find((w) => w.weekNumber === selectedWeek) ?? route.weeks[0];
   const diagnosticSubmissions = submissions.filter((s) => s.type === 'diagnostic');
   const latestDiag = diagnosticSubmissions[0];
   const diagStatus = getStatusLabel(latestDiag?.status ?? 'not_submitted');
-  const baseStarterLessons = getBaseStarterLessons();
   const isPreliminaryRoute = route.isPreliminary ?? latestDiag?.status !== 'approved';
 
   const handleDiagSubmit = (e: React.FormEvent) => {

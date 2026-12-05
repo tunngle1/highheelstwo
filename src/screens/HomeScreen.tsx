@@ -1,12 +1,17 @@
 import React from 'react';
 import {
   ArrowRight,
+  BookOpen,
+  Calendar,
+  Compass,
   Film,
   MessageCircle,
-  Play,
-  RefreshCw,
+  Sparkles,
+  Users,
 } from 'lucide-react';
-import { KRISTINA_LESSONS, LESSON_MAP, SKILL_MAP } from '../data/lessons';
+import { CLUB_EVENTS } from '../data/clubContent';
+import { DIRECTIONS, KRISTINA_LESSONS, LESSON_MAP, SKILL_MAP } from '../data/lessons';
+import { DANCER_LEVELS } from '../engine/levelEngine';
 import { MemberState, TabId } from '../types/club';
 
 interface HomeScreenProps {
@@ -25,191 +30,292 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenOnboarding,
 }) => {
   const { user, onboarding, route, submissions, watchedLessonIds, confirmedScores } = state;
-  if (!user || !onboarding || !route) return null;
+  if (!user) return null;
 
-  const currentWeekPlan =
-    route.weeks.find((w) => w.weekNumber === route.currentWeek) ?? route.weeks[0];
-  const primaryLesson = LESSON_MAP[currentWeekPlan.assignedLessonIds[0]];
+  const hasRoute = Boolean(onboarding && route);
+  const currentWeekPlan = route
+    ? route.weeks.find((w) => w.weekNumber === route.currentWeek) ?? route.weeks[0]
+    : null;
+  const primaryLesson = currentWeekPlan ? LESSON_MAP[currentWeekPlan.assignedLessonIds[0]] : null;
 
-  const revisionSub = submissions.find((s) => s.status === 'revision_needed');
   const diagnosticSub = submissions.find((s) => s.type === 'diagnostic');
+  const revisionSub = submissions.find((s) => s.status === 'revision_needed');
+  const pendingCount = submissions.filter(
+    (s) => s.status === 'in_review' || s.status === 'submitted'
+  ).length;
   const approvedCount = submissions.filter((s) => s.status === 'approved').length;
-  const totalSkillGain = Object.keys(confirmedScores).reduce((sum, key) => {
-    const k = key as keyof typeof confirmedScores;
-    return sum + Math.max(0, (confirmedScores[k] ?? 0) - (onboarding.initialScores[k] ?? 0));
-  }, 0);
 
-  const nextAction = revisionSub
-    ? {
-        kicker: 'Рекомендация куратора · Повторная попытка',
-        title: revisionSub.lessonId
-          ? LESSON_MAP[revisionSub.lessonId]?.title || 'Доработать практику'
-          : 'Доработать стартовую диагностику',
-        description: revisionSub.curatorFeedback || 'Куратор оставила комментарии по видео.',
-        ctaLabel: 'Открыть разбор и пересдать',
-        icon: RefreshCw,
-        onClick: () => {
-          if (revisionSub.lessonId) onOpenLesson(revisionSub.lessonId);
-          else onNavigate('schedule', 'route');
-        },
-      }
+  const totalSkillGain = onboarding
+    ? Object.keys(confirmedScores).reduce((sum, key) => {
+        const k = key as keyof typeof confirmedScores;
+        return sum + Math.max(0, (confirmedScores[k] ?? 0) - (onboarding.initialScores[k] ?? 0));
+      }, 0)
+    : 0;
+
+  const activeDirectionTitle = onboarding
+    ? DIRECTIONS.find((d) => d.id === onboarding.directionId)?.title ?? 'Персональный вектор'
+    : null;
+
+  const nextEvent = CLUB_EVENTS[0];
+
+  const handleHeroCta = () => {
+    if (!hasRoute) {
+      onOpenOnboarding?.();
+      return;
+    }
+    if (revisionSub?.lessonId) {
+      onOpenLesson(revisionSub.lessonId);
+      return;
+    }
+    if (primaryLesson) {
+      onOpenLesson(primaryLesson.id);
+      return;
+    }
+    onNavigate('schedule', 'route');
+  };
+
+  const practiceSubtitle = !hasRoute
+    ? 'Станут доступны после выбора вектора'
+    : revisionSub
+    ? 'Есть правка куратора — пересдать'
+    : pendingCount > 0
+    ? `На проверке у куратора: ${pendingCount}`
     : !diagnosticSub
-    ? {
-        kicker: 'Шаг 0 · Стартовая диагностика',
-        title: 'Отправь стартовое видео куратору',
-        description:
-          'Короткое видео (1–1,5 мин) поможет куратору оценить базу и уточнить 12-недельный маршрут. Пока ждёшь разбор — доступны базовые уроки.',
-        ctaLabel: 'Загрузить стартовое видео',
-        icon: Film,
-        onClick: () => onNavigate('schedule', 'route'),
-      }
-    : {
-        kicker: `Неделя ${route.currentWeek} из 12 · ${currentWeekPlan.phase}`,
-        title: primaryLesson ? primaryLesson.title : currentWeekPlan.weeklyMission,
-        description: currentWeekPlan.weeklyMission,
-        ctaLabel: 'Перейти к уроку недели',
-        icon: Play,
-        onClick: () => {
-          if (primaryLesson) onOpenLesson(primaryLesson.id);
-          else onNavigate('schedule', 'route');
-        },
-      };
-
-  const NextActionIcon = nextAction.icon;
+    ? 'Отправь стартовое видео (1–1,5 мин)'
+    : `Зачтено практик: ${approvedCount}`;
 
   return (
-    <div className="space-y-5 pb-8 sm:space-y-7">
-      {/* 1. FULL-BLEED EDITORIAL HERO (exact match to reference screen) */}
-      <section className="relative -mx-4 overflow-hidden bg-[#0D090B] text-white sm:mx-0 sm:rounded-[24px] sm:shadow-club-floating">
-        {/* Background editorial dancer photo on the right */}
+    <div className="space-y-5 pb-10 sm:space-y-6">
+      {/* 1. COLLECTED EDITORIAL HERO (Single focal photo, clear hierarchy) */}
+      <section className="relative overflow-hidden rounded-[24px] bg-[#100F11] text-white shadow-club-floating">
         <img
           src="/assets/club/hero_dancer.jpg"
-          alt="Танцовщица High Heels в розовом сценическом свете"
-          className="pointer-events-none absolute top-0 right-0 h-full w-[68%] object-cover object-[center_18%] sm:w-[58%] lg:w-[54%]"
+          alt="High Heels Club"
+          className="pointer-events-none absolute top-0 right-0 h-full w-[58%] object-cover object-[center_18%] opacity-85 sm:w-[50%]"
         />
-        {/* Seamless dark gradient scrim for crisp left typography legibility */}
         <div
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              'linear-gradient(90deg, #0D090B 0%, #0D090B 34%, rgba(13,9,11,0.78) 52%, rgba(13,9,11,0.12) 76%, rgba(13,9,11,0) 100%)',
+              'linear-gradient(90deg, #100F11 0%, #100F11 40%, rgba(16,15,17,0.82) 62%, rgba(16,15,17,0.18) 100%)',
           }}
         />
 
-        <div className="relative z-10 flex min-h-[348px] flex-col justify-center px-4 py-6 sm:min-h-[430px] sm:px-9 sm:py-10">
-          <div className="max-w-[235px] sm:max-w-[360px]">
-            <p className="text-[11px] font-bold tracking-[0.06em] text-white/95 uppercase sm:text-xs">
-              WELCOME TO THE CLUB
-            </p>
+        <div className="relative z-10 flex min-h-[264px] flex-col justify-between px-5 py-6 sm:min-h-[320px] sm:px-8 sm:py-8">
+          <p className="font-mono text-[10.5px] font-semibold tracking-[0.14em] text-[#F2B6CC] uppercase">
+            НАБОР #1 · {user.cohortNumber}/{user.cohortTotal}
+          </p>
 
-            <h1 className="font-display mt-1.5 text-[54px] leading-[0.86] uppercase text-white sm:text-[74px]">
-              OWN YOUR
+          <div className="my-auto max-w-[248px] py-4 sm:max-w-[380px]">
+            <h1 className="font-display text-[32px] leading-[0.94] tracking-[-0.025em] uppercase text-white sm:text-[48px]">
+              HIGH HEELS
               <br />
-              POWER.
+              <span className="text-[#F2B6CC]">CLUB</span>
             </h1>
-
-            <p className="mt-3 text-[13.5px] font-bold leading-[1.24] text-white sm:mt-4 sm:text-[16px]">
-              Танцуй смело.
-              <br />
-              Двигайся свободно.
-              <br />
-              Будь собой.
+            <p className="mt-2.5 text-[13px] font-medium leading-snug text-white/80 sm:text-[15px]">
+              Твоя техника, пластика и уверенность на каблуках в одном пространстве.
             </p>
+          </div>
 
-            <div className="mt-5 flex max-w-[214px] flex-col gap-2.5 sm:mt-6 sm:max-w-[244px]">
-              <button
-                type="button"
-                onClick={() => onNavigate('community')}
-                className="flex min-h-[44px] w-full items-center justify-center rounded-full bg-[#F20A83] px-5 text-[12px] font-extrabold tracking-[0.04em] text-white uppercase shadow-[0_6px_20px_rgba(242,10,131,0.35)] transition-transform hover:bg-[#d80774] active:scale-[0.98] sm:min-h-[48px] sm:text-[13px]"
-              >
-                ВОЙТИ В КЛУБ
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('schedule', 'route')}
-                className="flex min-h-[42px] w-full items-center justify-center rounded-full border border-white/85 bg-black/35 px-4 text-[11px] font-extrabold tracking-[0.04em] text-white uppercase backdrop-blur-xs transition-colors hover:bg-white hover:text-[#111111] active:scale-[0.98] sm:min-h-[46px] sm:text-[12px]"
-              >
-                СМОТРЕТЬ РАСПИСАНИЕ
-              </button>
-            </div>
+          <div>
+            <button
+              type="button"
+              onClick={handleHeroCta}
+              className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#D62868] px-5 text-xs font-extrabold tracking-[0.04em] text-white uppercase transition-colors hover:bg-[#b81f57] active:scale-[0.98]"
+            >
+              <span>
+                {!hasRoute
+                  ? 'Определить мой вектор'
+                  : revisionSub
+                  ? 'Открыть разбор куратора'
+                  : `Продолжить неделю ${route!.currentWeek}`}
+              </span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
           </div>
         </div>
       </section>
 
-      {/* 2. THE CLUB EXPERIENCE (heading + hairline + 3 portrait photo cards) */}
+      {/* 2. PERSONAL VECTOR / ONBOARDING INVITATION BLOCK */}
+      {!hasRoute ? (
+        <section className="editorial-paper-grid rounded-[24px] border border-[#100F11]/12 bg-[#F2B6CC]/55 p-5 sm:p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="max-w-lg">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#100F11] px-3 py-1 text-[10.5px] font-bold tracking-wider text-[#F2B6CC] uppercase">
+                <Sparkles className="h-3 w-3" />
+                <span>Персональный путь · 12 недель</span>
+              </div>
+              <h2 className="font-display mt-3 text-[22px] leading-[1.06] uppercase text-[#100F11] sm:text-[26px]">
+                Определи свой личный вектор
+              </h2>
+              <p className="mt-2 text-xs leading-relaxed text-[#100F11]/80 sm:text-sm">
+                Выбери, кем хочешь стать в танце, отметь цели и оцени 6 навыков — мы подберём
+                уроки под твой уровень, а куратор уточнит маршрут после диагностики.
+              </p>
+            </div>
+
+            {onOpenOnboarding && (
+              <button
+                type="button"
+                onClick={onOpenOnboarding}
+                className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-full bg-[#100F11] px-6 text-xs font-extrabold tracking-wide text-white uppercase transition-colors hover:bg-[#D62868] active:scale-[0.98]"
+              >
+                <span>Сформировать путь</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        </section>
+      ) : (
+        <section className="editorial-paper-grid rounded-[24px] border border-[#100F11]/12 bg-[#F2B6CC]/38 p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="font-mono text-[10.5px] font-bold tracking-wider text-[#D62868] uppercase">
+                ТВОЙ ВЕКТОР · УР. {route!.baseLevel} ({DANCER_LEVELS[route!.baseLevel].label})
+              </p>
+              <h2 className="font-display mt-1 text-xl uppercase text-[#100F11] sm:text-2xl">
+                {activeDirectionTitle}
+              </h2>
+              {currentWeekPlan && (
+                <p className="mt-1 text-xs font-medium text-[#100F11]/75">
+                  Неделя {route!.currentWeek} из 12 · Фокус:{' '}
+                  <strong>{SKILL_MAP[currentWeekPlan.focusSkillId].name}</strong>
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center gap-4 rounded-2xl bg-white/85 px-4 py-2.5 text-xs">
+              <div>
+                <p className="font-display text-lg text-[#100F11] tabular-nums">
+                  {watchedLessonIds.length}
+                  <span className="font-sans text-xs font-normal text-[#6E6A6D]">
+                    /{KRISTINA_LESSONS.length}
+                  </span>
+                </p>
+                <p className="text-[10.5px] text-[#6E6A6D]">Уроков</p>
+              </div>
+              <div className="h-7 w-px bg-[#E6E1E3]" />
+              <div>
+                <p className="font-display text-lg text-[#D62868] tabular-nums">
+                  {approvedCount}
+                  <span className="ml-1 font-sans text-[11px] font-bold text-[#3D8B68]">
+                    +{totalSkillGain}
+                  </span>
+                </p>
+                <p className="text-[10.5px] text-[#6E6A6D]">Зачтено</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => onNavigate('schedule', 'route')}
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-[#100F11] px-5 text-xs font-extrabold tracking-wide text-white uppercase transition-colors hover:bg-[#D62868]"
+            >
+              <Compass className="h-3.5 w-3.5" />
+              <span>Открыть маршрут</span>
+            </button>
+            {onOpenOnboarding && (
+              <button
+                type="button"
+                onClick={onOpenOnboarding}
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-[#100F11]/25 bg-white/85 px-4 text-xs font-bold text-[#100F11] transition-colors hover:border-[#D62868] hover:text-[#D62868]"
+              >
+                <span>Обновить вектор</span>
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* 3. CLUB ECOSYSTEM 2x2 GRID (Pure typography + icons, zero photo clutter) */}
       <section>
-        <div className="flex items-center gap-3">
-          <h2 className="font-display text-[25px] leading-none uppercase text-[#111111] whitespace-nowrap sm:text-[32px]">
-            THE CLUB EXPERIENCE
+        <div className="flex items-baseline justify-between">
+          <h2 className="font-display text-[18px] uppercase text-[#100F11] sm:text-[22px]">
+            РАЗДЕЛЫ КЛУБА
           </h2>
-          <div className="h-px flex-1 bg-[#D8CFD2]" aria-hidden="true" />
+          <span className="text-xs font-medium text-[#6E6A6D]">Всё в одном месте</span>
         </div>
 
-        <div className="mt-3 grid grid-cols-3 gap-2 sm:mt-4 sm:gap-4">
-          {[
-            {
-              title: 'КЛАССЫ',
-              subtitle: 'Техника и хореография',
-              image: '/assets/club/card_classes.jpg',
-              alt: 'Занятие High Heels в студии',
-              onClick: () => onNavigate('schedule', 'lessons'),
-            },
-            {
-              title: 'ВДОХНОВЕНИЕ',
-              subtitle: 'Образы, музыка и идеи',
-              image: '/assets/club/card_explore.jpg',
-              alt: 'Fashion moodboard: губы, диско-шар и шпильки',
-              onClick: () => onNavigate('explore'),
-            },
-            {
-              title: 'КОМЬЮНИТИ',
-              subtitle: 'Свои люди и события',
-              image: '/assets/club/card_community.jpg',
-              alt: 'Сообщество участниц High Heels Club',
-              onClick: () => onNavigate('community'),
-            },
-          ].map((card) => (
-            <button
-              key={card.title}
-              type="button"
-              onClick={card.onClick}
-              className="group relative aspect-[3/3.65] overflow-hidden rounded-[14px] bg-[#111111] text-left shadow-club-card transition-transform active:scale-[0.98] sm:aspect-[4/4.3] sm:rounded-[18px]"
-            >
-              <img
-                src={card.image}
-                alt={card.alt}
-                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-              />
-              <div
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  background:
-                    'linear-gradient(180deg, rgba(17,17,17,0) 42%, rgba(17,17,17,0.72) 76%, rgba(17,17,17,0.94) 100%)',
-                }}
-              />
-              <div className="absolute right-2 bottom-2 left-2 z-10 sm:right-4 sm:bottom-3.5 sm:left-4">
-                <p className="font-display text-[15px] leading-[0.96] uppercase text-white sm:text-[23px]">
-                  {card.title}
-                </p>
-                <p className="mt-0.5 text-[9.5px] font-semibold leading-tight text-white/90 sm:mt-1 sm:text-xs">
-                  {card.subtitle}
-                </p>
-              </div>
-            </button>
-          ))}
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => onNavigate('schedule', 'lessons')}
+            className="flex flex-col justify-between rounded-[20px] border border-[#E6E1E3] bg-white p-4 text-left shadow-club-card transition-colors hover:border-[#D62868]/60 active:scale-[0.99]"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F7F5F4] text-[#100F11]">
+              <BookOpen className="h-4 w-4" />
+            </span>
+            <div className="mt-4">
+              <p className="text-sm font-extrabold text-[#100F11]">Уроки</p>
+              <p className="mt-0.5 text-[11.5px] leading-snug text-[#6E6A6D]">
+                {hasRoute ? '18 классов · 6 уроков/мес' : '6 базовых уроков уже открыто'}
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (revisionSub?.lessonId) onOpenLesson(revisionSub.lessonId);
+              else onNavigate('schedule', 'route');
+            }}
+            className="flex flex-col justify-between rounded-[20px] border border-[#E6E1E3] bg-white p-4 text-left shadow-club-card transition-colors hover:border-[#D62868]/60 active:scale-[0.99]"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F2B6CC]/45 text-[#D62868]">
+              <Film className="h-4 w-4" />
+            </span>
+            <div className="mt-4">
+              <p className="text-sm font-extrabold text-[#100F11]">Задания и разбор</p>
+              <p className="mt-0.5 text-[11.5px] leading-snug text-[#6E6A6D]">{practiceSubtitle}</p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('schedule', 'events')}
+            className="flex flex-col justify-between rounded-[20px] border border-[#E6E1E3] bg-white p-4 text-left shadow-club-card transition-colors hover:border-[#D62868]/60 active:scale-[0.99]"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F7F5F4] text-[#100F11]">
+              <Calendar className="h-4 w-4" />
+            </span>
+            <div className="mt-4">
+              <p className="text-sm font-extrabold text-[#100F11]">События и записи</p>
+              <p className="mt-0.5 text-[11.5px] leading-snug text-[#6E6A6D]">
+                Встречи набора, эфиры и подкасты
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('community')}
+            className="flex flex-col justify-between rounded-[20px] border border-[#E6E1E3] bg-white p-4 text-left shadow-club-card transition-colors hover:border-[#D62868]/60 active:scale-[0.99]"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F7F5F4] text-[#100F11]">
+              <Users className="h-4 w-4" />
+            </span>
+            <div className="mt-4">
+              <p className="text-sm font-extrabold text-[#100F11]">Комьюнити</p>
+              <p className="mt-0.5 text-[11.5px] leading-snug text-[#6E6A6D]">
+                Чат набора и поддержка куратора
+              </p>
+            </div>
+          </button>
         </div>
       </section>
 
-      {/* 3. UP NEXT (header + underlined action + horizontal event strip with hot-pink arrow circle) */}
-      <section>
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="font-display text-[25px] leading-none uppercase text-[#111111] sm:text-[32px]">
-            UP NEXT
+      {/* 4. COMPACT UPCOMING EVENT & CURATOR BRIDGE */}
+      <section className="space-y-3">
+        <div className="flex items-baseline justify-between">
+          <h2 className="font-display text-[18px] uppercase text-[#100F11] sm:text-[22px]">
+            БЛИЖАЙШЕЕ В КЛУБЕ
           </h2>
           <button
             type="button"
             onClick={() => onNavigate('schedule', 'events')}
-            className="text-xs font-bold text-[#111111] underline underline-offset-4 transition-colors hover:text-[#F20A83] sm:text-sm"
+            className="text-xs font-bold text-[#100F11] underline underline-offset-4 hover:text-[#D62868]"
           >
             Все события →
           </button>
@@ -218,126 +324,43 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('schedule', 'events')}
-          className="mt-2.5 flex w-full items-center gap-3 rounded-[16px] border border-[#E7DFE2] bg-[#FAF7F6] p-1.5 pr-3 text-left shadow-[0_3px_14px_rgba(17,17,17,0.05)] transition-colors hover:border-[#F20A83]/50 sm:mt-3 sm:gap-4 sm:rounded-[20px] sm:p-2 sm:pr-4"
+          className="flex w-full items-center gap-3.5 rounded-[20px] border border-[#E6E1E3] bg-white p-3.5 text-left shadow-club-card transition-colors hover:border-[#D62868]/60"
         >
-          <img
-            src="/assets/club/upnext_heels.jpg"
-            alt="Танцовщицы на каблуках в розовом свете"
-            className="h-[66px] w-[104px] shrink-0 rounded-[12px] object-cover sm:h-[84px] sm:w-[144px] sm:rounded-[14px]"
-          />
-          <div className="min-w-0 flex-1">
-            <p className="font-display truncate text-[17px] leading-tight text-[#111111] sm:text-[22px]">
-              High Heels Choreo
-            </p>
-            <p className="mt-0.5 truncate text-[11px] font-semibold text-[#111111] sm:text-xs">
-              20 декабря, 19:00{' '}
-              <span className="font-medium text-[#777174]">• Старт набора · Эфир Кристины</span>
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F20A83] text-white transition-transform sm:h-11 sm:w-11">
-            <ArrowRight className="h-4 w-4 sm:h-5 sm:w-5" />
-          </span>
-        </button>
-      </section>
-
-      {/* 4. HOT-PINK EDITORIAL QUOTE POSTER WITH METALLIC STAR */}
-      <section className="relative flex min-h-[70px] items-center overflow-hidden rounded-[16px] bg-gradient-to-r from-[#F20A83] via-[#F2168A] to-[#F73799] px-4 py-3.5 sm:min-h-[90px] sm:rounded-[20px] sm:px-7">
-        <img
-          src="/assets/club/banner_star.jpg"
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute top-0 right-0 h-full w-24 object-cover object-right sm:w-44"
-        />
-        <div
-          className="pointer-events-none absolute top-0 right-0 h-full w-28 sm:w-48"
-          style={{
-            background: 'linear-gradient(90deg, #F4218E 0%, rgba(244,33,142,0) 42%)',
-          }}
-        />
-        <p className="font-display relative z-10 pr-16 text-[20px] leading-none uppercase text-[#111111] sm:pr-36 sm:text-[34px]">
-          BE ORIGINAL. BE ICONIC. BE LEGENDARY.
-        </p>
-      </section>
-
-      {/* 5. BELOW THE FOLD: Personal 12-Week Route & Curator Next Action (full club depth) */}
-      <section className="grid grid-cols-1 gap-4 pt-2 lg:grid-cols-12">
-        <div className="rounded-[20px] border border-[#E7DFE2] bg-white p-5 shadow-club-card lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-bold text-[#F20A83]">{nextAction.kicker}</span>
-            <span className="font-mono text-[#777174] tabular-nums">
-              Набор #1 · {user.cohortNumber}/{user.cohortTotal}
+          <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-2xl bg-[#100F11] text-white">
+            <span className="text-[9px] font-bold text-[#F2B6CC] uppercase">{nextEvent.dayShort}</span>
+            <span className="font-mono text-sm font-bold leading-none tabular-nums">
+              {nextEvent.dayNumber}
             </span>
           </div>
-          <h3 className="font-display mt-2 text-xl uppercase text-[#111111] sm:text-2xl">
-            {nextAction.title}
-          </h3>
-          <p className="mt-1.5 text-xs leading-relaxed text-[#777174] sm:text-sm">
-            {nextAction.description}
-          </p>
-
-          <div className="mt-4 flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={nextAction.onClick}
-              className="flex min-h-[44px] items-center gap-2 rounded-full bg-[#111111] px-5 text-xs font-extrabold tracking-wide text-white uppercase transition-colors hover:bg-[#F20A83]"
-            >
-              <NextActionIcon className="h-4 w-4" />
-              <span>{nextAction.ctaLabel}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenCurator('chat')}
-              className="flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#111111] px-4 text-xs font-bold text-[#111111] transition-colors hover:bg-[#111111] hover:text-white"
-            >
-              <MessageCircle className="h-3.5 w-3.5" />
-              <span>Чат с куратором</span>
-            </button>
-            {onOpenOnboarding && (
-              <button
-                type="button"
-                onClick={onOpenOnboarding}
-                className="flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#F20A83] px-4 text-xs font-bold text-[#F20A83] transition-colors hover:bg-[#F20A83] hover:text-white"
-              >
-                <span>Пройти онбординг</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-col justify-between rounded-[20px] border border-[#E7DFE2] bg-white p-5 shadow-club-card lg:col-span-5">
-          <div>
-            <div className="flex items-center justify-between text-xs text-[#777174]">
-              <span className="font-bold text-[#111111]">
-                Маршрут · Неделя {route.currentWeek} из 12
-              </span>
-              <span>Фокус: {SKILL_MAP[currentWeekPlan.focusSkillId].shortName}</span>
-            </div>
-            <p className="mt-2 text-xs font-semibold leading-snug text-[#111111]">
-              Цель: {onboarding.goal12Weeks}
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-extrabold text-[#100F11]">{nextEvent.title}</p>
+            <p className="mt-0.5 truncate text-xs text-[#6E6A6D]">
+              {nextEvent.dateLabel}, {nextEvent.time} · запись в клубе
             </p>
           </div>
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#D62868] text-white">
+            <ArrowRight className="h-4 w-4" />
+          </span>
+        </button>
 
-          <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[#E7DFE2] pt-3.5">
-            <div>
-              <p className="font-display text-2xl text-[#111111] tabular-nums">
-                {watchedLessonIds.length}
-                <span className="text-sm font-sans font-normal text-[#777174]">
-                  /{KRISTINA_LESSONS.length}
-                </span>
+        <button
+          type="button"
+          onClick={() => onOpenCurator('chat')}
+          className="flex min-h-[52px] w-full items-center justify-between rounded-[20px] border border-[#E6E1E3] bg-[#F7F5F4] px-4 py-3 text-left transition-colors hover:border-[#100F11]/40"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <MessageCircle className="h-4 w-4 shrink-0 text-[#D62868]" />
+            <div className="min-w-0">
+              <p className="truncate text-xs font-bold text-[#100F11]">
+                Чат с куратором ({user.curatorName})
               </p>
-              <p className="text-[11px] text-[#777174]">Уроков просмотрено</p>
-            </div>
-            <div>
-              <p className="font-display text-2xl text-[#F20A83] tabular-nums">
-                {approvedCount}
-                <span className="ml-1.5 font-sans text-xs font-bold text-[#3D8B68]">
-                  +{totalSkillGain} б.
-                </span>
+              <p className="truncate text-[11px] text-[#6E6A6D]">
+                Вопросы по урокам, каблукам и видео-разборам
               </p>
-              <p className="text-[11px] text-[#777174]">Зачтено куратором</p>
             </div>
           </div>
-        </div>
+          <span className="text-xs font-bold text-[#D62868] shrink-0">Открыть</span>
+        </button>
       </section>
     </div>
   );

@@ -5,10 +5,10 @@ import { ArrowLeft, X } from 'lucide-react';
  * Единая пятицветная fashion-editorial палитра HIGH HEELS CLUB
  */
 export const ORGANIC_PALETTE = {
-  hotPink: '#F72585',
-  deepBlack: '#080808',
-  offWhite: '#F7F0F2',
-  softPink: '#F5DDE7',
+  hotPink: '#D62868',
+  deepBlack: '#100F11',
+  offWhite: '#F7F5F4',
+  softPink: '#F2B6CC',
   chromeBright: '#FFFFFF',
   chromeMid: '#D7D5DC',
   chromeDark: '#2F2C33',
@@ -25,33 +25,33 @@ interface OrganicSvgDefsProps {
  */
 export const OrganicSvgDefs: React.FC<OrganicSvgDefsProps> = ({ prefix, children }) => (
   <defs>
-    {/* 3D Hot Pink градиент */}
+    {/* 3D Berry-Rose градиент */}
     <radialGradient id={`${prefix}-hot-pink-3d`} cx="36%" cy="24%" r="76%">
-      <stop offset="0%" stopColor="#FF5AA6" />
-      <stop offset="46%" stopColor="#F72585" />
-      <stop offset="88%" stopColor="#C91469" />
-      <stop offset="100%" stopColor="#9E0B50" />
+      <stop offset="0%" stopColor="#EC4E89" />
+      <stop offset="46%" stopColor="#D62868" />
+      <stop offset="88%" stopColor="#AD1C51" />
+      <stop offset="100%" stopColor="#85123C" />
     </radialGradient>
 
     {/* Глянцевый блик поверх розового жидкого слоя */}
     <radialGradient id={`${prefix}-pink-sheen`} cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stopColor="#F7F0F2" stopOpacity="0.58" />
-      <stop offset="60%" stopColor="#F5DDE7" stopOpacity="0.16" />
-      <stop offset="100%" stopColor="#F72585" stopOpacity="0" />
+      <stop offset="0%" stopColor="#F7F5F4" stopOpacity="0.58" />
+      <stop offset="60%" stopColor="#F2B6CC" stopOpacity="0.18" />
+      <stop offset="100%" stopColor="#D62868" stopOpacity="0" />
     </radialGradient>
 
-    {/* Глянцевый Deep Black */}
+    {/* Глянцевый Ink Black */}
     <linearGradient id={`${prefix}-black-gloss`} x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stopColor="#1D191B" />
-      <stop offset="44%" stopColor="#080808" />
-      <stop offset="100%" stopColor="#030303" />
+      <stop offset="0%" stopColor="#1D1B1F" />
+      <stop offset="44%" stopColor="#100F11" />
+      <stop offset="100%" stopColor="#070608" />
     </linearGradient>
 
     {/* Светлый молочно-розовый градиент */}
     <radialGradient id={`${prefix}-soft-milk`} cx="30%" cy="25%" r="80%">
-      <stop offset="0%" stopColor="#F7F0F2" />
-      <stop offset="65%" stopColor="#F5DDE7" />
-      <stop offset="100%" stopColor="#ECC8D9" />
+      <stop offset="0%" stopColor="#F7F5F4" />
+      <stop offset="65%" stopColor="#F2B6CC" />
+      <stop offset="100%" stopColor="#E8A1BC" />
     </radialGradient>
 
     {/* 3D Хром / Серебро */}

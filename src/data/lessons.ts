@@ -53,8 +53,8 @@ export const SKILL_MAP: Record<SkillId, SkillMeta> = SKILLS.reduce((acc, s) => {
 export const DIRECTIONS: DirectionOption[] = [
   {
     id: 'heels_base',
-    title: 'База и уверенность на каблуках',
-    subtitle: 'Устойчивый шаг, сильные ноги, чистая база и комфорт на шпильке без боли и зажимов.',
+    title: 'Уверенная база',
+    subtitle: 'Сильная опора, чистый шаг и комфорт на каблуках с нуля без боли и зажимов.',
     primarySkills: ['technique', 'strength', 'plasticity'],
     targetProfile: {
       technique: 9,
@@ -67,8 +67,8 @@ export const DIRECTIONS: DirectionOption[] = [
   },
   {
     id: 'stage_choreo',
-    title: 'Хореография и сцена',
-    subtitle: 'Точные акценты, выразительная подача на камеру и готовность снимать сольные видео.',
+    title: 'Артист и сцена',
+    subtitle: 'Хореография, уверенный взгляд в камеру и съёмка сольных видео.',
     primarySkills: ['musicality', 'expression', 'technique'],
     targetProfile: {
       technique: 9,
@@ -81,8 +81,8 @@ export const DIRECTIONS: DirectionOption[] = [
   },
   {
     id: 'sensual_flow',
-    title: 'Пластика, мягкость и подача',
-    subtitle: 'Текучие волны, работа с партером, женственный взгляд и чувственное проживание трека.',
+    title: 'Чувственная пластика',
+    subtitle: 'Мягкие волны, партер, женственность и глубокая музыкальность.',
     primarySkills: ['plasticity', 'expression', 'musicality'],
     targetProfile: {
       plasticity: 9,
@@ -95,8 +95,8 @@ export const DIRECTIONS: DirectionOption[] = [
   },
   {
     id: 'freestyle_freedom',
-    title: 'Свобода и импровизация',
-    subtitle: 'Снятие телесных зажимов, умение слышать музыку и создавать авторские переходы на лету.',
+    title: 'Фристайлер',
+    subtitle: 'Свободная импровизация под любой трек, снятие зажимов и свой авторский стиль.',
     primarySkills: ['improvisation', 'musicality', 'expression'],
     targetProfile: {
       improvisation: 9,

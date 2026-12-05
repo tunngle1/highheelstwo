@@ -38,6 +38,7 @@ interface ProgressProfileScreenProps {
     serverHistory?: LevelChangeHistoryEntry[];
   }) => void;
   onFinishCycle: () => void;
+  onStartOnboarding?: () => void;
   onLogout: () => void;
 }
 
@@ -70,6 +71,7 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
   onSetSubscriptionStatus,
   onChangeMemberLevel,
   onFinishCycle,
+  onStartOnboarding,
   onLogout,
 }) => {
   const [confirmCycleModal, setConfirmCycleModal] = useState(false);
@@ -86,7 +88,63 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
     submissions,
     completedCycles,
   } = state;
-  if (!user || !onboarding || !route) return null;
+  if (!user) return null;
+
+  if (!onboarding || !route) {
+    return (
+      <div className="space-y-6 pb-8">
+        <section className="rounded-[24px] bg-[#100F11] p-6 text-white shadow-club-floating">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-4">
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#D62868] font-display text-xl text-white">
+                {user.firstName.slice(0, 1).toUpperCase()}
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-[#F2B6CC]">
+                  Первый закрытый набор · Место #{String(user.cohortNumber).padStart(3, '0')} из{' '}
+                  {user.cohortTotal}
+                </p>
+                <h1 className="font-display mt-0.5 text-xl uppercase sm:text-2xl">
+                  {user.firstName} {user.lastName}
+                </h1>
+                <p className="text-xs text-white/70">{user.username}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="flex min-h-[42px] items-center gap-1.5 self-start rounded-full border border-white/25 px-4 text-xs font-bold text-white/85 transition-colors hover:border-white hover:text-white"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Выйти</span>
+            </button>
+          </div>
+        </section>
+
+        <section className="editorial-paper-grid rounded-[24px] border border-[#100F11]/12 bg-[#F2B6CC]/55 p-6">
+          <p className="font-mono text-[11px] font-bold tracking-wider text-[#D62868] uppercase">
+            ТВОЙ ПРОГРЕСС И КАРТА НАВЫКОВ
+          </p>
+          <h2 className="font-display mt-1.5 text-xl uppercase text-[#100F11]">
+            ОПРЕДЕЛИ ЛИЧНЫЙ ВЕКТОР
+          </h2>
+          <p className="mt-2 max-w-xl text-xs leading-relaxed text-[#100F11]/80 sm:text-sm">
+            После короткой анкеты здесь появятся твой уровень, радар из 6 навыков, история проверок
+            и подтверждённые результаты цикла. Прогресс виден только тебе и куратору.
+          </p>
+          {onStartOnboarding && (
+            <button
+              type="button"
+              onClick={onStartOnboarding}
+              className="mt-4 inline-flex min-h-[46px] items-center justify-center rounded-full bg-[#100F11] px-6 text-xs font-extrabold tracking-wide text-white uppercase transition-colors hover:bg-[#D62868]"
+            >
+              Пройти анкету и открыть карту →
+            </button>
+          )}
+        </section>
+      </div>
+    );
+  }
 
   const assessment = onboarding.levelAssessment;
 

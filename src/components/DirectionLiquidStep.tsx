@@ -43,8 +43,8 @@ const ORGANIC_BLOBS: OrganicBlobSpec[] = [
   {
     id: 'stage_choreo',
     clipId: 'hhc-blob-technique',
-    line1: 'Техника',
-    line2: 'и хореография',
+    line1: 'Артист',
+    line2: 'и сцена',
     imageHref: '/assets/onboarding/dir_technique.jpg',
     imageBox: { x: -16, y: 258, width: 274, height: 258, preserve: 'xMidYMin slice' },
     defaultPath:
@@ -58,44 +58,44 @@ const ORGANIC_BLOBS: OrganicBlobSpec[] = [
   {
     id: 'sensual_flow',
     clipId: 'hhc-blob-plasticity',
-    line1: 'Пластика',
-    line2: 'и гибкость',
+    line1: 'Чувственная',
+    line2: 'пластика',
     imageHref: '/assets/onboarding/dir_plasticity.jpg',
     imageBox: { x: 234, y: 262, width: 222, height: 276, preserve: 'xMidYMid slice' },
     defaultPath:
       'M 366 268 C 424 270, 446 334, 442 406 C 438 476, 396 528, 326 526 C 262 524, 240 468, 250 398 C 260 326, 306 266, 366 268 Z',
     selectedPath:
       'M 366 260 C 430 264, 452 332, 448 408 C 444 482, 398 534, 324 532 C 254 530, 232 470, 244 396 C 256 320, 302 256, 366 260 Z',
-    labelBox: { x: 244, y: 454, width: 170, height: 60 },
+    labelBox: { x: 244, y: 454, width: 176, height: 60 },
     ambientY: [0, 5, 0],
     ambientDuration: 7.2,
   },
   {
     id: 'heels_base',
     clipId: 'hhc-blob-strength',
-    line1: 'Сила тела',
+    line1: 'Уверенная',
+    line2: 'база',
     imageHref: '/assets/onboarding/dir_strength.jpg',
     imageBox: { x: -20, y: 496, width: 294, height: 236, preserve: 'xMidYMin slice' },
     defaultPath:
       'M 118 504 C 206 498, 268 552, 260 622 C 252 688, 174 724, 88 722 C 12 720, -18 674, -10 606 C -2 544, 48 508, 118 504 Z',
     selectedPath:
       'M 118 496 C 212 490, 274 548, 266 624 C 258 694, 176 732, 86 728 C 6 724, -22 676, -14 604 C -6 538, 44 500, 118 496 Z',
-    labelBox: { x: 18, y: 650, width: 162, height: 54 },
+    labelBox: { x: 18, y: 646, width: 172, height: 60 },
     ambientY: [0, -3.5, 0],
     ambientDuration: 6.8,
   },
   {
     id: 'freestyle_freedom',
     clipId: 'hhc-blob-expression',
-    line1: 'Подача',
-    line2: 'и эмоции',
+    line1: 'Фристайлер',
     imageHref: '/assets/onboarding/dir_expression.jpg',
     imageBox: { x: 222, y: 564, width: 234, height: 260, preserve: 'xMidYMin slice' },
     defaultPath:
       'M 358 572 C 420 578, 448 638, 442 706 C 436 774, 384 816, 314 812 C 250 808, 224 756, 234 686 C 244 618, 296 566, 358 572 Z',
     selectedPath:
       'M 358 564 C 426 572, 454 636, 448 708 C 442 780, 386 824, 312 818 C 244 812, 218 758, 228 684 C 238 612, 292 556, 358 564 Z',
-    labelBox: { x: 246, y: 734, width: 170, height: 60 },
+    labelBox: { x: 244, y: 734, width: 174, height: 60 },
     ambientY: [0, 4, 0],
     ambientDuration: 7.6,
   },
@@ -149,7 +149,7 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
       className="relative flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden select-none sm:h-[860px] sm:min-h-[820px]"
       style={{
         background:
-          'radial-gradient(circle at 20% 20%, #F7F0F2 0%, #F5DDE7 56%, #F2CFDF 100%)',
+          'radial-gradient(circle at 20% 20%, #F7F5F4 0%, #F2B6CC 56%, #EBB1C7 100%)',
       }}
     >
       {/* ==================== UNIFIED FULL-SCREEN ORGANIC METABALL SVG CANVAS ==================== */}
@@ -215,9 +215,9 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
           />
 
           {/* Декоративные капли внутри розовой волны */}
-          <circle cx="278" cy="196" r="42" fill="#F72585" />
-          <ellipse cx="236" cy="374" rx="36" ry="62" fill="#F72585" />
-          <circle cx="304" cy="552" r="46" fill="#F72585" />
+          <circle cx="278" cy="196" r="42" fill="#D62868" />
+          <ellipse cx="236" cy="374" rx="36" ry="62" fill="#D62868" />
+          <circle cx="304" cy="552" r="46" fill="#D62868" />
 
           {/* Глянцевые 3D-блики (Liquid Morphism Specular Highlights) */}
           <path
@@ -368,7 +368,7 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
                 <path
                   d={blob.defaultPath}
                   fill="none"
-                  stroke="#F72585"
+                  stroke="#D62868"
                   strokeWidth="10"
                   strokeOpacity="0.28"
                 />
@@ -376,7 +376,7 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
               <path
                 d={blob.defaultPath}
                 fill="none"
-                stroke={isSelected ? '#F72585' : '#F7F0F2'}
+                stroke={isSelected ? '#D62868' : '#F7F5F4'}
                 strokeWidth={isSelected ? 4.5 : 1.2}
                 strokeOpacity={isSelected ? 1 : 0.22}
               />
@@ -391,8 +391,8 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
                   rx={blob.labelBox.height / 2}
                   initial={false}
                   animate={{
-                    fill: isSelected ? '#F72585' : 'rgba(247, 240, 242, 0.95)',
-                    stroke: isSelected ? '#F7F0F2' : 'rgba(247, 240, 242, 0.25)',
+                    fill: isSelected ? '#D62868' : 'rgba(247, 245, 244, 0.96)',
+                    stroke: isSelected ? '#F7F5F4' : 'rgba(247, 245, 244, 0.25)',
                     strokeWidth: isSelected ? 2 : 1,
                   }}
                   transition={{ duration: 0.2 }}
@@ -403,7 +403,7 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
                   <text
                     x="18"
                     y="25"
-                    fill={isSelected ? '#F7F0F2' : '#080808'}
+                    fill={isSelected ? '#F7F5F4' : '#100F11'}
                     fontFamily="Manrope, sans-serif"
                     fontWeight="800"
                     fontSize="14.5"
@@ -419,8 +419,8 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
                 ) : (
                   <text
                     x="20"
-                    y="32"
-                    fill={isSelected ? '#F7F0F2' : '#080808'}
+                    y="35"
+                    fill={isSelected ? '#F7F5F4' : '#100F11'}
                     fontFamily="Manrope, sans-serif"
                     fontWeight="800"
                     fontSize="15.5"
@@ -442,11 +442,11 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
                       animate={{ scale: 1, opacity: 1 }}
                       transition={{ type: 'spring', stiffness: 420, damping: 20 }}
                     >
-                      <circle cx="0" cy="0" r="13" fill="#F7F0F2" />
+                      <circle cx="0" cy="0" r="13" fill="#F7F5F4" />
                       <path
                         d="M -5 0.5 L -1.2 4.5 L 5.5 -4"
                         fill="none"
-                        stroke="#F72585"
+                        stroke="#D62868"
                         strokeWidth="2.8"
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -456,7 +456,7 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
                     <path
                       d="M -7 0 L 6 0 M 1 -5 L 6 0 L 1 5"
                       fill="none"
-                      stroke="#080808"
+                      stroke="#100F11"
                       strokeWidth="2.1"
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -576,11 +576,11 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
 
         {/* Полноэкранный режим Telegram: компактная пилюля по центру между кнопками TG */}
         <div className="tg-fullscreen-only flex h-[38px] items-center justify-center px-[104px]">
-          <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-[#F7F0F2]/85 px-3.5 py-1.5 text-[#080808]">
+          <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-[#F7F5F4]/90 px-3.5 py-1.5 text-[#100F11]">
             <span className="font-display text-[13px] leading-none tracking-[0.02em] uppercase whitespace-nowrap">
               HIGH HEELS CLUB
             </span>
-            <span className="font-mono text-[12px] font-extrabold text-[#F72585] tabular-nums">
+            <span className="font-mono text-[12px] font-extrabold text-[#D62868] tabular-nums">
               {stepIndexLabel}
             </span>
           </div>
@@ -593,15 +593,15 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
           animate={isMorphingOut ? { opacity: 0, y: -12 } : { opacity: 1, y: 0 }}
           transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
         >
-          <h1 className="font-display text-[36px] leading-[0.88] tracking-[-0.015em] uppercase text-[#080808] sm:text-[43px]">
-            ВЫБЕРИ
+          <h1 className="font-display text-[28px] leading-[0.98] tracking-[-0.025em] uppercase text-[#100F11] sm:text-[34px]">
+            КЕМ ТЫ ХОЧЕШЬ
             <br />
-            НАПРАВЛЕНИЕ
+            СТАТЬ?
           </h1>
-          <p className="mt-1.5 text-[14px] font-bold leading-snug text-[#080808] sm:mt-2 sm:text-[15px]">
-            <span>Что тебе ближе?</span>
+          <p className="mt-1.5 text-[13.5px] font-bold leading-snug text-[#100F11] sm:mt-2 sm:text-[15px]">
+            <span>Выбери свой вектор развития</span>
             {totalSelectedCount > 0 && (
-              <span className="ml-2 font-mono text-xs font-extrabold text-[#F72585] tabular-nums">
+              <span className="ml-2 font-mono text-xs font-extrabold text-[#D62868] tabular-nums">
                 · выбрано {totalSelectedCount}
               </span>
             )}
@@ -619,7 +619,7 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
           disabled={totalSelectedCount === 0 || isMorphingOut}
           onClick={handleProceed}
           whileTap={{ scale: 0.98 }}
-          className="font-display flex min-h-[56px] w-full items-center justify-center rounded-full bg-[#F72585] px-6 text-[22px] tracking-[0.02em] uppercase text-[#080808] shadow-[0_10px_28px_rgba(247,37,133,0.42)] transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-45"
+          className="font-display flex min-h-[56px] w-full items-center justify-center rounded-full bg-[#D62868] px-6 text-[18px] tracking-[0.02em] uppercase text-white shadow-[0_10px_28px_rgba(214,40,104,0.38)] transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-45"
         >
           ДАЛЕЕ
         </motion.button>

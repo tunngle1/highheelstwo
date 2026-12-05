@@ -66,6 +66,7 @@ export default function App() {
     addPostComment,
     createCommunityPost,
     finishCurrentCycleAndStartNew,
+    resetOnboardingForPreview,
   } = useClubStore();
 
   const [activeTab, setActiveTab] = useState<TabId>('home');
@@ -104,8 +105,8 @@ export default function App() {
     );
   }
 
-  // 3. Онбординг (анкета 6 навыков + цель на 12 недель + стартовое видео сразу или позже)
-  if (!state.onboarding || !state.route || showOnboardingPreview) {
+  // 3. Онбординг запускается при нажатии на блок «Определить личный вектор» (а не принудительно при первом входе)
+  if (showOnboardingPreview) {
     const nextCycle = state.completedCycles.length + 1;
     const prevEndScores = state.onboarding?.initialScores ?? state.completedCycles[0]?.endScores;
     return (
@@ -113,7 +114,7 @@ export default function App() {
         user={state.user}
         cycleNumber={nextCycle}
         initialScoresOverride={prevEndScores}
-        canCancel={Boolean(state.onboarding && state.route)}
+        canCancel={true}
         onCancel={() => setShowOnboardingPreview(false)}
         onComplete={(params) => {
           completeOnboarding(params);
@@ -142,10 +143,10 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F3F2] text-[#111111]">
-      {/* Sticky Top Header matching the exact reference screen */}
+    <div className="min-h-screen bg-[#F7F5F4] text-[#100F11]">
+      {/* Sticky Top Header */}
       <header
-        className="sticky top-0 z-30 bg-[#F7F3F2]/95 backdrop-blur-md"
+        className="sticky top-0 z-30 border-b border-[#E6E1E3]/70 bg-[#F7F5F4]/95 backdrop-blur-md"
         style={{ paddingTop: 'var(--hhc-top-inset, env(safe-area-inset-top, 0px))' }}
       >
         <div className="mx-auto flex h-[58px] max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
@@ -154,7 +155,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
-              className="flex h-11 w-11 -ml-2 items-center justify-center rounded-full text-[#111111] transition-colors hover:bg-black/5"
+              className="flex h-11 w-11 -ml-2 items-center justify-center rounded-full text-[#100F11] transition-colors hover:bg-black/5"
               aria-label="Открыть меню клуба"
             >
               <Menu className="h-6 w-6" strokeWidth={1.9} />
@@ -164,17 +165,17 @@ export default function App() {
             <button
               type="button"
               onClick={() => handleNavigate('home')}
-              className="font-display hidden text-[26px] leading-none tracking-[-0.015em] uppercase text-[#111111] whitespace-nowrap md:block"
+              className="font-display hidden text-[20px] leading-none tracking-[-0.025em] uppercase text-[#100F11] whitespace-nowrap md:block"
             >
               HIGH HEELS CLUB
             </button>
           </div>
 
-          {/* Mobile centered wordmark (exact match to reference screen) */}
+          {/* Mobile centered wordmark */}
           <button
             type="button"
             onClick={() => handleNavigate('home')}
-            className="font-display text-[26px] leading-none tracking-[-0.015em] uppercase text-[#111111] whitespace-nowrap md:hidden"
+            className="font-display text-[17px] leading-none tracking-[-0.025em] uppercase text-[#100F11] whitespace-nowrap md:hidden"
           >
             HIGH HEELS CLUB
           </button>
@@ -192,12 +193,12 @@ export default function App() {
                   type="button"
                   onClick={() => handleNavigate(item.id)}
                   className={`relative py-1 text-sm font-bold whitespace-nowrap shrink-0 transition-colors ${
-                    active ? 'text-[#F20A83]' : 'text-[#777174] hover:text-[#111111]'
+                    active ? 'text-[#D62868]' : 'text-[#6E6A6D] hover:text-[#100F11]'
                   }`}
                 >
                   {item.label}
                   {active && (
-                    <span className="absolute right-0 -bottom-[17px] left-0 h-0.5 bg-[#F20A83]" />
+                    <span className="absolute right-0 -bottom-[17px] left-0 h-0.5 bg-[#D62868]" />
                   )}
                 </button>
               );
@@ -295,6 +296,7 @@ export default function App() {
                 onSelectCurrentWeek={setCurrentWeek}
                 onSubmitDiagnostic={submitVideo}
                 onOpenCuratorStudio={() => openCurator('studio')}
+                onStartOnboarding={() => setShowOnboardingPreview(true)}
               />
             )}
 
@@ -345,15 +347,16 @@ export default function App() {
               onSetSubscriptionStatus={setSubscriptionStatus}
               onChangeMemberLevel={changeMemberLevel}
               onFinishCycle={finishCurrentCycleAndStartNew}
+              onStartOnboarding={() => setShowOnboardingPreview(true)}
               onLogout={logout}
             />
           </div>
         )}
       </main>
 
-      {/* Mobile Bottom Navigation Bar matching the exact 5 tabs & icons in reference screen */}
+      {/* Mobile Bottom Navigation Bar */}
       <nav
-        className="fixed right-0 bottom-0 left-0 z-40 border-t border-[#E7DFE2] bg-[#FAF7F6]/95 backdrop-blur-md md:hidden pb-safe"
+        className="fixed right-0 bottom-0 left-0 z-40 border-t border-[#E6E1E3] bg-[#F7F5F4]/95 backdrop-blur-md md:hidden pb-safe"
         aria-label="Мобильная навигация"
       >
         <div className="mx-auto grid h-[64px] max-w-xl grid-cols-5 items-center">
@@ -366,7 +369,7 @@ export default function App() {
                 type="button"
                 onClick={() => handleNavigate(item.id)}
                 className={`flex min-h-[48px] flex-col items-center justify-center gap-1 transition-colors ${
-                  active ? 'text-[#F20A83]' : 'text-[#111111]'
+                  active ? 'text-[#D62868]' : 'text-[#100F11]'
                 }`}
               >
                 <Icon
@@ -376,7 +379,7 @@ export default function App() {
                 />
                 <span
                   className={`text-[10.5px] leading-none whitespace-nowrap ${
-                    active ? 'font-bold text-[#F20A83]' : 'font-medium text-[#111111]'
+                    active ? 'font-bold text-[#D62868]' : 'font-medium text-[#100F11]'
                   }`}
                 >
                   {item.label}
@@ -421,10 +424,22 @@ export default function App() {
                     setMenuOpen(false);
                     setShowOnboardingPreview(true);
                   }}
-                  className="flex min-h-[46px] w-full items-center gap-3 rounded-xl bg-[#F20A83]/10 px-3.5 text-sm font-bold text-[#F20A83] hover:bg-[#F20A83]/15"
+                  className="flex min-h-[46px] w-full items-center gap-3 rounded-xl bg-[#D62868]/10 px-3.5 text-sm font-bold text-[#D62868] hover:bg-[#D62868]/15"
                 >
-                  <Sparkles className="h-4 w-4 text-[#F20A83]" />
-                  <span>Пройти онбординг заново</span>
+                  <Sparkles className="h-4 w-4 text-[#D62868]" />
+                  <span>Определить вектор (онбординг)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetOnboardingForPreview();
+                    setActiveTab('home');
+                    setMenuOpen(false);
+                  }}
+                  className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 text-xs font-bold text-[#6E6A6D] hover:bg-white hover:text-[#100F11]"
+                >
+                  <Compass className="h-4 w-4 text-[#6E6A6D]" />
+                  <span>Режим новой участницы (до онбординга)</span>
                 </button>
                 <button
                   type="button"
@@ -528,8 +543,8 @@ export default function App() {
         initialMode={curatorMode}
         user={state.user}
         route={state.route}
-        levelAssessment={state.onboarding.levelAssessment}
-        initialScores={state.onboarding.initialScores}
+        levelAssessment={state.onboarding?.levelAssessment ?? null}
+        initialScores={state.onboarding?.initialScores}
         watchedLessonIds={state.watchedLessonIds}
         messages={state.curatorMessages}
         submissions={state.submissions}
