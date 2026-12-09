@@ -8,6 +8,7 @@ import {
   Pause,
   Play,
   Send,
+  Star,
   Users,
 } from 'lucide-react';
 import { CLUB_EVENTS, CLUB_MEDIA_LIBRARY } from '../data/clubContent';
@@ -58,14 +59,13 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
 
   return (
     <div className="space-y-5 pb-8">
-      {/* Header matching .mp4 / Mockup #1 */}
       <div>
-        <p className="font-mono text-[10px] font-bold tracking-[0.12em] text-[#6F686C] uppercase">
-          GIRLS SUPPORT GIRLS · НАБОР #1 · 150 УЧАСТНИЦ
-        </p>
-        <h1 className="font-display mt-1 text-3xl uppercase text-[#111111] sm:text-4xl">
+        <h1 className="font-display text-[32px] leading-none uppercase text-[#111111] sm:text-[38px]">
           КЛУБ И КОМЬЮНИТИ
         </h1>
+        <p className="mt-1 text-xs font-medium text-[#6F686C]">
+          Набор #{user.cohortNumber} · {user.cohortTotal} участниц · закрытое пространство
+        </p>
       </div>
 
       {/* Direct bridges to Curator Chat & Telegram Cohort Chat */}
@@ -75,8 +75,8 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
           onClick={onOpenCuratorChat}
           className="flex min-h-[60px] items-center justify-between gap-3 rounded-[18px] bg-[#111111] px-4 py-3 text-left text-white transition-colors hover:bg-[#E91E78]"
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <MessageCircle className="h-5 w-5 shrink-0 text-[#FCD6E7]" />
+          <div className="flex min-w-0 items-center gap-3">
+            <MessageCircle className="h-5 w-5 shrink-0 text-[#FCD6E7]" strokeWidth={1.75} />
             <div className="min-w-0">
               <p className="text-xs font-extrabold sm:text-sm">Чат с куратором</p>
               <p className="truncate text-[11px] text-white/75">
@@ -92,10 +92,10 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
           href={user.communityChatLink}
           target="_blank"
           rel="noreferrer"
-          className="hhc-card flex min-h-[60px] items-center justify-between gap-3 px-4 py-3 text-left text-[#111111] transition-colors hover:border-[#E91E78]"
+          className="flex min-h-[60px] items-center justify-between gap-3 rounded-[18px] border border-[#E2DADD] bg-white px-4 py-3 text-left text-[#111111] transition-colors hover:border-[#E91E78]"
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <Users className="h-5 w-5 shrink-0 text-[#E91E78]" />
+          <div className="flex min-w-0 items-center gap-3">
+            <Users className="h-5 w-5 shrink-0 text-[#E91E78]" strokeWidth={1.75} />
             <div className="min-w-0">
               <p className="text-xs font-extrabold sm:text-sm">Закрытый чат в Telegram</p>
               <p className="truncate text-[11px] text-[#6F686C]">138 участниц · поддержка и backstage</p>
@@ -105,8 +105,8 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
         </a>
       </div>
 
-      {/* Clean 3-tab Switcher */}
-      <div className="grid grid-cols-3 gap-1 rounded-2xl border border-[#EAE3E6] bg-white p-1">
+      {/* 3-Pill Switcher matching Reference #1 */}
+      <div className="grid grid-cols-3 gap-1 rounded-full border border-[#E2DADD] bg-white p-1">
         {[
           { id: 'community' as const, label: 'Лента' },
           { id: 'events' as const, label: 'События' },
@@ -116,7 +116,7 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
             key={t.id}
             type="button"
             onClick={() => setSubTab(t.id)}
-            className={`min-h-[40px] rounded-xl px-2 text-xs font-bold transition-colors ${
+            className={`min-h-[40px] rounded-full px-2 text-xs font-bold transition-colors ${
               subTab === t.id
                 ? 'bg-[#111111] text-white'
                 : 'text-[#6F686C] hover:text-[#111111]'
@@ -130,20 +130,29 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
       {/* ==================== TAB 1: COMMUNITY FEED ==================== */}
       {subTab === 'community' && (
         <div className="space-y-4">
-          <div className="overflow-hidden rounded-[22px] bg-[#111111] text-white shadow-club-card">
-            <div className="relative h-36">
+          <div className="overflow-hidden rounded-[20px] bg-[#111111] text-white">
+            <div className="relative h-40">
               <img
                 src="/assets/club/card_community.jpg"
-                alt="Репетиция к шоу"
+                alt="Репетиция и backstage"
                 className="h-full w-full object-cover grayscale contrast-125 opacity-75"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#111111] via-[#111111]/40 to-transparent" />
-              <span className="absolute top-3 left-3 rounded-lg bg-[#E91E78] px-2.5 py-1 font-display text-sm uppercase text-white">
-                BACKSTAGE
-              </span>
-              <div className="absolute bottom-3 left-4 right-4">
-                <p className="font-display text-2xl uppercase text-white">ТАНЦУЕМ ГРОМЧЕ СЛОВ</p>
-                <p className="text-[11px] text-white/80">
+              <div className="hhc-tape pointer-events-none absolute top-3 right-3 rotate-[2deg] px-3.5 py-1">
+                <span className="font-display block text-base leading-none uppercase text-[#111111]">
+                  BACKSTAGE
+                </span>
+              </div>
+              <Star
+                aria-hidden
+                className="pointer-events-none absolute top-3.5 left-3.5 h-6 w-6 -rotate-12 text-white/80"
+                strokeWidth={1.35}
+              />
+              <div className="absolute right-4 bottom-3.5 left-4">
+                <p className="font-display text-[26px] leading-none uppercase text-white">
+                  РЕПЕТИЦИЯ И BACKSTAGE
+                </p>
+                <p className="mt-1 text-[11px] text-white/80">
                   Поддержка без конкуренции: делись мыслями и первыми победами на каблуках.
                 </p>
               </div>
@@ -157,14 +166,14 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
               onCreatePost(newPostText, newPostCategory);
               setNewPostText('');
             }}
-            className="hhc-card p-4"
+            className="rounded-[18px] border border-[#E2DADD] bg-white p-4"
           >
             <textarea
               rows={2}
               value={newPostText}
               onChange={(e) => setNewPostText(e.target.value)}
               placeholder="Поделиться прогрессом или вопросом с клубом..."
-              className="w-full rounded-xl bg-[#FAF8F6] p-3 text-xs text-[#111111] focus:outline-none focus:ring-2 focus:ring-[#E91E78]"
+              className="w-full rounded-xl bg-[#FAF8F6] p-3 text-xs text-[#111111] focus:ring-2 focus:ring-[#E91E78] focus:outline-none"
             />
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
@@ -197,7 +206,10 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
             {posts.map((post) => {
               const commentsOpen = openCommentsPostId === post.id;
               return (
-                <article key={post.id} className="hhc-card p-4 shadow-club-card">
+                <article
+                  key={post.id}
+                  className="rounded-[18px] border border-[#E2DADD] bg-white p-4"
+                >
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="text-sm font-extrabold text-[#111111]">
@@ -290,19 +302,26 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
       {/* ==================== TAB 2: EVENTS ==================== */}
       {subTab === 'events' && (
         <div className="space-y-4">
-          <div className="pink-tape px-4 py-3 text-xs font-semibold text-[#111111]">
-            Ближайшие события клуба · Эфиры проходят на внешней площадке, а записи публикуются в
-            разделе «Записи».
+          <div>
+            <div className="hhc-tape flex rotate-[0.6deg] items-center justify-between px-4 py-2.5">
+              <span className="font-display pb-0.5 text-[22px] leading-none uppercase text-[#111111]">
+                БЛИЖАЙШИЕ СОБЫТИЯ
+              </span>
+              <ArrowRight className="h-5 w-5 text-[#111111]" />
+            </div>
+            <p className="mt-2 px-1 text-xs text-[#6F686C]">
+              Эфиры проходят на внешней площадке, а записи добавляем в раздел «Записи».
+            </p>
           </div>
 
           <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
             <button
               type="button"
               onClick={() => setSelectedEventDay('all')}
-              className={`min-h-[44px] shrink-0 rounded-2xl px-4 text-xs font-bold ${
+              className={`min-h-[44px] shrink-0 rounded-[14px] px-4 text-xs font-bold ${
                 selectedEventDay === 'all'
                   ? 'bg-[#111111] text-white'
-                  : 'border border-[#EAE3E6] bg-white text-[#6F686C]'
+                  : 'border border-[#E2DADD] bg-white text-[#6F686C]'
               }`}
             >
               Все даты
@@ -312,14 +331,14 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
                 key={ev.id}
                 type="button"
                 onClick={() => setSelectedEventDay(ev.dayNumber)}
-                className={`flex min-h-[44px] min-w-[56px] shrink-0 flex-col items-center justify-center rounded-2xl px-3 ${
+                className={`flex min-h-[44px] min-w-[56px] shrink-0 flex-col items-center justify-center rounded-[14px] px-3 ${
                   selectedEventDay === ev.dayNumber
                     ? 'bg-[#E91E78] text-white'
-                    : 'border border-[#EAE3E6] bg-white text-[#111111]'
+                    : 'border border-[#E2DADD] bg-white text-[#111111]'
                 }`}
               >
                 <span className="text-[9.5px] opacity-75">{ev.monthShort || ev.dayShort}</span>
-                <span className="font-mono text-xs font-bold tabular-nums">{ev.dayNumber}</span>
+                <span className="text-xs font-extrabold tabular-nums">{ev.dayNumber}</span>
               </button>
             ))}
           </div>
@@ -330,19 +349,22 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
               const spotsLeft = Math.max(0, ev.spotsTotal - ev.spotsBooked - (isBooked ? 1 : 0));
 
               return (
-                <article key={ev.id} className="hhc-card p-4 shadow-club-card">
+                <article
+                  key={ev.id}
+                  className="rounded-[18px] border border-[#E2DADD] bg-white p-4"
+                >
                   <div className="flex items-start gap-3.5">
-                    <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-2xl bg-[#E91E78] text-white">
-                      <span className="text-[9px] font-bold uppercase opacity-90">
+                    <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-[14px] border border-[#EAE3E6] bg-[#FAF8F6]">
+                      <span className="text-[10px] font-bold uppercase text-[#E91E78]">
                         {ev.monthShort || 'ДЕК'}
                       </span>
-                      <span className="font-mono text-sm font-bold leading-none tabular-nums">
+                      <span className="mt-0.5 text-[17px] font-extrabold leading-none text-[#111111] tabular-nums">
                         {ev.dayNumber}
                       </span>
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <p className="font-mono text-[10.5px] font-bold text-[#E91E78] uppercase">
+                      <p className="text-[11px] font-bold text-[#E91E78] uppercase">
                         {ev.category} · {ev.time}
                       </p>
                       <h3 className="mt-0.5 text-sm font-extrabold text-[#111111]">{ev.title}</h3>
@@ -393,13 +415,16 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
                   : 'Доп. материал';
 
               return (
-                <article key={item.id} className="hhc-card flex flex-col justify-between p-4 shadow-club-card">
+                <article
+                  key={item.id}
+                  className="flex flex-col justify-between rounded-[18px] border border-[#E2DADD] bg-white p-4"
+                >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full bg-[#FCD6E7] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#111111] uppercase">
+                      <span className="rounded-full bg-[#FCD6E7] px-2.5 py-0.5 text-[10px] font-bold text-[#111111] uppercase">
                         {typeLabel}
                       </span>
-                      <span className="font-mono text-[11px] font-semibold text-[#6F686C]">
+                      <span className="text-[11px] font-semibold text-[#6F686C] tabular-nums">
                         {item.duration}
                       </span>
                     </div>
@@ -407,7 +432,7 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
                     <p className="mt-1 text-xs leading-relaxed text-[#6F686C]">{item.description}</p>
                   </div>
 
-                  <div className="mt-4 pt-3 border-t border-[#EAE3E6]">
+                  <div className="mt-4 border-t border-[#EAE3E6] pt-3">
                     {item.available ? (
                       <button
                         type="button"

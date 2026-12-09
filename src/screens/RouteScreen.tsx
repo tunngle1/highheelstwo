@@ -10,6 +10,7 @@ import {
   Play,
   Send,
   SlidersHorizontal,
+  Star,
   Upload,
 } from 'lucide-react';
 import { getStatusLabel } from '../components/LessonDetailModal';
@@ -63,57 +64,64 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
     return (
       <div className="space-y-5 pb-8">
         <div>
-          <p className="font-mono text-[10.5px] font-bold tracking-wider text-[#E91E78] uppercase">
-            СХЕМА 3+1 · 2 УРОКА В ПОНЕДЕЛЬНИК · НЕДЕЛЯ 4 — КОНТРОЛЬ
-          </p>
-          <h1 className="font-display mt-1 text-3xl uppercase text-[#111111] sm:text-4xl">
+          <h1 className="font-display text-[32px] leading-none uppercase text-[#111111] sm:text-[38px]">
             МОЙ ПУТЬ
           </h1>
+          <p className="mt-1 text-xs font-medium text-[#6F686C]">
+            По 2 урока каждый понедельник · 4-я неделя — контрольное задание
+          </p>
         </div>
 
-        <section className="pink-tape p-5 sm:p-6">
-          <p className="font-mono text-[10.5px] font-bold tracking-wider text-[#111111]/75 uppercase">
-            ШАГ 1 · ЛИЧНЫЙ ВЕКТОР
+        <div className="hhc-tape relative -rotate-[1deg] px-5 pt-4 pb-5">
+          <Star
+            aria-hidden
+            className="pointer-events-none absolute top-3 right-5 h-6 w-6 rotate-12 text-[#E91E78]"
+            strokeWidth={1.35}
+          />
+          <p className="text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
+            Твоя точка старта
           </p>
-          <h2 className="font-display mt-1.5 text-2xl uppercase text-[#111111] sm:text-3xl">
-            МАРШРУТ ЕЩЁ НЕ СФОРМИРОВАН
+          <h2 className="font-display mt-1 pb-0.5 text-[28px] leading-[0.94] uppercase text-[#111111] sm:text-[34px]">
+            ПРОГРАММА ЕЩЁ НЕ СОБРАНА
           </h2>
-          <p className="mt-2 max-w-xl text-xs font-medium leading-relaxed text-[#111111]/85 sm:text-sm">
-            Выбери роль в танце, отметь цели и оцени 6 навыков — мы соберём предварительный
-            план по схеме «3 учебные недели + 1 контрольная», а куратор уточнит его после видео Точки А.
+          <p className="mt-2 max-w-xl text-xs font-semibold leading-relaxed text-[#111111]/85 sm:text-sm">
+            Выбери направление в танце, отметь цели и оцени 6 навыков — мы соберём план на 12
+            недель по схеме «3 учебные + 1 контрольная», а куратор уточнит его после видео Точки А.
           </p>
           {onStartOnboarding && (
             <button
               type="button"
               onClick={onStartOnboarding}
-              className="mt-4 inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-[#111111] px-6 text-xs font-extrabold tracking-wide text-white uppercase transition-colors hover:bg-[#E91E78]"
+              className="mt-4 inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-[#111111] px-6 text-xs font-extrabold tracking-wide text-white uppercase transition-colors hover:bg-[#E91E78] active:scale-[0.98]"
             >
-              <span>Определить личный вектор</span>
+              <span>Настроить программу</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           )}
-        </section>
+        </div>
 
-        <section className="hhc-card p-5">
-          <p className="text-sm font-extrabold text-[#111111]">
-            Стартовый пул базовых уроков (открыт сразу)
-          </p>
-          <p className="mt-1 text-xs text-[#6F686C]">
-            Пока ты формируешь маршрут и ждёшь диагностику куратора, базовые классы уже доступны:
-          </p>
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <section className="rounded-[18px] border border-[#E2DADD] bg-white">
+          <div className="border-b border-[#EAE3E6] px-4 py-3.5 sm:px-5">
+            <h3 className="text-sm font-extrabold text-[#111111]">
+              Базовые уроки открыты сразу
+            </h3>
+            <p className="mt-0.5 text-xs text-[#6F686C]">
+              Пока ты настраиваешь программу и ждёшь разбор куратора, базовые классы уже доступны:
+            </p>
+          </div>
+          <div className="divide-y divide-[#EAE3E6]">
             {baseStarterLessons.map((lesson) => (
               <button
                 key={lesson.id}
                 type="button"
                 onClick={() => onOpenLesson(lesson.id)}
-                className="flex items-center justify-between gap-2 rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] px-3.5 py-2.5 text-left transition-colors hover:border-[#E91E78]"
+                className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#FAF8F6] active:bg-[#FAF8F6] sm:px-5"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-bold text-[#111111]">
+                  <p className="truncate text-xs font-bold text-[#111111] sm:text-sm">
                     {lesson.issueCode} · {lesson.title}
                   </p>
-                  <p className="text-[11px] text-[#6F686C]">
+                  <p className="mt-0.5 text-[11px] text-[#6F686C]">
                     {SKILL_MAP[lesson.skillId].shortName} · {lesson.durationMinutes} мин
                   </p>
                 </div>
@@ -205,8 +213,8 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
     {
       title: 'Обратная связь и корректировка',
       sub: route.curatorOverride
-        ? `Маршрут подтверждён · ${route.curatorOverride.curatorName}`
-        : 'Куратор уточняет приоритеты после Точки А',
+        ? `Программа подтверждена · ${route.curatorOverride.curatorName}`
+        : 'Куратор уточняет акценты после Точки А',
       done: Boolean(route.curatorOverride),
       active: false,
     },
@@ -220,68 +228,84 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
 
   return (
     <div className="space-y-5 pb-8">
-      {/* 1. COMPACT B&W HEADER WITH PINK TAPE TITLE */}
-      <section className="overflow-hidden rounded-[24px] bg-[#111111] text-white shadow-club-floating">
-        <div className="relative h-36 sm:h-44">
+      {/* 1. B&W HEELS HERO WITH TILTED PINK TAPE («ТВОЙ ПУТЬ») */}
+      <section className="overflow-hidden rounded-[22px] bg-[#111111] text-white">
+        <div className="relative h-40 sm:h-48">
           <img
             src="/assets/onboarding/legs_bw.jpg"
-            alt="Твой маршрут"
-            className="h-full w-full object-cover object-center grayscale contrast-125 opacity-65"
+            alt="Твой путь"
+            className="h-full w-full object-cover object-center grayscale contrast-[1.15] opacity-75"
           />
           <div
             className="pointer-events-none absolute inset-0"
             style={{
               background:
-                'linear-gradient(180deg, rgba(17,17,17,0.2) 0%, rgba(17,17,17,0.88) 100%)',
+                'linear-gradient(180deg, rgba(17,17,17,0.18) 0%, rgba(17,17,17,0.88) 100%)',
             }}
+          />
+          <Star
+            aria-hidden
+            className="pointer-events-none absolute top-3.5 right-4 h-7 w-7 rotate-12 text-white/85"
+            strokeWidth={1.35}
           />
 
           <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 sm:p-6">
-            <div>
-              <span className="inline-block rounded-lg bg-[#E91E78] px-3 py-1 font-display text-lg leading-none uppercase text-white">
-                ТВОЙ МАРШРУТ
+            <div className="hhc-tape inline-block -rotate-[1.8deg] px-4 py-1.5">
+              <span className="font-display block pb-0.5 text-[28px] leading-none uppercase text-[#111111] sm:text-[32px]">
+                ТВОЙ ПУТЬ
               </span>
-              <p className="mt-2 font-mono text-[10.5px] font-bold text-[#FCD6E7] uppercase">
-                ЦЕЛЬ 01 · УР. {route.baseLevel} ({DANCER_LEVELS[route.baseLevel].label})
-              </p>
-              <h1 className="mt-0.5 text-sm font-extrabold leading-snug text-white sm:text-base line-clamp-2">
-                {onboarding.goal12Weeks}
-              </h1>
             </div>
 
             <button
               type="button"
               onClick={onOpenCuratorStudio}
-              className="hidden shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-2 text-[11px] font-bold text-white backdrop-blur-xs hover:bg-[#E91E78] sm:inline-flex"
+              className="hidden shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-2 text-[11px] font-bold text-white backdrop-blur-xs transition-colors hover:bg-[#E91E78] sm:inline-flex"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               <span>Куратор (демо)</span>
             </button>
           </div>
         </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-4 py-3 text-xs sm:px-6">
-          <span
-            className={`font-bold ${
-              isPreliminaryRoute ? 'text-[#FCD6E7]' : 'text-[#48BB78]'
-            }`}
-          >
-            {isPreliminaryRoute
-              ? 'Предварительный маршрут (до проверки Точки А)'
-              : 'Подтверждён куратором по видео'}
-          </span>
-          <span className="font-mono text-[11px] text-white/70">
-            {user?.tariffLabel}
-          </span>
-        </div>
       </section>
 
-      {/* 2. PROGRESS BAR & NEXT STEP CARD (Mockup Pattern) */}
-      <section className="hhc-card p-4 sm:p-5 space-y-4">
+      {/* 2. GOAL, PROGRESS BAR, NEXT STEP & TIMELINE STEPPER */}
+      <section className="space-y-4 rounded-[18px] border border-[#E2DADD] bg-white p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-bold tracking-[0.04em] text-[#6F686C] uppercase">
+              Цель · Уровень {route.baseLevel} ({DANCER_LEVELS[route.baseLevel].label})
+            </p>
+            <h1 className="mt-1 text-base font-extrabold leading-snug text-[#111111] sm:text-lg">
+              {onboarding.goal12Weeks}
+            </h1>
+          </div>
+          <span
+            className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold ${
+              isPreliminaryRoute
+                ? 'bg-[#FCD6E7] text-[#111111]'
+                : 'bg-[#2F855A]/15 text-[#2F855A]'
+            }`}
+          >
+            {isPreliminaryRoute ? 'Предварительный план' : 'Подтверждён куратором'}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EAE3E6] pt-3 sm:hidden">
+          <span className="text-[11px] font-medium text-[#6F686C]">{user?.tariffLabel}</span>
+          <button
+            type="button"
+            onClick={onOpenCuratorStudio}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E2DADD] bg-[#FAF8F6] px-3 py-1.5 text-[11px] font-bold text-[#111111]"
+          >
+            <SlidersHorizontal className="h-3 w-3 text-[#E91E78]" />
+            <span>Куратор (демо)</span>
+          </button>
+        </div>
+
         <div>
           <div className="flex items-center justify-between text-xs font-bold">
-            <span className="text-[#111111]">Прогресс по маршруту</span>
-            <span className="font-mono text-[#E91E78] tabular-nums">
+            <span className="text-[#111111]">Прогресс по программе</span>
+            <span className="text-[#E91E78] tabular-nums">
               Неделя {route.currentWeek} из 12 · Блок {currentWeekPlan.blockNumber}/3
             </span>
           </div>
@@ -293,20 +317,20 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
           </div>
         </div>
 
-        {/* Highlighted Next Step */}
-        <div className="rounded-2xl border border-[#EAE3E6] bg-[#FAF8F6] p-3.5">
-          <p className="font-mono text-[10px] font-bold tracking-wider text-[#E91E78] uppercase">
-            СЛЕДУЮЩИЙ ШАГ
+        {/* Highlighted Next Step Card (matches Reference #2 & #4) */}
+        <div className="rounded-[16px] border border-[#E2DADD] bg-[#FAF8F6] p-3.5">
+          <p className="font-display text-[17px] leading-none uppercase text-[#111111]">
+            Следующий шаг
           </p>
           {nextLesson ? (
             <button
               type="button"
               onClick={() => onOpenLesson(nextLesson.id)}
-              className="mt-2 flex w-full items-center justify-between gap-3 text-left group"
+              className="group mt-2.5 flex w-full items-center justify-between gap-3 text-left"
             >
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#111111] text-white transition-colors group-hover:bg-[#E91E78]">
-                  <Play className="ml-0.5 h-4 w-4" />
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#111111] text-[#111111] transition-colors group-hover:bg-[#111111] group-hover:text-white">
+                  <Play className="ml-0.5 h-4 w-4 fill-current" />
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-extrabold text-[#111111]">
@@ -317,10 +341,10 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                   </p>
                 </div>
               </div>
-              <ArrowRight className="h-4 w-4 shrink-0 text-[#111111] group-hover:text-[#E91E78]" />
+              <ArrowRight className="h-4 w-4 shrink-0 text-[#111111] transition-transform group-hover:translate-x-0.5 group-hover:text-[#E91E78]" />
             </button>
           ) : (
-            <div className="mt-2 flex items-center justify-between gap-3">
+            <div className="mt-2.5 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm font-extrabold text-[#111111]">
                   {currentWeekPlan.checkpointTitle || 'Контрольное задание недели'}
@@ -334,7 +358,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                 onClick={() =>
                   openVideoForm(currentWeekPlan.weekNumber === 12 ? 'point_b' : 'checkpoint')
                 }
-                className="shrink-0 rounded-full bg-[#111111] px-4 py-2 text-xs font-bold text-white hover:bg-[#E91E78]"
+                className="shrink-0 rounded-full bg-[#111111] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#E91E78]"
               >
                 Сдать →
               </button>
@@ -342,14 +366,14 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
           )}
         </div>
 
-        {/* Vertical Timeline Stepper (from the mockups) */}
+        {/* Vertical Timeline Stepper */}
         <div className="space-y-3 pt-1">
           {timelineSteps.map((st, idx) => (
             <div key={st.title} className="relative flex items-start gap-3">
               {idx < timelineSteps.length - 1 && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-6 bottom-[-14px] left-[9px] w-px bg-[#EAE3E6]"
+                  className="absolute top-6 bottom-[-14px] left-[9px] w-[1.5px] bg-[#EAE3E6]"
                 />
               )}
               <span
@@ -358,10 +382,14 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                     ? 'border-[#E91E78] bg-[#E91E78] text-white'
                     : st.active
                     ? 'border-[#E91E78] bg-[#FCD6E7] text-[#E91E78]'
-                    : 'border-[#EAE3E6] bg-white text-transparent'
+                    : 'border-[#E2DADD] bg-white text-transparent'
                 }`}
               >
-                {st.done ? <Check className="h-3 w-3" strokeWidth={3} /> : <span className="h-1.5 w-1.5 rounded-full bg-current" />}
+                {st.done ? (
+                  <Check className="h-3 w-3" strokeWidth={3} />
+                ) : (
+                  <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                )}
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-extrabold text-[#111111]">{st.title}</p>
@@ -373,20 +401,20 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
       </section>
 
       {/* 3. DISCIPLINE VIDEO DIAGNOSTIC: POINT A -> POINT B */}
-      <section className="hhc-card p-4 sm:p-5 space-y-3.5">
+      <section className="space-y-3.5 rounded-[18px] border border-[#E2DADD] bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Film className="h-4 w-4 text-[#E91E78]" />
-            <h2 className="text-sm font-extrabold text-[#111111]">
-              Диагностика по дисциплинам · Точка А → Точка Б
+            <Film className="h-4 w-4 text-[#E91E78]" strokeWidth={1.75} />
+            <h2 className="font-display text-[22px] leading-none uppercase text-[#111111]">
+              ДИАГНОСТИКА · ТОЧКА А → ТОЧКА Б
             </h2>
           </div>
           <span className={`text-xs font-bold ${diagStatus.colorClass}`}>{diagStatus.text}</span>
         </div>
 
         <p className="text-xs leading-relaxed text-[#6F686C]">
-          Куратор оценивает Точку А по специальному видеозаданию, проверяет и корректирует маршрут, а
-          в конце блока/цикла оценивает Точку Б.
+          Куратор оценивает Точку А по специальному видеозаданию, проверяет и корректирует
+          программу, а в конце блока/цикла оценивает Точку Б.
         </p>
 
         {/* Special video discipline tasks */}
@@ -398,15 +426,15 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                 key={task.skillId}
                 type="button"
                 onClick={() => setSelectedDiscipline(task.skillId)}
-                className={`rounded-2xl border p-3 text-left transition-colors ${
+                className={`rounded-[16px] border p-3 text-left transition-colors ${
                   active
-                    ? 'border-[#E91E78] bg-[#FCD6E7]/40'
-                    : 'border-[#EAE3E6] bg-[#FAF8F6] hover:border-[#111111]/25'
+                    ? 'border-[#E91E78]/45 bg-[#FCD6E7]/55'
+                    : 'border-[#E2DADD] bg-[#FAF8F6] hover:border-[#111111]/25'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-extrabold text-[#111111]">{task.title}</span>
-                  <span className="font-mono text-[10px] font-bold text-[#E91E78]">
+                  <span className="text-[11px] font-bold text-[#E91E78] tabular-nums">
                     {task.duration}
                   </span>
                 </div>
@@ -436,7 +464,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
 
         {/* Point A vs Point B curator evaluation summary */}
         {route.curatorDiagnosticScores && (
-          <div className="rounded-2xl border border-[#EAE3E6] bg-[#FAF8F6] p-3.5 text-xs">
+          <div className="rounded-[16px] border border-[#EAE3E6] bg-[#FAF8F6] p-3.5 text-xs">
             <p className="font-bold text-[#111111]">
               Оценка куратора: Точка А {route.pointBScores ? '→ Точка Б' : '(стартовый замер)'}
             </p>
@@ -445,11 +473,14 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                 const ptA = route.curatorDiagnosticScores?.[skId] ?? confirmedScores[skId] ?? 0;
                 const ptB = route.pointBScores?.[skId];
                 return (
-                  <div key={skId} className="rounded-xl bg-white p-2 text-center border border-[#EAE3E6]">
+                  <div
+                    key={skId}
+                    className="rounded-xl border border-[#EAE3E6] bg-white p-2 text-center"
+                  >
                     <p className="truncate text-[10px] font-semibold text-[#6F686C]">
                       {SKILL_MAP[skId].shortName}
                     </p>
-                    <p className="mt-0.5 font-mono text-xs font-extrabold text-[#111111] tabular-nums">
+                    <p className="mt-0.5 text-xs font-extrabold text-[#111111] tabular-nums">
                       {ptA}
                       {ptB !== undefined && <span className="text-[#E91E78]"> → {ptB}</span>}
                     </p>
@@ -462,7 +493,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
 
         {/* Starter Base Pool while awaiting Point A */}
         {isPreliminaryRoute && (
-          <div className="rounded-2xl border border-[#E91E78]/25 bg-[#FCD6E7]/30 p-3.5 text-xs">
+          <div className="rounded-[16px] border border-[#E91E78]/25 bg-[#FCD6E7]/35 p-3.5 text-xs">
             <p className="font-bold text-[#111111]">
               Базовые уроки открыты уже сейчас (в ожидании диагностики Точки А):
             </p>
@@ -472,7 +503,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                   key={lesson.id}
                   type="button"
                   onClick={() => onOpenLesson(lesson.id)}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-[#EAE3E6] bg-white px-3 py-2 text-left hover:border-[#E91E78]"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-[#E2DADD] bg-white px-3 py-2 text-left transition-colors hover:border-[#E91E78]"
                 >
                   <span className="truncate text-[11px] font-bold text-[#111111]">
                     {lesson.issueCode} · {lesson.title}
@@ -486,7 +517,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
 
         {/* Status notice if curator asked for more video (DIAG-06) */}
         {latestDiag?.status === 'more_video_needed' && (
-          <div className="rounded-2xl border border-[#D94343]/35 bg-[#D94343]/10 p-3.5 text-xs">
+          <div className="rounded-[16px] border border-[#D94343]/35 bg-[#D94343]/10 p-3.5 text-xs">
             <p className="font-extrabold text-[#D94343]">
               Куратор запросила дополнительное видео по Точке А
             </p>
@@ -505,7 +536,10 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
 
         {/* Inline submission form for Diagnostic / Checkpoint / Point B */}
         {showDiagForm && (
-          <form onSubmit={handleDiagSubmit} className="space-y-3 rounded-2xl border border-[#EAE3E6] bg-[#FAF8F6] p-4">
+          <form
+            onSubmit={handleDiagSubmit}
+            className="space-y-3 rounded-[16px] border border-[#E2DADD] bg-[#FAF8F6] p-4"
+          >
             <div className="flex items-center justify-between">
               <p className="text-xs font-extrabold text-[#111111]">
                 {diagMode === 'point_b'
@@ -514,12 +548,12 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                   ? `Контрольное задание · Неделя ${weekPlan.weekNumber}`
                   : 'Стартовая диагностика · Точка А'}
               </p>
-              <span className="font-mono text-[10px] font-bold text-[#E91E78]">
+              <span className="text-[11px] font-bold text-[#E91E78]">
                 {SKILL_MAP[selectedDiscipline].shortName}
               </span>
             </div>
 
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#111111]/30 bg-white px-4 py-3.5 text-center hover:border-[#E91E78]">
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#111111]/30 bg-white px-4 py-3.5 text-center transition-colors hover:border-[#E91E78]">
               <Upload className="h-4 w-4 text-[#E91E78]" />
               <span className="mt-1 text-xs font-bold text-[#111111]">
                 {diagFileName
@@ -589,18 +623,18 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
         )}
       </section>
 
-      {/* 4. 12-WEEK 3+1 CALENDAR SCHEDULE (2 lessons every Monday x 3 weeks + Week 4 Checkpoint) */}
+      {/* 4. 12-WEEK 3+1 CALENDAR SCHEDULE */}
       <section>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <h2 className="font-display text-[22px] uppercase text-[#111111]">
-              КАЛЕНДАРЬ 3+1 НА 12 НЕДЕЛЬ
+            <h2 className="font-display text-[24px] leading-none uppercase text-[#111111]">
+              КАЛЕНДАРЬ НА 12 НЕДЕЛЬ
             </h2>
-            <p className="text-[11px] text-[#6F686C]">
+            <p className="mt-1 text-[11px] text-[#6F686C]">
               1–3 нед.: по 2 урока в понедельник · 4-я нед.: контрольное задание
             </p>
           </div>
-          <span className="font-mono text-xs font-bold text-[#E91E78]">
+          <span className="text-xs font-bold text-[#E91E78]">
             {route.methodologyStatus === 'curator_confirmed'
               ? 'Подтверждено куратором'
               : 'Предварительный расчёт'}
@@ -617,22 +651,22 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                 key={week.weekNumber}
                 type="button"
                 onClick={() => setSelectedWeek(week.weekNumber)}
-                className={`flex min-h-[64px] min-w-[76px] shrink-0 flex-col items-center justify-center rounded-2xl border px-2.5 py-1.5 transition-colors ${
+                className={`flex min-h-[62px] min-w-[74px] shrink-0 flex-col items-center justify-center rounded-[16px] border px-2.5 py-1.5 transition-colors ${
                   isSelected
                     ? 'border-[#E91E78] bg-[#E91E78] text-white'
                     : isCurrent
                     ? 'border-[#111111] bg-[#111111] text-white'
                     : week.isCheckpointWeek
-                    ? 'border-[#E91E78]/40 bg-[#FCD6E7]/45 text-[#111111]'
+                    ? 'border-[#E91E78]/40 bg-[#FCD6E7]/55 text-[#111111]'
                     : locked
-                    ? 'border-[#EAE3E6] bg-white/60 text-[#6F686C]'
-                    : 'border-[#EAE3E6] bg-white text-[#111111]'
+                    ? 'border-[#E2DADD] bg-white/65 text-[#6F686C]'
+                    : 'border-[#E2DADD] bg-white text-[#111111]'
                 }`}
               >
                 <span className="text-[9.5px] font-bold uppercase opacity-85">
                   {week.isCheckpointWeek ? 'КОНТРОЛЬ' : `НЕД ${week.weekNumber}`}
                 </span>
-                <span className="font-display text-lg leading-none mt-0.5 tabular-nums">
+                <span className="font-display mt-0.5 text-lg leading-none tabular-nums">
                   {week.isCheckpointWeek ? `W${week.weekNumber}` : week.unlockDateLabel.replace('Пн ', '')}
                 </span>
               </button>
@@ -641,10 +675,10 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
         </div>
 
         {/* Selected Week Detailed Card */}
-        <div className="hhc-card mt-3 p-4 shadow-club-card sm:p-5">
+        <div className="mt-3 rounded-[18px] border border-[#E2DADD] bg-white p-4 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <p className="font-mono text-[11px] font-bold text-[#E91E78] uppercase">
+              <p className="text-[11px] font-bold text-[#E91E78] uppercase">
                 Блок {weekPlan.blockNumber} · Неделя {weekPlan.weekNumber} · {weekPlan.unlockDateLabel}
               </p>
               <h3 className="font-display mt-1 text-2xl uppercase text-[#111111]">
@@ -657,7 +691,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
               <button
                 type="button"
                 onClick={() => onSelectCurrentWeek(weekPlan.weekNumber)}
-                className="min-h-[36px] rounded-full border border-[#EAE3E6] px-3 text-[11px] font-bold text-[#6F686C] hover:border-[#111111] hover:text-[#111111]"
+                className="min-h-[36px] rounded-full border border-[#E2DADD] px-3 text-[11px] font-bold text-[#6F686C] hover:border-[#111111] hover:text-[#111111]"
               >
                 Открыть неделю (демо)
               </button>
@@ -669,21 +703,22 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
           </p>
 
           {isFutureWeek ? (
-            <div className="mt-4 flex items-center gap-3 rounded-2xl border border-[#EAE3E6] bg-[#FAF8F6] p-4 text-xs text-[#6F686C]">
+            <div className="mt-4 flex items-center gap-3 rounded-[16px] border border-[#EAE3E6] bg-[#FAF8F6] p-4 text-xs text-[#6F686C]">
               <Lock className="h-5 w-5 shrink-0 text-[#E91E78]" />
               <div>
                 <p className="font-bold text-[#111111]">
                   Материалы откроются по календарю ({weekPlan.unlockDateLabel})
                 </p>
                 <p className="mt-0.5">
-                  Будущие недели видны заранее, чтобы видеть маршрут целиком, но открываются по понедельникам.
+                  Будущие недели видны заранее, чтобы видеть всю программу целиком, а открываются
+                  они по понедельникам.
                 </p>
               </div>
             </div>
           ) : weekPlan.isCheckpointWeek ? (
-            <div className="mt-4 rounded-2xl bg-[#FCD6E7]/55 p-4 space-y-3">
+            <div className="mt-4 space-y-3 rounded-[16px] bg-[#FCD6E7]/55 p-4">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] font-bold text-[#111111] uppercase">
+                <span className="text-[11px] font-extrabold text-[#111111] uppercase">
                   Контрольная неделя · Новые уроки не выдаются
                 </span>
                 {checkpointSub && (
@@ -727,10 +762,10 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                     key={`${lesson.id}-${idx}`}
                     type="button"
                     onClick={() => onOpenLesson(lesson.id)}
-                    className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#EAE3E6] bg-[#FAF8F6] p-3.5 text-left transition-colors hover:border-[#E91E78]"
+                    className="flex w-full items-center justify-between gap-3 rounded-[16px] border border-[#E2DADD] bg-[#FAF8F6] p-3.5 text-left transition-colors hover:border-[#E91E78]"
                   >
                     <div className="min-w-0">
-                      <p className="font-mono text-[10.5px] font-bold text-[#E91E78]">
+                      <p className="text-[11px] font-bold text-[#E91E78]">
                         УРОК 0{idx + 1} · {lesson.issueCode} · {lesson.durationMinutes} мин
                       </p>
                       <p className="mt-0.5 text-sm font-extrabold text-[#111111]">{lesson.title}</p>
@@ -768,8 +803,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
 
       {/* Transparent modular methodology notice (Override 4) */}
       <p className="text-center text-[11px] leading-relaxed text-[#6F686C]">
-        Предварительные акценты маршрута носят ориентировочный характер и уточняются куратором по
-        видео Точки А.
+        Предварительный план носит ориентировочный характер и уточняется куратором по видео Точки А.
       </p>
     </div>
   );

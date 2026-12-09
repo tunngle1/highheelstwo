@@ -84,7 +84,7 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
           ОЦЕНИ <span className="text-[#E91E78]">6 НАВЫКОВ</span>
         </h1>
         <p className="mt-1 text-xs font-medium leading-snug text-[#6F686C]">
-          Твоя стартовая самооценка. После диагностики Точки А куратор уточнит маршрут.
+          Твоя стартовая самооценка. После диагностики Точки А куратор уточнит программу.
         </p>
 
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-full border border-[#EAE3E6] bg-white px-3.5 py-1.5 text-[10.5px] font-bold text-[#111111]">

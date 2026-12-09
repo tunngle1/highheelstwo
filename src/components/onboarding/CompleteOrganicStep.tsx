@@ -54,7 +54,7 @@ export const CompleteOrganicStep: React.FC<CompleteOrganicStepProps> = ({
       />
 
       <div className="relative z-10 flex flex-1 flex-col justify-between overflow-y-auto overscroll-y-contain px-5 pt-4 pb-2">
-        <div className="pink-tape p-5">
+        <div className="hhc-tape -rotate-[0.8deg] p-5">
           <span className="inline-flex rounded-full bg-[#111111] px-3 py-1 font-mono text-[10px] font-bold tracking-wider text-[#FCD6E7] uppercase">
             Схема 3+1 · 2 урока в понедельник
           </span>
@@ -62,7 +62,7 @@ export const CompleteOrganicStep: React.FC<CompleteOrganicStepProps> = ({
             ТЫ В КЛУБЕ!
           </h1>
           <p className="mt-2 text-xs font-semibold leading-relaxed text-[#111111]/85 sm:text-sm">
-            Твой предварительный маршрут сформирован: 3 недели по 2 урока в понедельник и 4-я
+            Твоя предварительная программа готова: 3 недели по 2 урока в понедельник и 4-я
             контрольная неделя.
           </p>
         </div>
@@ -112,7 +112,7 @@ export const CompleteOrganicStep: React.FC<CompleteOrganicStepProps> = ({
             </>
           ) : (
             <>
-              <span>Перейти к маршруту</span>
+              <span>Перейти к программе</span>
               <ArrowRight className="h-4 w-4" />
             </>
           )}

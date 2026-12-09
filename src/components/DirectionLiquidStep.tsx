@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, Check, Sparkles, X } from 'lucide-react';
+import { ArrowRight, Check, Sparkles, Star, X } from 'lucide-react';
 import { DIRECTIONS } from '../data/lessons';
 import { DirectionId } from '../types/club';
 import { hapticSelection } from '../utils/haptics';
@@ -52,15 +52,22 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
       />
 
       <div className="relative z-10 flex flex-1 flex-col overflow-y-auto overscroll-y-contain px-5 pt-4 pb-2">
-        <div>
-          <h1 className="font-display text-[32px] leading-[0.92] uppercase text-[#111111] sm:text-[36px]">
-            КЕМ ТЫ ХОЧЕШЬ
-            <br />
-            <span className="text-[#E91E78]">СТАТЬ В ТАНЦЕ?</span>
-          </h1>
-          <p className="mt-2 text-xs font-medium text-[#6F686C]">
-            От выбора направления зависят цели и акценты на следующем шаге.
-          </p>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h1 className="font-display text-[32px] leading-[0.92] uppercase text-[#111111] sm:text-[36px]">
+              КЕМ ТЫ ХОЧЕШЬ
+              <br />
+              <span className="text-[#E91E78]">СТАТЬ В ТАНЦЕ?</span>
+            </h1>
+            <p className="mt-2 text-xs font-medium text-[#6F686C]">
+              От выбора направления зависят цели и акценты на следующем шаге.
+            </p>
+          </div>
+          <Star
+            aria-hidden
+            className="mt-1 h-7 w-7 shrink-0 -rotate-12 text-[#111111]"
+            strokeWidth={1.35}
+          />
         </div>
 
         {/* Вертикальный список горизонтальных карточек архетипов из макетов */}
@@ -128,7 +135,7 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
           <span className="flex items-center gap-2 min-w-0">
             <Sparkles className="h-4 w-4 shrink-0 text-[#E91E78]" />
             <span className="truncate">
-              {hasCustomPath ? `Свой запрос: ${customPathNote}` : 'Или описать свой вектор'}
+              {hasCustomPath ? `Свой запрос: ${customPathNote}` : 'Или описать свою цель'}
             </span>
           </span>
           <ArrowRight className="h-4 w-4 shrink-0 text-[#6F686C]" />
@@ -159,7 +166,7 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
             className="absolute inset-0 z-30 flex items-end bg-[#111111]/65"
             role="dialog"
             aria-modal="true"
-            aria-label="Свой вектор развития"
+            aria-label="Своя цель в танце"
           >
             <motion.div
               initial={{ y: 120 }}
@@ -171,7 +178,7 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <p className="font-mono text-[10px] font-bold tracking-wider text-[#E91E78] uppercase">
-                    Личный вектор
+                    Своя цель
                   </p>
                   <h2 className="font-display mt-0.5 text-2xl uppercase text-[#111111]">
                     СВОЙ ЗАПРОС К КУРАТОРУ

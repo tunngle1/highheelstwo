@@ -72,7 +72,7 @@ export const WelcomeOrganicStep: React.FC<WelcomeOrganicStepProps> = ({
 
         <div>
           <h1 className="font-display text-[32px] leading-[0.92] uppercase text-[#111111] sm:text-[36px]">
-            ТВОЙ ЛИЧНЫЙ <span className="text-[#E91E78]">ВЕКТОР</span>
+            НАСТРОЙ СВОЮ <span className="text-[#E91E78]">ПРОГРАММУ</span>
           </h1>
           <p className="mt-1 text-xs font-medium text-[#6F686C]">
             Познакомимся, чтобы подобрать цели и уроки под твой уровень.

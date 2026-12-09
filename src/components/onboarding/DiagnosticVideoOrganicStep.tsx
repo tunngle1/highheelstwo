@@ -74,7 +74,7 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
           </h1>
           <p className="mt-2 text-xs leading-relaxed text-white/80">
             Сними короткое видео по дисциплинам (60–90 сек), чтобы куратор {curatorName} оценила
-            Точку А и скорректировала маршрут. Пока ждёшь — базовые уроки уже открыты.
+            Точку А и скорректировала программу. Пока ждёшь — базовые уроки уже открыты.
           </p>
         </div>
 

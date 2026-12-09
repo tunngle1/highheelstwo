@@ -74,32 +74,31 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
 
   return (
     <div className="space-y-4 pb-8 sm:space-y-5">
-      {/* Header matching .mp4 reference */}
       <div>
-        <p className="font-mono text-[10px] font-bold tracking-[0.12em] text-[#6F686C] uppercase">
-          LEARN · MOVE · REPEAT · 2 УРОКА КАЖДЫЙ ПОНЕДЕЛЬНИК
-        </p>
-        <h1 className="font-display mt-1 text-3xl uppercase text-[#111111] sm:text-4xl">
+        <h1 className="font-display text-[32px] leading-none uppercase text-[#111111] sm:text-[38px]">
           УРОКИ И РУТИНЫ
         </h1>
+        <p className="mt-1 text-xs font-medium text-[#6F686C]">
+          По 2 урока каждый понедельник · хорео и рутины
+        </p>
       </div>
 
-      {/* Scope segmented switch: Route lessons vs Separate Choreographies/Routines vs Saved */}
-      <div className="grid grid-cols-3 gap-1 rounded-2xl border border-[#EAE3E6] bg-white p-1">
+      {/* Scope segmented pill switch */}
+      <div className="grid grid-cols-3 gap-1 rounded-full border border-[#E2DADD] bg-white p-1">
         <button
           type="button"
           onClick={() => setScope('route')}
-          className={`min-h-[42px] rounded-xl px-2 text-xs font-bold transition-colors whitespace-nowrap ${
+          className={`min-h-[40px] rounded-full px-2 text-xs font-bold whitespace-nowrap transition-colors ${
             scope === 'route' ? 'bg-[#111111] text-white' : 'text-[#6F686C] hover:text-[#111111]'
           }`}
         >
-          Мой маршрут
+          Моя программа
         </button>
         <button
           type="button"
           onClick={() => setScope('choreo')}
-          className={`min-h-[42px] rounded-xl px-2 text-xs font-bold transition-colors whitespace-nowrap ${
-            scope === 'choreo' ? 'bg-[#E91E78] text-white' : 'text-[#6F686C] hover:text-[#111111]'
+          className={`min-h-[40px] rounded-full px-2 text-xs font-bold whitespace-nowrap transition-colors ${
+            scope === 'choreo' ? 'bg-[#111111] text-white' : 'text-[#6F686C] hover:text-[#111111]'
           }`}
         >
           Хорео и рутины
@@ -107,7 +106,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
         <button
           type="button"
           onClick={() => setScope('saved')}
-          className={`min-h-[42px] rounded-xl px-2 text-xs font-bold transition-colors whitespace-nowrap ${
+          className={`min-h-[40px] rounded-full px-2 text-xs font-bold whitespace-nowrap transition-colors ${
             scope === 'saved' ? 'bg-[#111111] text-white' : 'text-[#6F686C] hover:text-[#111111]'
           }`}
         >
@@ -124,7 +123,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Поиск урока, хореографии или рутины..."
-            className="min-h-[44px] w-full rounded-full border border-[#EAE3E6] bg-white pr-4 pl-10 text-xs font-medium text-[#111111] focus:border-[#E91E78] focus:outline-none"
+            className="min-h-[44px] w-full rounded-full border border-[#E2DADD] bg-white pr-4 pl-10 text-xs font-medium text-[#111111] focus:border-[#E91E78] focus:outline-none"
           />
         </div>
 
@@ -136,7 +135,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
               className={`min-h-[34px] shrink-0 rounded-full px-3.5 text-xs font-bold transition-colors ${
                 skillFilter === 'all'
                   ? 'bg-[#111111] text-white'
-                  : 'border border-[#EAE3E6] bg-white text-[#6F686C]'
+                  : 'border border-[#E2DADD] bg-white text-[#6F686C]'
               }`}
             >
               Все
@@ -149,7 +148,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
                 className={`min-h-[34px] shrink-0 rounded-full px-3.5 text-xs font-bold transition-colors ${
                   skillFilter === sk.id
                     ? 'bg-[#E91E78] text-white'
-                    : 'border border-[#EAE3E6] bg-white text-[#6F686C]'
+                    : 'border border-[#E2DADD] bg-white text-[#6F686C]'
                 }`}
               >
                 {sk.shortName}
@@ -159,10 +158,10 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
         )}
       </div>
 
-      {/* ==================== CHOREOGRAPHIES & ROUTINES (Override 5) ==================== */}
+      {/* ==================== CHOREOGRAPHIES & ROUTINES ==================== */}
       {scope === 'choreo' ? (
         <div className="space-y-3">
-          <div className="rounded-2xl border border-[#EAE3E6] bg-white px-4 py-3 text-xs text-[#6F686C]">
+          <div className="rounded-[16px] border border-[#E2DADD] bg-white px-4 py-3 text-xs text-[#6F686C]">
             Отдельные хореографии и технические рутины первого набора без старой перегруженной библиотеки.
           </div>
 
@@ -170,12 +169,12 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
             {filteredChoreos.map((item) => (
               <article
                 key={item.id}
-                className="hhc-card flex flex-col overflow-hidden shadow-club-card"
+                className="flex flex-col overflow-hidden rounded-[18px] border border-[#E2DADD] bg-white"
               >
                 <button
                   type="button"
                   onClick={() => item.lessonId && onOpenLesson(item.lessonId)}
-                  className="relative h-32 w-full overflow-hidden bg-[#111111] text-left"
+                  className="relative h-32 w-full overflow-hidden bg-[#111111] text-left active:scale-[0.985]"
                 >
                   <img
                     src={item.image}
@@ -183,10 +182,10 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
                     className="h-full w-full object-cover object-top grayscale contrast-115"
                   />
                   <span
-                    className={`absolute top-2.5 left-2.5 rounded-full px-2.5 py-0.5 font-mono text-[9.5px] font-bold uppercase ${
+                    className={`absolute top-2.5 left-2.5 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
                       item.kind === 'choreo'
                         ? 'bg-[#E91E78] text-white'
-                        : 'bg-[#111111] text-[#FCD6E7]'
+                        : 'bg-[#FCD6E7] text-[#111111]'
                     }`}
                   >
                     {item.kind === 'choreo' ? 'CHOREO' : 'РУТИНА'}
@@ -195,7 +194,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
 
                 <div className="flex flex-1 flex-col justify-between p-3">
                   <div>
-                    <p className="font-mono text-[9.5px] font-bold text-[#6F686C] uppercase">
+                    <p className="text-[10.5px] font-bold text-[#6F686C] uppercase">
                       {item.levelLabel} · {item.bpm}
                     </p>
                     <h3 className="mt-1 text-xs font-extrabold leading-snug text-[#111111] sm:text-sm">
@@ -205,7 +204,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
                   </div>
 
                   <div className="mt-3 flex items-center justify-between border-t border-[#EAE3E6] pt-2 text-[11px]">
-                    <span className="flex items-center gap-1 text-[#6F686C]">
+                    <span className="flex items-center gap-1 text-[#6F686C] tabular-nums">
                       <Clock className="h-3 w-3" />
                       {item.durationMinutes} мин
                     </span>
@@ -215,7 +214,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
                         onClick={() => onOpenLesson(item.lessonId!)}
                         className="inline-flex items-center gap-1 font-bold text-[#E91E78]"
                       >
-                        <Play className="h-3 w-3" />
+                        <Play className="h-3 w-3 fill-current" />
                         <span>Открыть</span>
                       </button>
                     )}
@@ -226,8 +225,8 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
           </div>
         </div>
       ) : filteredLessons.length === 0 ? (
-        <div className="hhc-card p-8 text-center">
-          <Sparkles className="mx-auto h-6 w-6 text-[#E91E78]" />
+        <div className="rounded-[18px] border border-[#E2DADD] bg-white p-8 text-center">
+          <Sparkles className="mx-auto h-6 w-6 text-[#E91E78]" strokeWidth={1.5} />
           <p className="mt-2 text-sm font-bold text-[#111111]">
             {scope === 'saved' ? 'В избранном пока нет уроков' : 'Уроки по фильтрам не найдены'}
           </p>
@@ -236,7 +235,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
           </p>
         </div>
       ) : (
-        /* ==================== ASSIGNED ROUTE LESSONS (2-column .mp4 style) ==================== */
+        /* ==================== ASSIGNED PROGRAM LESSONS ==================== */
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {filteredLessons.map((lesson) => {
             const unlocked = isLessonUnlocked(lesson.id, lesson.level);
@@ -253,7 +252,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
             return (
               <article
                 key={lesson.id}
-                className={`hhc-card flex flex-col overflow-hidden shadow-club-card ${
+                className={`flex flex-col overflow-hidden rounded-[18px] border border-[#E2DADD] bg-white ${
                   unlocked ? '' : 'opacity-75'
                 }`}
               >
@@ -272,7 +271,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
                       }`}
                     />
                     <span
-                      className={`absolute top-2.5 left-2.5 rounded-full px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase ${
+                      className={`absolute top-2.5 left-2.5 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
                         unlocked
                           ? weeks.length > 0
                             ? 'bg-[#E91E78] text-white'
@@ -313,7 +312,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
 
                 <div className="flex flex-1 flex-col justify-between p-3">
                   <div>
-                    <p className="font-mono text-[9.5px] font-bold text-[#6F686C] uppercase">
+                    <p className="text-[10.5px] font-bold text-[#6F686C] uppercase">
                       {SKILL_MAP[lesson.skillId].shortName} · {lesson.durationMinutes} мин
                     </p>
                     <button
@@ -329,7 +328,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
                   <div className="mt-2.5 space-y-1.5 border-t border-[#EAE3E6] pt-2 text-[10.5px]">
                     {/* Watch-through bar (DATA-03) */}
                     <div>
-                      <div className="flex items-center justify-between text-[#6F686C]">
+                      <div className="flex items-center justify-between text-[#6F686C] tabular-nums">
                         <span>Досмотр: {watchPct}%</span>
                         {isWatched && (
                           <span className="inline-flex items-center gap-0.5 font-bold text-[#2F855A]">
