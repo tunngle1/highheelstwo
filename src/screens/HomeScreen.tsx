@@ -138,7 +138,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     },
     {
       title: 'Комьюнити',
-      subtitle: 'Общение, события',
+      subtitle: 'Чат, события, записи',
       icon: Users,
       iconBg: 'bg-[#DDF868] text-[#111111]',
       fillIcon: false,
@@ -169,13 +169,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               className="pointer-events-none absolute right-4 bottom-4 h-12 w-12"
             />
 
-            <div className="relative z-10 flex min-h-[246px] flex-col justify-between p-5 sm:min-h-[300px] sm:p-7">
-              <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold text-white/90 backdrop-blur-xs">
-                <SparkleGlint variant="pink" className="h-3.5 w-3.5" />
-                <span>Набор #{user.cohortNumber} · 12 недель</span>
-              </span>
-
-              <h1 className="font-display my-auto py-3 pb-1 text-[52px] leading-[0.86] uppercase text-[#E91E78] sm:text-[64px]">
+            <div className="relative z-10 flex min-h-[246px] flex-col justify-center p-5 sm:min-h-[300px] sm:p-7">
+              <h1 className="font-display pb-1 text-[52px] leading-[0.86] uppercase text-[#E91E78] sm:text-[64px]">
                 High
                 <br />
                 Heels

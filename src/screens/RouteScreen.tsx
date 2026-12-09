@@ -9,7 +9,6 @@ import {
   Lock,
   Play,
   Send,
-  SlidersHorizontal,
   Upload,
 } from 'lucide-react';
 import { SparkleCluster, SparkleGlint } from '../components/EditorialAccents';
@@ -41,12 +40,10 @@ interface RouteScreenProps {
 export const RouteScreen: React.FC<RouteScreenProps> = ({
   state,
   onOpenLesson,
-  onSelectCurrentWeek,
   onSubmitDiagnostic,
-  onOpenCuratorStudio,
   onStartOnboarding,
 }) => {
-  const { user, route, onboarding, submissions, watchedLessonIds, confirmedScores } = state;
+  const { route, onboarding, submissions, watchedLessonIds, confirmedScores } = state;
   const [selectedWeek, setSelectedWeek] = useState<number>(route?.currentWeek ?? 1);
   const [showDiagForm, setShowDiagForm] = useState(false);
   const [diagMode, setDiagMode] = useState<'diagnostic' | 'point_b' | 'checkpoint'>('diagnostic');
@@ -253,15 +250,6 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                 ТВОЙ ПУТЬ
               </span>
             </div>
-
-            <button
-              type="button"
-              onClick={onOpenCuratorStudio}
-              className="hidden shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-2 text-[11px] font-bold text-white backdrop-blur-xs transition-colors hover:bg-[#E91E78] sm:inline-flex"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              <span>Куратор (демо)</span>
-            </button>
           </div>
         </div>
       </section>
@@ -286,18 +274,6 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
           >
             {isPreliminaryRoute ? 'Предварительный план' : 'Подтверждён куратором'}
           </span>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EAE3E6] pt-3 sm:hidden">
-          <span className="text-[11px] font-medium text-[#6F686C]">{user?.tariffLabel}</span>
-          <button
-            type="button"
-            onClick={onOpenCuratorStudio}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E2DADD] bg-[#FAF8F6] px-3 py-1.5 text-[11px] font-bold text-[#111111]"
-          >
-            <SlidersHorizontal className="h-3 w-3 text-[#E91E78]" />
-            <span>Куратор (демо)</span>
-          </button>
         </div>
 
         <div>
@@ -674,26 +650,15 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
 
         {/* Selected Week Detailed Card */}
         <div className="mt-3 rounded-[18px] border border-[#E2DADD] bg-white p-4 sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <p className="text-[11px] font-bold text-[#E91E78] uppercase">
-                Блок {weekPlan.blockNumber} · Неделя {weekPlan.weekNumber} · {weekPlan.unlockDateLabel}
-              </p>
-              <h3 className="font-display mt-1 text-2xl uppercase text-[#111111]">
-                {weekPlan.isCheckpointWeek
-                  ? weekPlan.checkpointTitle
-                  : `${SKILL_MAP[weekPlan.focusSkillId].name} + ${SKILL_MAP[weekPlan.secondarySkillId].shortName}`}
-              </h3>
-            </div>
-            {weekPlan.weekNumber !== route.currentWeek && (
-              <button
-                type="button"
-                onClick={() => onSelectCurrentWeek(weekPlan.weekNumber)}
-                className="min-h-[36px] rounded-full border border-[#E2DADD] px-3 text-[11px] font-bold text-[#6F686C] hover:border-[#111111] hover:text-[#111111]"
-              >
-                Открыть неделю (демо)
-              </button>
-            )}
+          <div>
+            <p className="text-[11px] font-bold text-[#E91E78] uppercase">
+              Блок {weekPlan.blockNumber} · Неделя {weekPlan.weekNumber} · {weekPlan.unlockDateLabel}
+            </p>
+            <h3 className="font-display mt-1 text-2xl uppercase text-[#111111]">
+              {weekPlan.isCheckpointWeek
+                ? weekPlan.checkpointTitle
+                : `${SKILL_MAP[weekPlan.focusSkillId].name} + ${SKILL_MAP[weekPlan.secondarySkillId].shortName}`}
+            </h3>
           </div>
 
           <p className="mt-2 text-xs leading-relaxed text-[#6F686C] sm:text-sm">

@@ -3,14 +3,11 @@ import {
   ArrowRight,
   Calendar,
   ExternalLink,
-  Heart,
   MessageCircle,
   Pause,
   Play,
-  Send,
   Users,
 } from 'lucide-react';
-import { SparkleCluster } from '../components/EditorialAccents';
 import { CLUB_EVENTS, CLUB_MEDIA_LIBRARY } from '../data/clubContent';
 import { MemberState } from '../types/club';
 
@@ -18,38 +15,31 @@ interface ClubScreenProps {
   state: MemberState;
   initialSubTab?: 'events' | 'community' | 'media';
   onToggleEventBooking: (eventId: string) => void;
-  onTogglePostLike: (postId: string) => void;
-  onAddComment: (postId: string, text: string) => void;
-  onCreatePost: (text: string, category: 'Практика' | 'Вдохновение' | 'Backstage') => void;
+  onTogglePostLike?: (postId: string) => void;
+  onAddComment?: (postId: string, text: string) => void;
+  onCreatePost?: (text: string, category: 'Практика' | 'Вдохновение' | 'Backstage') => void;
   onToggleMoodboardSaved?: (itemId: string) => void;
   onOpenCuratorChat: () => void;
 }
 
 export const ClubScreen: React.FC<ClubScreenProps> = ({
   state,
-  initialSubTab = 'community',
+  initialSubTab = 'events',
   onToggleEventBooking,
-  onTogglePostLike,
-  onAddComment,
-  onCreatePost,
   onOpenCuratorChat,
 }) => {
-  const [subTab, setSubTab] = useState<'events' | 'community' | 'media'>(initialSubTab);
+  const activeSubTab: 'events' | 'media' =
+    initialSubTab === 'media' ? 'media' : 'events';
+  const [subTab, setSubTab] = useState<'events' | 'media'>(activeSubTab);
 
   React.useEffect(() => {
-    setSubTab(initialSubTab);
+    setSubTab(initialSubTab === 'media' ? 'media' : 'events');
   }, [initialSubTab]);
 
   const [selectedEventDay, setSelectedEventDay] = useState<string>('all');
   const [playingMediaId, setPlayingMediaId] = useState<string | null>(null);
-  const [newPostText, setNewPostText] = useState('');
-  const [newPostCategory, setNewPostCategory] = useState<'Практика' | 'Вдохновение' | 'Backstage'>(
-    'Практика'
-  );
-  const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
-  const [openCommentsPostId, setOpenCommentsPostId] = useState<string | null>('post-1');
 
-  const { user, bookedEventIds, posts } = state;
+  const { user, bookedEventIds } = state;
   if (!user) return null;
 
   const visibleEvents =
@@ -109,10 +99,9 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
         </a>
       </div>
 
-      {/* 3-Pill Switcher matching Reference #1 */}
-      <div className="grid grid-cols-3 gap-1 rounded-full border border-[#E2DADD] bg-white p-1">
+      {/* 2-Pill Switcher matching ТЗ (События | Записи) */}
+      <div className="grid grid-cols-2 gap-1 rounded-full border border-[#E2DADD] bg-white p-1">
         {[
-          { id: 'community' as const, label: 'Лента' },
           { id: 'events' as const, label: 'События' },
           { id: 'media' as const, label: 'Записи' },
         ].map((t) => (
@@ -131,178 +120,7 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
         ))}
       </div>
 
-      {/* ==================== TAB 1: COMMUNITY FEED ==================== */}
-      {subTab === 'community' && (
-        <div className="space-y-4">
-          <div className="overflow-hidden rounded-[20px] bg-[#111111] text-white">
-            <div className="relative h-40">
-              <img
-                src="/assets/club/card_community.jpg"
-                alt="Репетиция и backstage"
-                className="h-full w-full object-cover grayscale contrast-125 opacity-75"
-              />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#111111] via-[#111111]/40 to-transparent" />
-              <div className="hhc-tape pointer-events-none absolute top-3 right-3 rotate-[2deg] px-3.5 py-1">
-                <span className="font-display block text-base leading-none uppercase text-[#111111]">
-                  BACKSTAGE
-                </span>
-              </div>
-              <SparkleCluster
-                variant="chrome"
-                className="pointer-events-none absolute top-3 left-3 h-9 w-9"
-              />
-              <div className="absolute right-4 bottom-3.5 left-4">
-                <p className="font-display text-[26px] leading-none uppercase text-white">
-                  РЕПЕТИЦИЯ И BACKSTAGE
-                </p>
-                <p className="mt-1 text-[11px] text-white/80">
-                  Поддержка без конкуренции: делись мыслями и первыми победами на каблуках.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!newPostText.trim()) return;
-              onCreatePost(newPostText, newPostCategory);
-              setNewPostText('');
-            }}
-            className="rounded-[18px] border border-[#E2DADD] bg-white p-4"
-          >
-            <textarea
-              rows={2}
-              value={newPostText}
-              onChange={(e) => setNewPostText(e.target.value)}
-              placeholder="Поделиться прогрессом или вопросом с клубом..."
-              className="w-full rounded-xl bg-[#FAF8F6] p-3 text-xs text-[#111111] focus:ring-2 focus:ring-[#E91E78] focus:outline-none"
-            />
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                {(['Практика', 'Вдохновение', 'Backstage'] as const).map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setNewPostCategory(cat)}
-                    className={`min-h-[32px] rounded-full px-3 text-[11px] font-bold transition-colors ${
-                      newPostCategory === cat
-                        ? 'bg-[#111111] text-white'
-                        : 'bg-[#FAF8F6] text-[#6F686C]'
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="submit"
-                className="flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#E91E78] px-4 text-xs font-bold text-white uppercase hover:bg-[#c91666]"
-              >
-                <Send className="h-3 w-3" />
-                <span>Пост</span>
-              </button>
-            </div>
-          </form>
-
-          <div className="space-y-3.5">
-            {posts.map((post) => {
-              const commentsOpen = openCommentsPostId === post.id;
-              return (
-                <article
-                  key={post.id}
-                  className="rounded-[18px] border border-[#E2DADD] bg-white p-4"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-extrabold text-[#111111]">
-                        {post.authorName}{' '}
-                        <span className="font-medium text-[#6F686C]">· {post.authorBadge}</span>
-                      </p>
-                      <p className="text-[11px] text-[#6F686C]">
-                        {post.category} · {post.publishedAt}
-                        {post.isPinned ? ' · Закреплено' : ''}
-                      </p>
-                    </div>
-                  </div>
-
-                  <p className="mt-2.5 text-xs leading-relaxed text-[#111111] sm:text-sm">
-                    {post.text}
-                  </p>
-
-                  <div className="mt-3 flex items-center gap-5 border-t border-[#EAE3E6] pt-2.5 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => onTogglePostLike(post.id)}
-                      className={`flex min-h-[34px] items-center gap-1.5 font-bold ${
-                        post.likedByMe ? 'text-[#E91E78]' : 'text-[#6F686C]'
-                      }`}
-                    >
-                      <Heart className="h-4 w-4" fill={post.likedByMe ? 'currentColor' : 'none'} />
-                      <span className="tabular-nums">{post.likesCount}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setOpenCommentsPostId(commentsOpen ? null : post.id)}
-                      className="flex min-h-[34px] items-center gap-1.5 font-bold text-[#6F686C]"
-                    >
-                      <MessageCircle className="h-4 w-4" />
-                      <span className="tabular-nums">{post.comments.length} комментариев</span>
-                    </button>
-                  </div>
-
-                  {commentsOpen && (
-                    <div className="mt-3 space-y-2 border-t border-[#EAE3E6] pt-3">
-                      {post.comments.map((c) => (
-                        <div key={c.id} className="rounded-xl bg-[#FAF8F6] px-3 py-2 text-xs">
-                          <div className="flex items-center justify-between">
-                            <span className="font-bold text-[#111111]">
-                              {c.authorName} <span className="font-normal text-[#6F686C]">({c.role})</span>
-                            </span>
-                            <span className="text-[10.5px] text-[#6F686C]">{c.createdAt}</span>
-                          </div>
-                          <p className="mt-0.5 text-[#111111]">{c.text}</p>
-                        </div>
-                      ))}
-
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          const val = commentDrafts[post.id] || '';
-                          if (!val.trim()) return;
-                          onAddComment(post.id, val);
-                          setCommentDrafts((prev) => ({ ...prev, [post.id]: '' }));
-                        }}
-                        className="flex items-center gap-2 pt-1"
-                      >
-                        <input
-                          type="text"
-                          value={commentDrafts[post.id] || ''}
-                          onChange={(e) =>
-                            setCommentDrafts((prev) => ({ ...prev, [post.id]: e.target.value }))
-                          }
-                          placeholder="Написать комментарий..."
-                          className="min-h-[38px] flex-1 rounded-full border border-[#EAE3E6] bg-[#FAF8F6] px-3.5 text-xs text-[#111111]"
-                        />
-                        <button
-                          type="submit"
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#111111] text-white hover:bg-[#E91E78]"
-                          aria-label="Отправить комментарий"
-                        >
-                          <Send className="h-3.5 w-3.5" />
-                        </button>
-                      </form>
-                    </div>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* ==================== TAB 2: EVENTS ==================== */}
+      {/* ==================== TAB 1: EVENTS ==================== */}
       {subTab === 'events' && (
         <div className="space-y-4">
           <div>

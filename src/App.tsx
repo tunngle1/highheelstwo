@@ -1,9 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Bell,
-  Compass,
+  BarChart3,
   Home,
-  LogOut,
   Menu,
   MessageCircle,
   PlayCircle,
@@ -65,28 +63,26 @@ export default function App() {
     changeMemberLevel,
     setCurrentWeek,
     sendCuratorMessage,
-    markAllNotificationsRead,
     togglePostLike,
     addPostComment,
     createCommunityPost,
     finishCurrentCycleAndStartNew,
-    resetOnboardingForPreview,
   } = useClubStore();
 
+  const isStaffMode = useMemo(
+    () => new URLSearchParams(window.location.search).get('staff') === '1',
+    []
+  );
+
   const [activeTab, setActiveTab] = useState<TabId>('home');
-  const [clubInitialSubTab, setClubInitialSubTab] = useState<'community' | 'events' | 'media'>('community');
+  const [clubInitialSubTab, setClubInitialSubTab] = useState<'events' | 'media'>('events');
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
   const [curatorOpen, setCuratorOpen] = useState(false);
   const [curatorMode, setCuratorMode] = useState<'chat' | 'studio' | 'stats'>('chat');
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [showOnboardingPreview, setShowOnboardingPreview] = useState(false);
 
   const assignedWeekMap = useMemo(() => getAssignedLessonWeekMap(state.route), [state.route]);
-  const unreadCount = useMemo(
-    () => state.notifications.filter((n) => !n.read).length,
-    [state.notifications]
-  );
 
   // Системная кнопка «Назад» в Telegram закрывает открытую модалку/дровер, а не сворачивает всё приложение
   useEffect(() => {
@@ -94,9 +90,7 @@ export default function App() {
     const backBtn = window.Telegram?.WebApp?.BackButton;
     if (!backBtn) return;
 
-    const hasModal = Boolean(
-      selectedLessonId || curatorOpen || notificationsOpen || menuOpen
-    );
+    const hasModal = Boolean(selectedLessonId || curatorOpen || menuOpen);
     if (!hasModal) {
       backBtn.hide();
       return;
@@ -107,8 +101,6 @@ export default function App() {
         setSelectedLessonId(null);
       } else if (curatorOpen) {
         setCuratorOpen(false);
-      } else if (notificationsOpen) {
-        setNotificationsOpen(false);
       } else if (menuOpen) {
         setMenuOpen(false);
       }
@@ -120,7 +112,7 @@ export default function App() {
       backBtn.offClick(handleBack);
       backBtn.hide();
     };
-  }, [showOnboardingPreview, selectedLessonId, curatorOpen, notificationsOpen, menuOpen]);
+  }, [showOnboardingPreview, selectedLessonId, curatorOpen, menuOpen]);
 
   // 1. Вход через Telegram
   if (!state.isAuthenticated || !state.user) {
@@ -175,10 +167,10 @@ export default function App() {
     hapticSelection();
     setActiveTab(tab);
     if (tab === 'club') {
-      if (subSection === 'events' || subSection === 'media' || subSection === 'community') {
+      if (subSection === 'events' || subSection === 'media') {
         setClubInitialSubTab(subSection);
       } else {
-        setClubInitialSubTab('community');
+        setClubInitialSubTab('events');
       }
     }
     setMenuOpen(false);
@@ -231,20 +223,8 @@ export default function App() {
             })}
           </nav>
 
-          {/* Right: Bell + Avatar + Menu */}
+          {/* Right: Avatar + Menu */}
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setNotificationsOpen(true)}
-              className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#111111] transition-transform duration-100 ease-out hover:bg-black/5 active:scale-95"
-              aria-label="Уведомления"
-            >
-              <Bell className="h-[19px] w-[19px]" strokeWidth={1.85} />
-              {unreadCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#E91E78] ring-2 ring-[#FAF8F6]" />
-              )}
-            </button>
-
             <button
               type="button"
               onClick={() => handleNavigate('profile')}
@@ -263,7 +243,7 @@ export default function App() {
               type="button"
               onClick={() => setMenuOpen(true)}
               className="flex h-9 w-9 items-center justify-center rounded-full text-[#111111] transition-transform duration-100 ease-out hover:bg-black/5 active:scale-95"
-              aria-label="Меню клуба и демо-режимы"
+              aria-label="Меню клуба"
             >
               <Menu className="h-5 w-5" strokeWidth={1.85} />
             </button>
@@ -325,7 +305,6 @@ export default function App() {
             onFinishCycle={finishCurrentCycleAndStartNew}
             onStartOnboarding={() => setShowOnboardingPreview(true)}
             onResetOnboardingPreview={() => {
-              resetOnboardingForPreview();
               setActiveTab('home');
             }}
             onLogout={logout}
@@ -399,9 +378,7 @@ export default function App() {
               <div className="flex items-center justify-between border-b border-[#EAE3E6] pb-4">
                 <div>
                   <p className="font-display text-2xl uppercase text-[#111111]">HIGH HEELS CLUB</p>
-                  <p className="text-xs text-[#6F686C]">
-                    Набор #1 · Место #{String(state.user.cohortNumber).padStart(3, '0')}/150
-                  </p>
+                  <p className="text-xs text-[#6F686C]">{state.user.tariffLabel}</p>
                 </div>
                 <button
                   type="button"
@@ -423,19 +400,7 @@ export default function App() {
                   className="flex min-h-[46px] w-full items-center gap-3 rounded-xl bg-[#FCD6E7]/65 px-3.5 text-sm font-bold text-[#111111] hover:bg-[#FCD6E7]"
                 >
                   <Sparkles className="h-4 w-4 text-[#E91E78]" />
-                  <span>Настроить программу (анкета)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetOnboardingForPreview();
-                    setActiveTab('home');
-                    setMenuOpen(false);
-                  }}
-                  className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 text-xs font-bold text-[#6F686C] hover:bg-white hover:text-[#111111]"
-                >
-                  <Compass className="h-4 w-4 text-[#6F686C]" />
-                  <span>Режим новой участницы (до анкеты)</span>
+                  <span>Пройти анкету заново</span>
                 </button>
                 <button
                   type="button"
@@ -443,7 +408,7 @@ export default function App() {
                   className="flex min-h-[46px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-bold text-[#111111] hover:bg-white"
                 >
                   <TrendingUp className="h-4 w-4 text-[#E91E78]" />
-                  <span>Мой путь (схема 3+1)</span>
+                  <span>Мой путь</span>
                 </button>
                 <button
                   type="button"
@@ -451,7 +416,7 @@ export default function App() {
                   className="flex min-h-[46px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-bold text-[#111111] hover:bg-white"
                 >
                   <PlayCircle className="h-4 w-4 text-[#E91E78]" />
-                  <span>Уроки и хореографии</span>
+                  <span>Уроки и рутины</span>
                 </button>
                 <button
                   type="button"
@@ -461,44 +426,37 @@ export default function App() {
                   <MessageCircle className="h-4 w-4 text-[#E91E78]" />
                   <span>Чат с куратором ({state.user.curatorName})</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => openCurator('studio')}
-                  className="flex min-h-[46px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-bold text-[#111111] hover:bg-white"
-                >
-                  <SlidersHorizontal className="h-4 w-4 text-[#E91E78]" />
-                  <span>Кабинет куратора (демо)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openCurator('stats')}
-                  className="flex min-h-[46px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-bold text-[#111111] hover:bg-white"
-                >
-                  <Bell className="h-4 w-4 text-[#E91E78]" />
-                  <span>Аналитика и досмотры (PM)</span>
-                </button>
+
+                {isStaffMode && (
+                  <div className="mt-3 space-y-1 border-t border-[#EAE3E6] pt-3">
+                    <button
+                      type="button"
+                      onClick={() => openCurator('studio')}
+                      className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 text-xs font-bold text-[#111111] hover:bg-white"
+                    >
+                      <SlidersHorizontal className="h-4 w-4 text-[#E91E78]" />
+                      <span>Кабинет куратора</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openCurator('stats')}
+                      className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 text-xs font-bold text-[#111111] hover:bg-white"
+                    >
+                      <BarChart3 className="h-4 w-4 text-[#E91E78]" />
+                      <span>Аналитика PM</span>
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
-            <div className="space-y-2 border-t border-[#EAE3E6] pt-4">
+            <div className="border-t border-[#EAE3E6] pt-4">
               <div className="px-2 text-xs text-[#6F686C]">
                 <p className="font-bold text-[#111111]">
                   {state.user.firstName} ({state.user.username})
                 </p>
-                <p>{state.user.tariffLabel}</p>
                 <p>Доступ до {state.user.subscriptionValidUntil}</p>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  logout();
-                }}
-                className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border border-[#EAE3E6] bg-white px-3.5 text-xs font-bold text-[#111111] hover:text-[#E91E78]"
-              >
-                <LogOut className="h-4 w-4" />
-                <span>Сменить Telegram-аккаунт</span>
-              </button>
             </div>
           </div>
         </div>
@@ -519,10 +477,11 @@ export default function App() {
         onSubmitPractice={submitVideo}
       />
 
-      {/* Curator Chat & Interactive Review Studio Drawer */}
+      {/* Curator Chat (& Staff Studio when ?staff=1) */}
       <CuratorDrawer
         open={curatorOpen}
-        initialMode={curatorMode}
+        initialMode={isStaffMode ? curatorMode : 'chat'}
+        allowStaffTabs={isStaffMode}
         user={state.user}
         route={state.route}
         levelAssessment={state.onboarding?.levelAssessment ?? null}
@@ -538,82 +497,6 @@ export default function App() {
         onUpdateRoute={curatorUpdateRoute}
         onChangeMemberLevel={changeMemberLevel}
       />
-
-      {/* Notifications Drawer */}
-      {notificationsOpen && (
-        <div
-          onClick={() => setNotificationsOpen(false)}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-[#111111]/55 backdrop-blur-xs sm:items-center sm:p-4"
-          style={{
-            paddingTop: 'calc(var(--hhc-top-inset, env(safe-area-inset-top, 0px)) + 10px)',
-          }}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Уведомления"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-[#FAF8F6] shadow-club-floating sm:max-h-[82vh] sm:rounded-[28px]"
-          >
-            <div className="flex items-center justify-between border-b border-[#EAE3E6] bg-white px-5 py-4">
-              <div>
-                <h2 className="font-display text-2xl uppercase text-[#111111]">Уведомления</h2>
-                <p className="text-xs text-[#6F686C]">Проверки куратора, понедельники и события</p>
-              </div>
-              <div className="flex items-center gap-2">
-                {unreadCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={markAllNotificationsRead}
-                    className="text-xs font-bold text-[#E91E78] hover:underline"
-                  >
-                    Прочитать все
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setNotificationsOpen(false)}
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FAF8F6] text-[#111111]"
-                  aria-label="Закрыть уведомления"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
-              {state.notifications.length === 0 ? (
-                <p className="py-8 text-center text-xs text-[#6F686C]">Уведомлений пока нет</p>
-              ) : (
-                state.notifications.map((n) => (
-                  <button
-                    key={n.id}
-                    type="button"
-                    onClick={() => {
-                      if (n.targetTab) handleNavigate(n.targetTab);
-                      setNotificationsOpen(false);
-                    }}
-                    className={`block w-full rounded-2xl border p-4 text-left transition-colors ${
-                      n.read
-                        ? 'border-[#EAE3E6] bg-white/80'
-                        : 'border-[#E91E78]/40 bg-white shadow-xs'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-[#6F686C]">
-                      <span className={n.read ? '' : 'font-bold text-[#E91E78]'}>
-                        {n.read ? 'Прочитано' : 'Новое'}
-                      </span>
-                      <span>{n.createdAt}</span>
-                    </div>
-                    <p className="mt-1 text-sm font-bold text-[#111111]">{n.title}</p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-[#6F686C]">{n.body}</p>
-                  </button>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

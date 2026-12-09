@@ -49,6 +49,7 @@ import { getStatusLabel } from './LessonDetailModal';
 interface CuratorDrawerProps {
   open: boolean;
   initialMode?: 'chat' | 'studio' | 'stats';
+  allowStaffTabs?: boolean;
   user: TelegramUserProfile;
   route: PersonalRoute | null;
   levelAssessment: DancerLevelAssessment | null;
@@ -88,6 +89,7 @@ interface CuratorDrawerProps {
 export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   open,
   initialMode = 'chat',
+  allowStaffTabs = false,
   user,
   route,
   levelAssessment,
@@ -183,8 +185,8 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   >({});
 
   useEffect(() => {
-    setMode(initialMode);
-  }, [initialMode, open]);
+    setMode(allowStaffTabs ? initialMode : 'chat');
+  }, [allowStaffTabs, initialMode, open]);
 
   useEffect(() => {
     if (route) {
@@ -480,40 +482,42 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
             </button>
           </div>
 
-          <div className="mt-3 grid grid-cols-3 gap-1 rounded-2xl bg-[#FAF8F6] p-1">
-            <button
-              type="button"
-              onClick={() => setMode('chat')}
-              className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition-colors ${
-                mode === 'chat' ? 'bg-[#111111] text-white' : 'text-[#6F686C] hover:text-[#111111]'
-              }`}
-            >
-              <MessageCircle className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">Чат</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('studio')}
-              className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition-colors ${
-                mode === 'studio'
-                  ? 'bg-[#E91E78] text-white'
-                  : 'text-[#6F686C] hover:text-[#111111]'
-              }`}
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">Куратор</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('stats')}
-              className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition-colors ${
-                mode === 'stats' ? 'bg-[#111111] text-white' : 'text-[#6F686C] hover:text-[#111111]'
-              }`}
-            >
-              <BarChart3 className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">Аналитика</span>
-            </button>
-          </div>
+          {allowStaffTabs && (
+            <div className="mt-3 grid grid-cols-3 gap-1 rounded-2xl bg-[#FAF8F6] p-1">
+              <button
+                type="button"
+                onClick={() => setMode('chat')}
+                className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition-colors ${
+                  mode === 'chat' ? 'bg-[#111111] text-white' : 'text-[#6F686C] hover:text-[#111111]'
+                }`}
+              >
+                <MessageCircle className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Чат</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('studio')}
+                className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition-colors ${
+                  mode === 'studio'
+                    ? 'bg-[#E91E78] text-white'
+                    : 'text-[#6F686C] hover:text-[#111111]'
+                }`}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Куратор</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('stats')}
+                className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition-colors ${
+                  mode === 'stats' ? 'bg-[#111111] text-white' : 'text-[#6F686C] hover:text-[#111111]'
+                }`}
+              >
+                <BarChart3 className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Аналитика</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* CHAT TAB */}
@@ -584,7 +588,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
         )}
 
         {/* STUDIO TAB (Structured FB-03 review + Point A/B scores + Level control) */}
-        {mode === 'studio' && (
+        {allowStaffTabs && mode === 'studio' && (
           <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
             {levelAssessment && (
               <div className="hhc-card p-4">
@@ -1023,7 +1027,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
         )}
 
         {/* STATS & RETENTION ANALYTICS TAB (Override 6 + DATA-01..04) */}
-        {mode === 'stats' && (
+        {allowStaffTabs && mode === 'stats' && (
           <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#111111] p-4 text-white">
               <div>
