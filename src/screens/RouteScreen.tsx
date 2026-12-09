@@ -11,7 +11,7 @@ import {
   Send,
   Upload,
 } from 'lucide-react';
-import { SparkleCluster, SparkleGlint } from '../components/EditorialAccents';
+import { SparkleCluster, SparkleGlint, StickerPill } from '../components/EditorialAccents';
 import { getStatusLabel } from '../components/LessonDetailModal';
 import { DISCIPLINE_DIAGNOSTIC_TASKS, LESSON_MAP, SKILL_MAP } from '../data/lessons';
 import { DANCER_LEVELS } from '../engine/levelEngine';
@@ -243,6 +243,13 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
             variant="chrome"
             className="pointer-events-none absolute top-3 right-3.5 h-10 w-10"
           />
+          <StickerPill
+            variant="lime"
+            tilt="left"
+            className="pointer-events-none absolute top-3.5 left-4"
+          >
+            🔥 НЕД {route.currentWeek} / 12
+          </StickerPill>
 
           <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 sm:p-6">
             <div className="hhc-tape inline-block -rotate-[1.8deg] px-4 py-1.5">
@@ -265,15 +272,9 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
               {onboarding.goal12Weeks}
             </h1>
           </div>
-          <span
-            className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold ${
-              isPreliminaryRoute
-                ? 'bg-[#FCD6E7] text-[#111111]'
-                : 'bg-[#2F855A]/15 text-[#2F855A]'
-            }`}
-          >
-            {isPreliminaryRoute ? 'Предварительный план' : 'Подтверждён куратором'}
-          </span>
+          <StickerPill variant={isPreliminaryRoute ? 'pink' : 'lime'} size="xs">
+            {isPreliminaryRoute ? '✨ Предварительный' : '✅ Подтверждён'}
+          </StickerPill>
         </div>
 
         <div>
@@ -293,9 +294,16 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
 
         {/* Highlighted Next Step Card (matches Reference #2 & #4) */}
         <div className="rounded-[16px] border border-[#E2DADD] bg-[#FAF8F6] p-3.5">
-          <p className="font-display text-[17px] leading-none uppercase text-[#111111]">
-            Следующий шаг
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-display text-[17px] leading-none uppercase text-[#111111]">
+              Следующий шаг ⚡
+            </p>
+            {nextLesson && (
+              <StickerPill variant="lime" size="xs">
+                NEW
+              </StickerPill>
+            )}
+          </div>
           {nextLesson ? (
             <button
               type="button"
@@ -380,7 +388,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
           <div className="flex items-center gap-2">
             <Film className="h-4 w-4 text-[#E91E78]" strokeWidth={1.75} />
             <h2 className="font-display text-[22px] leading-none uppercase text-[#111111]">
-              ДИАГНОСТИКА · ТОЧКА А → ТОЧКА Б
+              ДИАГНОСТИКА · ТОЧКА А → ТОЧКА Б 🎯
             </h2>
           </div>
           <span className={`text-xs font-bold ${diagStatus.colorClass}`}>{diagStatus.text}</span>
@@ -602,7 +610,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <h2 className="font-display text-[24px] leading-none uppercase text-[#111111]">
-              КАЛЕНДАРЬ НА 12 НЕДЕЛЬ
+              КАЛЕНДАРЬ НА 12 НЕДЕЛЬ 🗓️
             </h2>
             <p className="mt-1 text-[11px] text-[#6F686C]">
               1–3 нед.: по 2 урока в понедельник · 4-я нед.: контрольное задание
@@ -728,9 +736,16 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                     className="flex w-full items-center justify-between gap-3 rounded-[16px] border border-[#E2DADD] bg-[#FAF8F6] p-3.5 text-left transition-colors hover:border-[#E91E78]"
                   >
                     <div className="min-w-0">
-                      <p className="text-[11px] font-bold text-[#E91E78]">
-                        УРОК 0{idx + 1} · {lesson.issueCode} · {lesson.durationMinutes} мин
-                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="text-[11px] font-bold text-[#E91E78]">
+                          УРОК 0{idx + 1} · {lesson.issueCode} · {lesson.durationMinutes} мин
+                        </p>
+                        {weekPlan.weekNumber === route.currentWeek && !watched && (
+                          <StickerPill variant="lime" size="xs">
+                            NEW
+                          </StickerPill>
+                        )}
+                      </div>
                       <p className="mt-0.5 text-sm font-extrabold text-[#111111]">{lesson.title}</p>
                       <div className="mt-1 flex flex-wrap items-center gap-x-2.5 text-[11px]">
                         <span className={watched ? 'font-bold text-[#2F855A]' : 'text-[#6F686C]'}>

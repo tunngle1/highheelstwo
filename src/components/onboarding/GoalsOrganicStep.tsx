@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { ArrowRight, Check } from 'lucide-react';
 import { ONBOARDING_GOALS } from '../../data/lessons';
+import { StickerPill } from '../EditorialAccents';
 import { OrganicScreenShell, OrganicStepHeader } from './OrganicDesignKit';
 
 interface GoalsOrganicStepProps {
@@ -53,9 +54,9 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
       <div className="relative z-10 flex flex-1 flex-col overflow-y-auto overscroll-y-contain px-5 pt-4 pb-2">
         <div>
           {directionTitle && (
-            <span className="inline-flex rounded-full bg-[#FCD6E7] px-3 py-1 text-[11px] font-bold text-[#111111] uppercase">
-              Направление: {directionTitle}
-            </span>
+            <StickerPill variant="lime" size="xs">
+              🎯 {directionTitle}
+            </StickerPill>
           )}
           <h1 className="font-display mt-2.5 text-[32px] leading-[0.94] uppercase text-[#111111] sm:text-[36px]">
             ТВОИ <span className="text-[#E91E78]">ЦЕЛИ</span>

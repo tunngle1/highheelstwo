@@ -10,7 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { patchMemberLevelOnServer } from '../api/levelApi';
-import { SparkleGlint } from '../components/EditorialAccents';
+import { SparkleGlint, StickerPill } from '../components/EditorialAccents';
 import { getStatusLabel } from '../components/LessonDetailModal';
 import { SkillRadar } from '../components/SkillRadar';
 import { UserAvatar } from '../components/UserAvatar';
@@ -126,9 +126,9 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
                 {user.firstName} {user.lastName}
               </h1>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <span className="rounded-full bg-[#FCD6E7] px-2.5 py-0.5 text-[11px] font-bold text-[#111111]">
-                  Участница · {tariffShort}
-                </span>
+                <StickerPill variant="pink" size="xs">
+                  ✨ Участница · {tariffShort}
+                </StickerPill>
                 <span className="text-[11px] text-[#6F686C]">{user.username}</span>
               </div>
             </div>
@@ -222,7 +222,7 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
               fallbackMode="image"
               className="h-16 w-16 ring-2 ring-[#E91E78]"
             />
-            <span className="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#E91E78] text-[9.5px] font-extrabold text-white ring-2 ring-white tabular-nums">
+            <span className="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-full border-[1.5px] border-[#111111] bg-[#C8FF3A] text-[9.5px] font-extrabold text-[#111111] ring-2 ring-white tabular-nums">
               У{assessment.selected_level}
             </span>
           </div>
@@ -232,9 +232,9 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
               {user.firstName} {user.lastName}
             </h1>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              <span className="rounded-full bg-[#FCD6E7] px-2.5 py-0.5 text-[11px] font-bold text-[#111111]">
-                Участница · {tariffShort}
-              </span>
+              <StickerPill variant="pink" size="xs">
+                ✨ Участница · {tariffShort}
+              </StickerPill>
               <span className="text-[11px] font-medium text-[#6F686C]">
                 до {user.subscriptionValidUntil}
               </span>
@@ -250,19 +250,19 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
             <p className="text-[19px] font-extrabold leading-none text-[#111111] tabular-nums">
               {watchedLessonIds.length}
             </p>
-            <p className="mt-1 text-[10.5px] font-semibold text-[#6F686C]">уроков</p>
+            <p className="mt-1 text-[10.5px] font-semibold text-[#6F686C]">🎬 уроков</p>
           </div>
           <div className="px-2">
             <p className="text-[19px] font-extrabold leading-none text-[#E91E78] tabular-nums">
               {avgWatchPercent}%
             </p>
-            <p className="mt-1 text-[10.5px] font-semibold text-[#6F686C]">досмотр</p>
+            <p className="mt-1 text-[10.5px] font-semibold text-[#6F686C]">🔥 досмотр</p>
           </div>
           <div className="px-2">
             <p className="text-[19px] font-extrabold leading-none text-[#111111] tabular-nums">
               {approvedSubmissions.length}
             </p>
-            <p className="mt-1 text-[10.5px] font-semibold text-[#6F686C]">зачтено</p>
+            <p className="mt-1 text-[10.5px] font-semibold text-[#6F686C]">✅ зачтено</p>
           </div>
         </div>
       </section>
@@ -283,7 +283,7 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
               </span>
               <span className="min-w-0">
                 <span className="block truncate text-[13px] font-extrabold text-[#111111]">
-                  Карта 6 навыков
+                  📊 Карта 6 навыков
                 </span>
                 <span className="block truncate text-[11px] text-[#6F686C]">
                   Точка А → текущий прогресс {route.pointBScores ? '→ Б' : ''}
@@ -292,9 +292,9 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
             </span>
 
             <span className="flex shrink-0 items-center gap-2">
-              <span className="rounded-full bg-[#2F855A]/15 px-2.5 py-0.5 text-[11px] font-extrabold text-[#2F855A] tabular-nums">
+              <StickerPill variant="lime" size="xs" className="tabular-nums">
                 {totalDelta >= 0 ? `+${totalDelta}` : totalDelta}
-              </span>
+              </StickerPill>
               <ChevronDown
                 className={`h-4 w-4 text-[#6F686C] transition-transform duration-200 ${
                   openPanel === 'skills' ? 'rotate-180' : ''
@@ -367,7 +367,7 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
               </span>
               <span className="min-w-0">
                 <span className="block truncate text-[13px] font-extrabold text-[#111111]">
-                  Мои цели и анкета
+                  🎯 Мои цели и анкета
                 </span>
                 <span className="block truncate text-[11px] text-[#6F686C]">{directionTitle}</span>
               </span>
@@ -448,7 +448,7 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
             </span>
             <span className="min-w-0">
               <span className="block truncate text-[13px] font-extrabold text-[#111111]">
-                Чат с куратором
+                💬 Чат с куратором
               </span>
               <span className="block truncate text-[11px] text-[#6F686C]">{user.curatorName}</span>
             </span>
@@ -470,7 +470,7 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
               </span>
               <span className="min-w-0">
                 <span className="block truncate text-[13px] font-extrabold text-[#111111]">
-                  История проверок
+                  📋 История проверок
                 </span>
                 <span className="block truncate text-[11px] text-[#6F686C] tabular-nums">
                   {submissions.length} работ

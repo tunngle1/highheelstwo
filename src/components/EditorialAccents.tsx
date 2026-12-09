@@ -104,3 +104,66 @@ export const SparkleCluster: React.FC<Omit<SparkleProps, 'variant'> & { variant?
     </svg>
   );
 };
+
+/**
+ * Компактный квадратный стикер-логотип клуба: розовый квадрат с чёрной 5-конечной звездой
+ */
+export const BrandStarSticker: React.FC<{ className?: string }> = ({
+  className = '',
+}) => (
+  <span
+    aria-hidden="true"
+    className={`inline-flex h-[26px] w-[26px] -rotate-3 items-center justify-center rounded-[8px] border-[1.5px] border-[#111111] bg-[#E91E78] shadow-[1.5px_1.5px_0px_#111111] ${className}`}
+  >
+    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="#111111">
+      <path d="M12 2.4l2.92 6.08 6.68.92-4.86 4.66 1.18 6.64L12 17.5l-5.92 3.2 1.18-6.64L2.4 9.4l6.68-.92L12 2.4z" />
+    </svg>
+  </span>
+);
+
+export type StickerVariant = 'lime' | 'pink' | 'hot' | 'lilac' | 'butter' | 'ink';
+
+interface StickerPillProps {
+  children: React.ReactNode;
+  variant?: StickerVariant;
+  tilt?: 'none' | 'left' | 'right';
+  size?: 'xs' | 'sm';
+  className?: string;
+}
+
+const STICKER_VARIANTS: Record<StickerVariant, string> = {
+  lime: 'bg-[#C8FF3A] text-[#111111]',
+  pink: 'bg-[#FCD6E7] text-[#111111]',
+  hot: 'bg-[#E91E78] text-white',
+  lilac: 'bg-[#E6D9FF] text-[#111111]',
+  butter: 'bg-[#FFE97D] text-[#111111]',
+  ink: 'bg-[#111111] text-white',
+};
+
+const STICKER_SIZES = {
+  xs: 'px-2 py-[3px] text-[9.5px]',
+  sm: 'px-2.5 py-[4px] text-[10.5px]',
+};
+
+const STICKER_TILTS = {
+  none: '',
+  left: '-rotate-[2.5deg]',
+  right: 'rotate-[2.5deg]',
+};
+
+/**
+ * Тактильная виниловая наклейка-стикер с чётким чёрным контуром
+ */
+export const StickerPill: React.FC<StickerPillProps> = ({
+  children,
+  variant = 'lime',
+  tilt = 'none',
+  size = 'sm',
+  className = '',
+}) => (
+  <span
+    className={`inline-flex items-center gap-1 rounded-full border-[1.5px] border-[#111111] font-extrabold tracking-[0.04em] leading-none uppercase whitespace-nowrap select-none shadow-[1.5px_1.5px_0px_rgba(17,17,17,0.85)] ${STICKER_VARIANTS[variant]} ${STICKER_SIZES[size]} ${STICKER_TILTS[tilt]} ${className}`}
+  >
+    {children}
+  </span>
+);

@@ -8,7 +8,7 @@ import {
   Play,
   Users,
 } from 'lucide-react';
-import { SparkleCluster, SparkleGlint } from '../components/EditorialAccents';
+import { SparkleCluster, SparkleGlint, StickerPill, StickerVariant } from '../components/EditorialAccents';
 import { CLUB_EVENTS } from '../data/clubContent';
 import { DIRECTIONS, LESSON_MAP, SKILL_MAP } from '../data/lessons';
 import { MemberState, TabId } from '../types/club';
@@ -111,13 +111,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const nextEvents = CLUB_EVENTS.slice(0, 2);
 
-  const clubSections = [
+  const clubSections: {
+    title: string;
+    subtitle: string;
+    icon: typeof Play;
+    iconBg: string;
+    fillIcon: boolean;
+    badge?: { text: string; variant: StickerVariant };
+    onClick: () => void;
+  }[] = [
     {
       title: 'Уроки',
       subtitle: 'Техника, хореография',
       icon: Play,
       iconBg: 'bg-[#FCD6E7] text-[#E91E78]',
       fillIcon: true,
+      badge: { text: 'NEW', variant: 'lime' },
       onClick: () => onNavigate('lessons'),
     },
     {
@@ -126,6 +135,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       icon: ListChecks,
       iconBg: 'bg-[#E91E78] text-white',
       fillIcon: false,
+      badge:
+        revisionSub || pendingCount > 0
+          ? { text: revisionSub ? '🔥 РАЗБОР' : `${pendingCount}`, variant: 'pink' }
+          : undefined,
       onClick: () => onNavigate('route'),
     },
     {
@@ -164,6 +177,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   'linear-gradient(90deg, #111111 0%, rgba(17,17,17,0.85) 38%, rgba(17,17,17,0.2) 62%, rgba(17,17,17,0) 85%)',
               }}
             />
+            <StickerPill
+              variant="lime"
+              tilt="right"
+              className="pointer-events-none absolute top-4 right-4 z-10"
+            >
+              ✨ HIGH HEELS
+            </StickerPill>
             <SparkleCluster
               variant="chrome"
               className="pointer-events-none absolute right-4 bottom-4 h-12 w-12"
@@ -188,9 +208,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             onClick={onOpenOnboarding}
             className="hhc-tape relative block w-full -rotate-[1.2deg] px-5 pt-4 pb-5 text-left transition-transform duration-100 ease-out active:scale-[0.98]"
           >
+            <StickerPill
+              variant="lime"
+              size="xs"
+              tilt="right"
+              className="pointer-events-none absolute top-3.5 right-4"
+            >
+              ✨ СТАРТ
+            </StickerPill>
             <SparkleGlint
               variant="pink"
-              className="pointer-events-none absolute top-3 right-16 h-6 w-6"
+              className="pointer-events-none absolute top-3 right-24 h-6 w-6"
             />
             <p className="text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
               Твоя точка старта
@@ -212,11 +240,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             onClick={() => onNavigate('route')}
             className="hhc-tape relative block w-full -rotate-[1.2deg] px-5 pt-4 pb-5 text-left transition-transform duration-100 ease-out active:scale-[0.98]"
           >
+            <StickerPill
+              variant={currentWeekPlan?.isCheckpointWeek ? 'butter' : 'lime'}
+              size="xs"
+              tilt="right"
+              className="pointer-events-none absolute top-3.5 right-4"
+            >
+              {currentWeekPlan?.isCheckpointWeek ? '🎯 КОНТРОЛЬ' : '⚡ АКТИВНО'}
+            </StickerPill>
             <SparkleGlint
               variant="pink"
-              className="pointer-events-none absolute top-3 right-16 h-6 w-6"
+              className="pointer-events-none absolute top-3 right-26 h-6 w-6"
             />
-            <p className="truncate pr-16 text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
+            <p className="truncate pr-28 text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
               {directionTitle} · уровень {route!.baseLevel}
             </p>
             <div className="mt-1 flex items-end justify-between gap-3">
@@ -252,7 +288,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         {hasRoute && (
           <section>
             <h2 className="font-display text-[24px] leading-none uppercase text-[#111111]">
-              Следующий шаг
+              Следующий шаг ⚡
             </h2>
             <div className="mt-3 divide-y divide-[#EAE3E6] overflow-hidden rounded-[16px] border border-[#EAE3E6] bg-white">
               <button
@@ -268,7 +304,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[11px] font-bold text-[#E91E78]">{stepLabel}</span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="text-[11px] font-bold text-[#E91E78]">{stepLabel}</span>
+                    {stepIsLesson && (
+                      <StickerPill variant="lime" size="xs">
+                        NEW
+                      </StickerPill>
+                    )}
+                  </span>
                   <span className="block truncate text-[14px] font-extrabold text-[#111111]">
                     {stepTitle}
                   </span>
@@ -305,12 +348,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   !diagnosticSub ? 'bg-[#FCD6E7]/45' : ''
                 }`}
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#111111] text-[11px] font-extrabold text-white">
-                  A
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#111111] text-[13px] font-extrabold text-white">
+                  {!diagnosticSub ? '🎯' : 'A'}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[14px] font-bold text-[#111111]">
-                    {diagnosticTitle}
+                  <span className="flex items-center gap-1.5">
+                    <span className="truncate text-[14px] font-bold text-[#111111]">
+                      {diagnosticTitle}
+                    </span>
+                    {!diagnosticSub && (
+                      <StickerPill variant="pink" size="xs">
+                        ТОЧКА А
+                      </StickerPill>
+                    )}
                   </span>
                   <span className="block truncate text-[12px] text-[#6F686C]">
                     {diagnosticSubtitle}
@@ -327,16 +377,25 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         {/* 4. ВНУТРИ КЛУБА */}
         <section>
           <h2 className="font-display text-[24px] leading-none uppercase text-[#111111]">
-            Внутри клуба
+            Внутри клуба ✨
           </h2>
           <div className="mt-3 grid grid-cols-2 gap-2.5">
-            {clubSections.map(({ title, subtitle, icon: Icon, iconBg, fillIcon, onClick }) => (
+            {clubSections.map(({ title, subtitle, icon: Icon, iconBg, fillIcon, badge, onClick }) => (
               <button
                 key={title}
                 type="button"
                 onClick={onClick}
-                className="flex items-start gap-2.5 rounded-[16px] border border-[#E2DADD] bg-white px-3 py-3 text-left transition-transform duration-100 ease-out active:scale-[0.97]"
+                className="relative flex items-start gap-2.5 rounded-[16px] border border-[#111111]/15 bg-white px-3 py-3 text-left transition-transform duration-100 ease-out active:scale-[0.97]"
               >
+                {badge && (
+                  <StickerPill
+                    variant={badge.variant}
+                    size="xs"
+                    className="absolute -top-2 right-2.5"
+                  >
+                    {badge.text}
+                  </StickerPill>
+                )}
                 <span
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] ${iconBg}`}
                 >
@@ -368,7 +427,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               className="hhc-tape flex w-full rotate-[0.8deg] items-center justify-between px-4 py-2 text-left transition-transform duration-100 ease-out active:scale-[0.98]"
             >
               <span className="font-display pb-0.5 text-[22px] leading-none uppercase text-[#111111]">
-                Ближайшие события
+                Ближайшие события 🗓️
               </span>
               <ArrowRight className="h-5 w-5 text-[#111111]" />
             </button>

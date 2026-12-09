@@ -18,6 +18,7 @@ import {
   TelegramEntryScreen,
 } from './components/AuthAndOnboarding';
 import { CuratorDrawer } from './components/CuratorDrawer';
+import { BrandStarSticker } from './components/EditorialAccents';
 import { LessonDetailModal } from './components/LessonDetailModal';
 import { UserAvatar } from './components/UserAvatar';
 import { LESSON_MAP } from './data/lessons';
@@ -189,9 +190,9 @@ export default function App() {
             <button
               type="button"
               onClick={() => handleNavigate('home')}
-              className="flex items-center gap-1.5 text-left transition-opacity hover:opacity-80 active:scale-[0.98]"
+              className="flex items-center gap-2 text-left transition-opacity hover:opacity-80 active:scale-[0.98]"
             >
-              <Sparkles className="h-4 w-4 shrink-0 fill-current text-[#111111]" strokeWidth={1.5} />
+              <BrandStarSticker className="shrink-0" />
               <span className="font-display truncate text-[20px] leading-none tracking-[-0.01em] uppercase text-[#111111] sm:text-[22px]">
                 HIGH HEELS CLUB
               </span>
@@ -332,7 +333,7 @@ export default function App() {
               >
                 <span
                   className={`flex h-7 w-11 items-center justify-center rounded-full transition-colors ${
-                    active ? 'bg-[#FCD6E7]/75 text-[#E91E78]' : ''
+                    active ? 'border border-[#111111]/15 bg-[#FCD6E7] text-[#111111]' : ''
                   }`}
                 >
                   <Icon

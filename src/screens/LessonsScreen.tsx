@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Bookmark, Check, Clock, Lock, Play, Search, Sparkles } from 'lucide-react';
+import { StickerPill } from '../components/EditorialAccents';
 import { getStatusLabel } from '../components/LessonDetailModal';
 import {
   CHOREO_AND_ROUTINES,
@@ -75,11 +76,14 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
   return (
     <div className="space-y-4 pb-8 sm:space-y-5">
       <div>
-        <h1 className="font-display text-[32px] leading-none uppercase text-[#111111] sm:text-[38px]">
+        <p className="text-[10.5px] font-extrabold tracking-[0.14em] text-[#6F686C] uppercase">
+          LEARN · MOVE · REPEAT ✨
+        </p>
+        <h1 className="font-display mt-1 text-[32px] leading-none uppercase text-[#111111] sm:text-[38px]">
           УРОКИ И РУТИНЫ
         </h1>
         <p className="mt-1 text-xs font-medium text-[#6F686C]">
-          По 2 урока каждый понедельник · хорео и рутины
+          По 2 урока каждый понедельник · хорео и рутины 👠
         </p>
       </div>
 
@@ -88,29 +92,29 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
         <button
           type="button"
           onClick={() => setScope('route')}
-          className={`min-h-[40px] rounded-full px-2 text-xs font-bold whitespace-nowrap transition-colors ${
+          className={`min-h-[40px] rounded-full px-1.5 text-[11px] font-bold whitespace-nowrap transition-colors sm:px-2 sm:text-xs ${
             scope === 'route' ? 'bg-[#111111] text-white' : 'text-[#6F686C] hover:text-[#111111]'
           }`}
         >
-          Моя программа
+          ✨ Программа
         </button>
         <button
           type="button"
           onClick={() => setScope('choreo')}
-          className={`min-h-[40px] rounded-full px-2 text-xs font-bold whitespace-nowrap transition-colors ${
+          className={`min-h-[40px] rounded-full px-1.5 text-[11px] font-bold whitespace-nowrap transition-colors sm:px-2 sm:text-xs ${
             scope === 'choreo' ? 'bg-[#111111] text-white' : 'text-[#6F686C] hover:text-[#111111]'
           }`}
         >
-          Хорео и рутины
+          🔥 Хорео
         </button>
         <button
           type="button"
           onClick={() => setScope('saved')}
-          className={`min-h-[40px] rounded-full px-2 text-xs font-bold whitespace-nowrap transition-colors ${
+          className={`min-h-[40px] rounded-full px-1.5 text-[11px] font-bold whitespace-nowrap transition-colors sm:px-2 sm:text-xs ${
             scope === 'saved' ? 'bg-[#111111] text-white' : 'text-[#6F686C] hover:text-[#111111]'
           }`}
         >
-          Избранное ({state.savedLessonIds.length})
+          🔖 Избранное ({state.savedLessonIds.length})
         </button>
       </div>
 
@@ -134,8 +138,8 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
               onClick={() => setSkillFilter('all')}
               className={`min-h-[34px] shrink-0 rounded-full px-3.5 text-xs font-bold transition-colors ${
                 skillFilter === 'all'
-                  ? 'bg-[#111111] text-white'
-                  : 'border border-[#E2DADD] bg-white text-[#6F686C]'
+                  ? 'border border-[#111111] bg-[#111111] text-white'
+                  : 'border border-[#111111]/25 bg-white text-[#111111]'
               }`}
             >
               Все
@@ -147,8 +151,8 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
                 onClick={() => setSkillFilter(sk.id)}
                 className={`min-h-[34px] shrink-0 rounded-full px-3.5 text-xs font-bold transition-colors ${
                   skillFilter === sk.id
-                    ? 'bg-[#E91E78] text-white'
-                    : 'border border-[#E2DADD] bg-white text-[#6F686C]'
+                    ? 'border border-[#111111] bg-[#E91E78] text-white'
+                    : 'border border-[#111111]/25 bg-white text-[#111111]'
                 }`}
               >
                 {sk.shortName}
@@ -166,36 +170,39 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {filteredChoreos.map((item) => (
+            {filteredChoreos.map((item, idx) => (
               <article
                 key={item.id}
-                className="flex flex-col overflow-hidden rounded-[18px] border border-[#E2DADD] bg-white"
+                className="flex flex-col overflow-hidden rounded-[18px] border border-[#111111]/20 bg-white shadow-club-card"
               >
                 <button
                   type="button"
                   onClick={() => item.lessonId && onOpenLesson(item.lessonId)}
-                  className="relative h-32 w-full overflow-hidden bg-[#111111] text-left active:scale-[0.985]"
+                  className="relative h-36 w-full overflow-hidden bg-[#111111] text-left active:scale-[0.985] sm:h-40"
                 >
                   <img
                     src={item.image}
                     alt={item.title}
-                    className="h-full w-full object-cover object-top grayscale contrast-115"
+                    className="h-full w-full object-cover object-top"
                   />
-                  <span
-                    className={`absolute top-2.5 left-2.5 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
-                      item.kind === 'choreo'
-                        ? 'bg-[#E91E78] text-white'
-                        : 'bg-[#FCD6E7] text-[#111111]'
-                    }`}
-                  >
-                    {item.kind === 'choreo' ? 'CHOREO' : 'РУТИНА'}
-                  </span>
+                  {idx === 0 ? (
+                    <StickerPill variant="lime" tilt="left" className="absolute top-2.5 left-2.5">
+                      NEW
+                    </StickerPill>
+                  ) : (
+                    <StickerPill
+                      variant={item.kind === 'choreo' ? 'hot' : 'lilac'}
+                      className="absolute top-2.5 left-2.5"
+                    >
+                      {item.kind === 'choreo' ? '🔥 CHOREO' : '✨ РУТИНА'}
+                    </StickerPill>
+                  )}
                 </button>
 
                 <div className="flex flex-1 flex-col justify-between p-3">
                   <div>
                     <p className="text-[10.5px] font-bold text-[#6F686C] uppercase">
-                      {item.levelLabel} · {item.bpm}
+                      {item.kind === 'choreo' ? 'CHOREO' : 'РУТИНА'} · {item.levelLabel}
                     </p>
                     <h3 className="mt-1 text-xs font-extrabold leading-snug text-[#111111] sm:text-sm">
                       {item.title}
@@ -237,7 +244,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
       ) : (
         /* ==================== ASSIGNED PROGRAM LESSONS ==================== */
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {filteredLessons.map((lesson) => {
+          {filteredLessons.map((lesson, idx) => {
             const unlocked = isLessonUnlocked(lesson.id, lesson.level);
             const weeks = assignedMap[lesson.id] ?? [];
             const isWatched = state.watchedLessonIds.includes(lesson.id);
@@ -248,15 +255,19 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
             );
             const status = getStatusLabel(latestSub?.status ?? 'not_submitted');
             const unlockLabel = getUnlockLabel(lesson.id);
+            const isNewLesson =
+              unlocked && (weeks.includes(currentWeek) || (weeks.length === 0 && idx < 2)) && !isWatched;
 
             return (
               <article
                 key={lesson.id}
-                className={`flex flex-col overflow-hidden rounded-[18px] border border-[#E2DADD] bg-white ${
-                  unlocked ? '' : 'opacity-75'
+                className={`flex flex-col overflow-hidden rounded-[18px] bg-white ${
+                  unlocked
+                    ? 'border border-[#111111]/20 shadow-club-card'
+                    : 'border border-[#E2DADD] opacity-75'
                 }`}
               >
-                <div className="relative h-32 w-full overflow-hidden bg-[#111111]">
+                <div className="relative h-36 w-full overflow-hidden bg-[#111111] sm:h-40">
                   <button
                     type="button"
                     disabled={!unlocked}
@@ -266,25 +277,31 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
                     <img
                       src={getLessonCoverImage(lesson)}
                       alt={lesson.title}
-                      className={`h-full w-full object-cover object-top grayscale contrast-115 ${
-                        unlocked ? '' : 'opacity-45'
+                      className={`h-full w-full object-cover object-top ${
+                        unlocked ? '' : 'grayscale contrast-115 opacity-45'
                       }`}
                     />
-                    <span
-                      className={`absolute top-2.5 left-2.5 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
-                        unlocked
-                          ? weeks.length > 0
-                            ? 'bg-[#E91E78] text-white'
-                            : 'bg-[#FCD6E7] text-[#111111]'
-                          : 'bg-[#111111]/85 text-white'
-                      }`}
-                    >
-                      {unlocked
-                        ? weeks.length > 0
-                          ? `НЕД ${weeks[0]}`
-                          : 'БАЗА'
-                        : 'СКОРО'}
-                    </span>
+                    {isNewLesson ? (
+                      <StickerPill variant="lime" tilt="left" className="absolute top-2.5 left-2.5">
+                        NEW
+                      </StickerPill>
+                    ) : unlocked && isWatched ? (
+                      <StickerPill variant="pink" className="absolute top-2.5 left-2.5">
+                        ✓ ГОТОВО
+                      </StickerPill>
+                    ) : unlocked && weeks.length > 0 ? (
+                      <StickerPill variant="hot" className="absolute top-2.5 left-2.5">
+                        НЕД {weeks[0]}
+                      </StickerPill>
+                    ) : unlocked ? (
+                      <StickerPill variant="pink" className="absolute top-2.5 left-2.5">
+                        👠 БАЗА
+                      </StickerPill>
+                    ) : (
+                      <StickerPill variant="ink" className="absolute top-2.5 left-2.5">
+                        🔒 СКОРО
+                      </StickerPill>
+                    )}
 
                     {!unlocked && (
                       <span className="absolute inset-0 flex flex-col items-center justify-center bg-black/35 px-2 text-center text-white">

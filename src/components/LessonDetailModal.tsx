@@ -12,7 +12,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { getLessonCoverImage, SKILL_MAP } from '../data/lessons';
-import { SparkleGlint } from './EditorialAccents';
+import { SparkleGlint, StickerPill } from './EditorialAccents';
 import {
   Lesson,
   LessonWatchMetric,
@@ -242,6 +242,25 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
                 DANCE
               </span>
 
+              {!isWatched && assignedWeeks.length > 0 ? (
+                <StickerPill
+                  variant="lime"
+                  tilt="right"
+                  className="pointer-events-none absolute top-3 right-3 z-20"
+                >
+                  NEW
+                </StickerPill>
+              ) : (
+                <StickerPill
+                  variant="pink"
+                  tilt="right"
+                  size="xs"
+                  className="pointer-events-none absolute top-3 right-3 z-20"
+                >
+                  ✨ HD
+                </StickerPill>
+              )}
+
               <button
                 type="button"
                 onClick={() => setIsPlaying((p) => !p)}
@@ -271,9 +290,9 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
           {/* Blush-Pink Issue Pill + Display Title + Star accent */}
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-md bg-[#FCD6E7] px-2.5 py-0.5 text-[11px] font-extrabold text-[#111111] uppercase">
-                {lesson.issueCode}
-              </span>
+              <StickerPill variant="pink" size="xs">
+                👠 {lesson.issueCode}
+              </StickerPill>
               <span className="text-[11px] font-bold text-[#6F686C] uppercase">
                 {skill.shortName} · {lesson.levelLabel}
               </span>
@@ -296,9 +315,9 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
           <div className="grid grid-cols-3 gap-1.5 rounded-full border border-[#E2DADD] bg-white p-1">
             {(
               [
-                { id: 'lesson', label: 'Урок' },
-                { id: 'task', label: 'Задание' },
-                { id: 'materials', label: 'Материалы' },
+                { id: 'lesson', label: '🎬 Урок' },
+                { id: 'task', label: '🎯 Задание' },
+                { id: 'materials', label: '📎 Материалы' },
               ] as const
             ).map((t) => (
               <button
@@ -407,6 +426,9 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
                       ДОМАШНЕЕ ЗАДАНИЕ
                     </span>
                   </div>
+                  <StickerPill variant="lime" size="xs" tilt="right">
+                    📹 ДО 2 МИН
+                  </StickerPill>
                 </div>
 
                 <p className={`mt-2.5 text-xs font-extrabold ${latestStatus.colorClass}`}>

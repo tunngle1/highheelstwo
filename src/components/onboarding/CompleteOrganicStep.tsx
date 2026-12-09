@@ -4,6 +4,7 @@ import { ArrowRight, Check, Loader2 } from 'lucide-react';
 import { SKILLS } from '../../data/lessons';
 import { DifficultyLevel, SkillId } from '../../types/club';
 import { DANCER_LEVELS, type LevelEvaluationResult } from '../../engine/levelEngine';
+import { StickerPill } from '../EditorialAccents';
 import { OrganicScreenShell, OrganicStepHeader } from './OrganicDesignKit';
 
 interface CompleteOrganicStepProps {
@@ -55,11 +56,11 @@ export const CompleteOrganicStep: React.FC<CompleteOrganicStepProps> = ({
 
       <div className="relative z-10 flex flex-1 flex-col justify-between overflow-y-auto overscroll-y-contain px-5 pt-4 pb-2">
         <div className="hhc-tape -rotate-[0.8deg] p-5">
-          <span className="inline-flex rounded-full bg-[#111111] px-3 py-1 text-[11px] font-bold text-[#FCD6E7] uppercase">
-            Схема 3+1 · 2 урока в понедельник
-          </span>
+          <StickerPill variant="lime" size="xs">
+            🎉 СХЕМА 3+1 · 2 УРОКА В ПН
+          </StickerPill>
           <h1 className="font-display mt-3 text-[34px] leading-[0.94] uppercase text-[#111111]">
-            ТЫ В КЛУБЕ!
+            ТЫ В КЛУБЕ! 🎉
           </h1>
           <p className="mt-2 text-xs font-semibold leading-relaxed text-[#111111]/85 sm:text-sm">
             Твоя предварительная программа готова: 3 недели по 2 урока в понедельник и 4-я

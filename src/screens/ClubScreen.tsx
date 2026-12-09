@@ -8,6 +8,7 @@ import {
   Play,
   Users,
 } from 'lucide-react';
+import { StickerPill } from '../components/EditorialAccents';
 import { CLUB_EVENTS, CLUB_MEDIA_LIBRARY } from '../data/clubContent';
 import { MemberState } from '../types/club';
 
@@ -50,7 +51,10 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
   return (
     <div className="space-y-5 pb-8">
       <div>
-        <h1 className="font-display text-[32px] leading-none uppercase text-[#111111] sm:text-[38px]">
+        <p className="text-[10.5px] font-extrabold tracking-[0.14em] text-[#6F686C] uppercase">
+          COMMUNITY · EVENTS · REPLAYS ✨
+        </p>
+        <h1 className="font-display mt-1 text-[32px] leading-none uppercase text-[#111111] sm:text-[38px]">
           КЛУБ И КОМЬЮНИТИ
         </h1>
         <p className="mt-1 text-xs font-medium text-[#6F686C]">
@@ -70,7 +74,12 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
               <MessageCircle className="h-4 w-4" strokeWidth={1.85} />
             </span>
             <div className="min-w-0">
-              <p className="text-xs font-extrabold sm:text-sm">Чат с куратором</p>
+              <div className="flex items-center gap-1.5">
+                <p className="truncate text-xs font-extrabold sm:text-sm">Чат с куратором</p>
+                <StickerPill variant="lime" size="xs">
+                  💬 ЛИЧНО
+                </StickerPill>
+              </div>
               <p className="truncate text-[11px] text-white/75">
                 {user.curatorName}
                 {user.curatorGroupLabel ? ` · ${user.curatorGroupLabel}` : ''}
@@ -84,15 +93,20 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
           href={user.communityChatLink}
           target="_blank"
           rel="noreferrer"
-          className="flex min-h-[60px] items-center justify-between gap-3 rounded-[18px] border border-[#E2DADD] bg-white px-4 py-3 text-left text-[#111111] transition-colors hover:border-[#E91E78]"
+          className="flex min-h-[60px] items-center justify-between gap-3 rounded-[18px] border border-[#111111]/15 bg-white px-4 py-3 text-left text-[#111111] transition-colors hover:border-[#E91E78]"
         >
           <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-[#FCD6E7]/85 text-[#E91E78]">
               <Users className="h-4 w-4" strokeWidth={1.85} />
             </span>
             <div className="min-w-0">
-              <p className="text-xs font-extrabold sm:text-sm">Закрытый чат в Telegram</p>
-              <p className="truncate text-[11px] text-[#6F686C]">138 участниц · поддержка и backstage</p>
+              <div className="flex items-center gap-1.5">
+                <p className="truncate text-xs font-extrabold sm:text-sm">Закрытый чат в Telegram</p>
+                <StickerPill variant="pink" size="xs">
+                  ✨ {user.cohortTotal}
+                </StickerPill>
+              </div>
+              <p className="truncate text-[11px] text-[#6F686C]">Поддержка, кружки и backstage</p>
             </div>
           </div>
           <ExternalLink className="h-4 w-4 shrink-0 text-[#6F686C]" />
@@ -102,8 +116,8 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
       {/* 2-Pill Switcher matching ТЗ (События | Записи) */}
       <div className="grid grid-cols-2 gap-1 rounded-full border border-[#E2DADD] bg-white p-1">
         {[
-          { id: 'events' as const, label: 'События' },
-          { id: 'media' as const, label: 'Записи' },
+          { id: 'events' as const, label: '🗓️ События' },
+          { id: 'media' as const, label: '🎙️ Записи' },
         ].map((t) => (
           <button
             key={t.id}
@@ -126,7 +140,7 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
           <div>
             <div className="hhc-tape flex rotate-[0.6deg] items-center justify-between px-4 py-2.5">
               <span className="font-display pb-0.5 text-[22px] leading-none uppercase text-[#111111]">
-                БЛИЖАЙШИЕ СОБЫТИЯ
+                БЛИЖАЙШИЕ СОБЫТИЯ ✨
               </span>
               <ArrowRight className="h-5 w-5 text-[#111111]" />
             </div>
@@ -165,14 +179,14 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
           </div>
 
           <div className="space-y-3">
-            {visibleEvents.map((ev) => {
+            {visibleEvents.map((ev, idx) => {
               const isBooked = bookedEventIds.includes(ev.id);
               const spotsLeft = Math.max(0, ev.spotsTotal - ev.spotsBooked - (isBooked ? 1 : 0));
 
               return (
                 <article
                   key={ev.id}
-                  className="rounded-[18px] border border-[#E2DADD] bg-white p-4"
+                  className="rounded-[18px] border border-[#111111]/15 bg-white p-4"
                 >
                   <div className="flex items-start gap-3.5">
                     <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-[14px] border border-[#EAE3E6] bg-[#FAF8F6]">
@@ -185,9 +199,20 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <p className="text-[11px] font-bold text-[#E91E78] uppercase">
-                        {ev.category} · {ev.time}
-                      </p>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-[11px] font-bold text-[#E91E78] uppercase">
+                          {ev.category} · {ev.time}
+                        </p>
+                        {(idx === 0 || isBooked) && (
+                          <StickerPill
+                            variant={isBooked ? 'pink' : 'lime'}
+                            size="xs"
+                            tilt="right"
+                          >
+                            {isBooked ? '✅ ТЫ В СПИСКЕ' : '🔥 СКОРО'}
+                          </StickerPill>
+                        )}
+                      </div>
                       <h3 className="mt-0.5 text-sm font-extrabold text-[#111111]">{ev.title}</h3>
                       <p className="mt-1 text-xs leading-relaxed text-[#6F686C]">{ev.description}</p>
                     </div>
@@ -226,28 +251,41 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
           </p>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {CLUB_MEDIA_LIBRARY.map((item) => {
+            {CLUB_MEDIA_LIBRARY.map((item, idx) => {
               const isPlaying = playingMediaId === item.id;
               const typeLabel =
                 item.type === 'podcast'
-                  ? 'Подкаст'
+                  ? '🎙️ Подкаст'
                   : item.type === 'replay'
-                  ? 'Запись эфира'
-                  : 'Доп. материал';
+                  ? '🎬 Запись эфира'
+                  : '✨ Материал';
+              const badgeVariant =
+                item.type === 'podcast'
+                  ? 'lilac'
+                  : item.type === 'replay'
+                  ? 'pink'
+                  : 'butter';
 
               return (
                 <article
                   key={item.id}
-                  className="flex flex-col justify-between rounded-[18px] border border-[#E2DADD] bg-white p-4"
+                  className="flex flex-col justify-between rounded-[18px] border border-[#111111]/15 bg-white p-4"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full bg-[#FCD6E7] px-2.5 py-0.5 text-[10px] font-bold text-[#111111] uppercase">
+                      <StickerPill variant={badgeVariant} size="xs">
                         {typeLabel}
-                      </span>
-                      <span className="text-[11px] font-semibold text-[#6F686C] tabular-nums">
-                        {item.duration}
-                      </span>
+                      </StickerPill>
+                      <div className="flex items-center gap-1.5">
+                        {idx === 0 && item.available && (
+                          <StickerPill variant="lime" size="xs">
+                            NEW
+                          </StickerPill>
+                        )}
+                        <span className="text-[11px] font-semibold text-[#6F686C] tabular-nums">
+                          {item.duration}
+                        </span>
+                      </div>
                     </div>
                     <h3 className="mt-2.5 text-sm font-extrabold text-[#111111]">{item.title}</h3>
                     <p className="mt-1 text-xs leading-relaxed text-[#6F686C]">{item.description}</p>

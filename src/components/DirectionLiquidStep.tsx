@@ -4,8 +4,17 @@ import { ArrowRight, Check, Sparkles, X } from 'lucide-react';
 import { DIRECTIONS } from '../data/lessons';
 import { DirectionId } from '../types/club';
 import { hapticSelection } from '../utils/haptics';
-import { SparkleGlint } from './EditorialAccents';
+import { SparkleGlint, StickerPill } from './EditorialAccents';
 import { OrganicScreenShell, OrganicStepHeader } from './onboarding/OrganicDesignKit';
+
+const DIRECTION_EMOJI: Record<DirectionId, string> = {
+  artist: '🌟',
+  freestyler: '⚡',
+  teacher: '👑',
+  choreographer: '🎬',
+  soul_dance: '💃',
+  organizer: '🪩',
+};
 
 interface DirectionLiquidStepProps {
   selectedDirections: DirectionId[];
@@ -55,6 +64,9 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
       <div className="relative z-10 flex flex-1 flex-col overflow-y-auto overscroll-y-contain px-5 pt-4 pb-2">
         <div className="flex items-start justify-between gap-2">
           <div>
+            <StickerPill variant="lime" size="xs" tilt="left" className="mb-2">
+              ✨ ВЫБЕРИ СВОЁ
+            </StickerPill>
             <h1 className="font-display text-[32px] leading-[0.92] uppercase text-[#111111] sm:text-[36px]">
               КЕМ ТЫ ХОЧЕШЬ
               <br />
@@ -98,7 +110,7 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
 
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-extrabold leading-tight text-[#111111]">
-                    {dir.title}
+                    {DIRECTION_EMOJI[dir.id]} {dir.title}
                   </p>
                   <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-[#111111]/75">
                     {dir.subtitle}
