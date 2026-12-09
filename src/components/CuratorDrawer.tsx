@@ -446,12 +446,19 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
 
   return (
     <div
+      onClick={onClose}
       className="fixed inset-0 z-50 flex items-end justify-center bg-[#111111]/60 backdrop-blur-xs sm:items-center sm:p-4"
+      style={{
+        paddingTop: 'calc(var(--hhc-top-inset, env(safe-area-inset-top, 0px)) + 10px)',
+      }}
       role="dialog"
       aria-modal="true"
       aria-label="Сопровождение куратора"
     >
-      <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] bg-[#FAF8F6] shadow-club-floating sm:rounded-[28px]">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] bg-[#FAF8F6] shadow-club-floating sm:max-h-[90dvh] sm:rounded-[28px]"
+      >
         {/* Header */}
         <div className="border-b border-[#EAE3E6] bg-white px-5 py-4">
           <div className="flex items-center justify-between gap-3">

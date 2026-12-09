@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import { DANCE_STATUS_OPTIONS } from '../../data/lessons';
 import { DanceStatus } from '../../types/club';
 import { hapticSelection } from '../../utils/haptics';
@@ -18,7 +18,7 @@ interface WelcomeOrganicStepProps {
 }
 
 /**
- * ШАГ 0 (ONB-02): Обложка + обязательные имя и текущий статус в танцах
+ * ШАГ 0 (ONB-02): Приветствие, имя и статус в едином светлом стиле онбординга (#FAF8F6 + #FCD6E7 + #111111)
  */
 export const WelcomeOrganicStep: React.FC<WelcomeOrganicStepProps> = ({
   memberName,
@@ -33,118 +33,138 @@ export const WelcomeOrganicStep: React.FC<WelcomeOrganicStepProps> = ({
   const canProceed = memberName.trim().length > 0 && danceStatus !== null;
 
   return (
-    <OrganicScreenShell tone="dark">
-      <img
-        src="/assets/onboarding/welcome_sunglasses.jpg"
-        alt="High Heels Club"
-        className="pointer-events-none absolute top-0 right-0 h-[56%] w-full object-cover object-top grayscale contrast-125 opacity-75"
-      />
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'linear-gradient(180deg, rgba(17,17,17,0.35) 0%, rgba(17,17,17,0.22) 26%, rgba(17,17,17,0.94) 50%, #111111 100%)',
-        }}
-      />
-
+    <OrganicScreenShell tone="light">
       <OrganicStepHeader
-        logoTone="light"
-        counterTone="light"
+        stepIndexLabel="Старт"
+        stepNumber={0}
+        totalSteps={8}
+        logoTone="dark"
+        counterTone="dark"
         showBack={false}
         canCancel={canCancel}
         onCancel={onCancel}
       />
 
-      <div className="relative z-20 mt-auto overflow-y-auto px-5 pt-4 pb-6 pb-safe">
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28 }}
-        >
-          <span className="inline-flex rounded-full bg-[#E91E78] px-3 py-1 font-mono text-[10px] font-bold tracking-[0.1em] text-white uppercase">
-            ЦИКЛ #{cycleNumber} · 12 НЕДЕЛЬ
-          </span>
-
-          <h1 className="font-display mt-3 text-[38px] leading-[0.9] uppercase text-white sm:text-[44px]">
-            ТВОЙ ЛИЧНЫЙ
-            <br />
-            <span className="text-[#FCD6E7]">ВЕКТОР.</span>
-          </h1>
-
-          {/* ONB-02: Имя и текущий статус */}
-          <div className="mt-4 space-y-3 rounded-[22px] border border-white/12 bg-white/8 p-4 backdrop-blur-xs">
-            <div>
-              <label className="font-mono text-[10px] font-bold tracking-wider text-[#FCD6E7] uppercase">
-                Как к тебе обращаться? *
-              </label>
-              <input
-                type="text"
-                value={memberName}
-                onChange={(e) => onChangeName(e.target.value)}
-                placeholder="Твоё имя"
-                className="mt-1.5 min-h-[42px] w-full rounded-xl border border-white/20 bg-black/50 px-3.5 text-sm font-bold text-white placeholder:text-white/45 focus:border-[#E91E78] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <p className="font-mono text-[10px] font-bold tracking-wider text-[#FCD6E7] uppercase">
-                Твой статус в танцах *
-              </p>
-              <div className="mt-1.5 grid grid-cols-1 gap-1.5">
-                {DANCE_STATUS_OPTIONS.map((opt) => {
-                  const selected = danceStatus === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => {
-                        hapticSelection();
-                        onSelectStatus(opt.id);
-                      }}
-                      className={`flex items-center justify-between rounded-xl border px-3 py-2 text-left transition-colors ${
-                        selected
-                          ? 'border-[#E91E78] bg-[#E91E78] text-white'
-                          : 'border-white/15 bg-black/35 text-white/90 hover:border-white/35'
-                      }`}
-                    >
-                      <span className="text-xs font-extrabold">{opt.label}</span>
-                      <span
-                        className={`text-[10.5px] ${
-                          selected ? 'text-white/90' : 'text-white/55'
-                        }`}
-                      >
-                        {opt.subtitle.split(',')[0]}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+      <div className="relative z-10 flex flex-1 flex-col overflow-y-auto overscroll-y-contain px-5 pt-3 pb-2 space-y-4">
+        {/* Компактная Ч/Б обложка в едином стиле */}
+        <div className="relative h-28 shrink-0 overflow-hidden rounded-[20px] bg-[#111111] shadow-club-card sm:h-32">
+          <img
+            src="/assets/onboarding/welcome_sunglasses.jpg"
+            alt="High Heels Club"
+            className="h-full w-full object-cover object-[center_22%] grayscale contrast-125 opacity-80"
+          />
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(90deg, rgba(17,17,17,0.88) 0%, rgba(17,17,17,0.45) 60%, rgba(17,17,17,0.15) 100%)',
+            }}
+          />
+          <div className="absolute inset-y-0 left-0 flex flex-col justify-center px-4">
+            <span className="inline-flex w-fit rounded-full bg-[#E91E78] px-2.5 py-0.5 font-mono text-[9.5px] font-bold tracking-wider text-white uppercase">
+              ЦИКЛ #{cycleNumber} · 12 НЕДЕЛЬ
+            </span>
+            <p className="font-display mt-1.5 text-[28px] leading-[0.9] uppercase text-white">
+              HIGH HEELS <span className="text-[#FCD6E7]">CLUB</span>
+            </p>
           </div>
-        </motion.div>
-
-        <div className="mt-4 space-y-2">
-          <motion.button
-            type="button"
-            disabled={!canProceed}
-            onClick={onStart}
-            whileTap={canProceed ? { scale: 0.98 } : undefined}
-            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#E91E78] px-6 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(233,30,120,0.35)] transition-colors hover:bg-[#c91666] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <span>{canProceed ? 'Определить вектор' : 'Укажи имя и статус'}</span>
-            <ArrowRight className="h-4 w-4" />
-          </motion.button>
-
-          {canCancel && onCancel && (
-            <button
-              type="button"
-              onClick={onCancel}
-              className="flex min-h-[36px] w-full items-center justify-center text-xs font-bold text-white/65 underline underline-offset-4 hover:text-white"
-            >
-              Вернуться на главную
-            </button>
-          )}
         </div>
+
+        <div>
+          <h1 className="font-display text-[32px] leading-[0.92] uppercase text-[#111111] sm:text-[36px]">
+            ТВОЙ ЛИЧНЫЙ <span className="text-[#E91E78]">ВЕКТОР</span>
+          </h1>
+          <p className="mt-1 text-xs font-medium text-[#6F686C]">
+            Познакомимся, чтобы подобрать цели и уроки под твой уровень.
+          </p>
+        </div>
+
+        {/* Имя в аккуратной белой карточке */}
+        <div className="hhc-card p-3.5 shadow-club-card">
+          <label className="font-mono text-[10px] font-bold tracking-wider text-[#6F686C] uppercase">
+            Как к тебе обращаться? *
+          </label>
+          <input
+            type="text"
+            value={memberName}
+            onChange={(e) => onChangeName(e.target.value)}
+            placeholder="Введи имя (например, Кристина)"
+            className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] px-3.5 text-sm font-bold text-[#111111] placeholder:text-[#6F686C]/60 focus:border-[#E91E78] focus:bg-white focus:outline-none"
+          />
+        </div>
+
+        {/* Статус в танцах — ровные вертикальные карточки без наложения текста */}
+        <div className="space-y-2">
+          <p className="font-mono text-[10px] font-bold tracking-wider text-[#6F686C] uppercase">
+            Твой текущий статус в танцах *
+          </p>
+
+          <div className="space-y-2">
+            {DANCE_STATUS_OPTIONS.map((opt) => {
+              const selected = danceStatus === opt.id;
+              return (
+                <motion.button
+                  key={opt.id}
+                  type="button"
+                  whileTap={{ scale: 0.985 }}
+                  onClick={() => {
+                    hapticSelection();
+                    onSelectStatus(opt.id);
+                  }}
+                  aria-pressed={selected}
+                  className={`flex w-full items-center justify-between gap-3 rounded-[18px] border px-4 py-3 text-left transition-colors ${
+                    selected
+                      ? 'border-[#E91E78]/45 bg-[#FCD6E7] shadow-club-card'
+                      : 'border-[#EAE3E6] bg-white hover:border-[#111111]/25'
+                  }`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-extrabold leading-tight text-[#111111]">
+                      {opt.label}
+                    </p>
+                    <p className="mt-1 text-[11.5px] leading-snug text-[#111111]/75">
+                      {opt.subtitle}
+                    </p>
+                  </div>
+
+                  <span
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                      selected
+                        ? 'border-[#E91E78] bg-[#E91E78] text-white'
+                        : 'border-[#111111]/25 bg-white text-transparent'
+                    }`}
+                  >
+                    <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                  </span>
+                </motion.button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Sticky CTA matching Steps 1–7 */}
+      <div className="relative z-20 space-y-2 px-5 pt-2 pb-6 pb-safe">
+        <motion.button
+          type="button"
+          disabled={!canProceed}
+          onClick={onStart}
+          whileTap={canProceed ? { scale: 0.98 } : undefined}
+          className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#111111] px-6 text-sm font-extrabold text-white transition-colors hover:bg-[#E91E78] disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <span>{canProceed ? 'Продолжить' : 'Укажи имя и статус'}</span>
+          <ArrowRight className="h-4 w-4" />
+        </motion.button>
+
+        {canCancel && onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="flex min-h-[34px] w-full items-center justify-center text-xs font-bold text-[#6F686C] underline underline-offset-4 hover:text-[#111111]"
+          >
+            Вернуться на главную
+          </button>
+        )}
       </div>
     </OrganicScreenShell>
   );

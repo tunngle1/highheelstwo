@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bell,
   Compass,
@@ -86,6 +86,40 @@ export default function App() {
     () => state.notifications.filter((n) => !n.read).length,
     [state.notifications]
   );
+
+  // Системная кнопка «Назад» в Telegram закрывает открытую модалку/дровер, а не сворачивает всё приложение
+  useEffect(() => {
+    if (showOnboardingPreview) return;
+    const backBtn = window.Telegram?.WebApp?.BackButton;
+    if (!backBtn) return;
+
+    const hasModal = Boolean(
+      selectedLessonId || curatorOpen || notificationsOpen || menuOpen
+    );
+    if (!hasModal) {
+      backBtn.hide();
+      return;
+    }
+
+    const handleBack = () => {
+      if (selectedLessonId) {
+        setSelectedLessonId(null);
+      } else if (curatorOpen) {
+        setCuratorOpen(false);
+      } else if (notificationsOpen) {
+        setNotificationsOpen(false);
+      } else if (menuOpen) {
+        setMenuOpen(false);
+      }
+    };
+
+    backBtn.show();
+    backBtn.onClick(handleBack);
+    return () => {
+      backBtn.offClick(handleBack);
+      backBtn.hide();
+    };
+  }, [showOnboardingPreview, selectedLessonId, curatorOpen, notificationsOpen, menuOpen]);
 
   // 1. Вход через Telegram
   if (!state.isAuthenticated || !state.user) {
@@ -351,7 +385,12 @@ export default function App() {
             aria-label="Закрыть меню"
           />
 
-          <div className="flex h-full w-[300px] max-w-[85vw] flex-col justify-between bg-[#FAF8F6] p-5 shadow-club-floating">
+          <div
+            className="flex h-full w-[300px] max-w-[85vw] flex-col justify-between bg-[#FAF8F6] px-5 pb-5 pb-safe shadow-club-floating"
+            style={{
+              paddingTop: 'calc(var(--hhc-top-inset, env(safe-area-inset-top, 0px)) + 16px)',
+            }}
+          >
             <div>
               <div className="flex items-center justify-between border-b border-[#EAE3E6] pb-4">
                 <div>
@@ -499,12 +538,19 @@ export default function App() {
       {/* Notifications Drawer */}
       {notificationsOpen && (
         <div
+          onClick={() => setNotificationsOpen(false)}
           className="fixed inset-0 z-50 flex items-end justify-center bg-[#111111]/55 backdrop-blur-xs sm:items-center sm:p-4"
+          style={{
+            paddingTop: 'calc(var(--hhc-top-inset, env(safe-area-inset-top, 0px)) + 10px)',
+          }}
           role="dialog"
           aria-modal="true"
           aria-label="Уведомления"
         >
-          <div className="flex max-h-[82vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-[#FAF8F6] shadow-club-floating sm:rounded-[28px]">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-[#FAF8F6] shadow-club-floating sm:max-h-[82vh] sm:rounded-[28px]"
+          >
             <div className="flex items-center justify-between border-b border-[#EAE3E6] bg-white px-5 py-4">
               <div>
                 <h2 className="font-display text-2xl uppercase text-[#111111]">Уведомления</h2>

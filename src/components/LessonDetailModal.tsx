@@ -181,12 +181,19 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
 
   return (
     <div
+      onClick={onClose}
       className="fixed inset-0 z-50 flex items-end justify-center bg-[#111111]/60 backdrop-blur-xs sm:items-center sm:p-4"
+      style={{
+        paddingTop: 'calc(var(--hhc-top-inset, env(safe-area-inset-top, 0px)) + 10px)',
+      }}
       role="dialog"
       aria-modal="true"
       aria-label={lesson.title}
     >
-      <div className="flex max-h-[94dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-[28px] bg-[#FAF8F6] shadow-club-floating sm:rounded-[28px]">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-t-[28px] bg-[#FAF8F6] shadow-club-floating sm:max-h-[90dvh] sm:rounded-[28px]"
+      >
         {/* Top Bar matching Mockup #4 */}
         <div className="flex items-center justify-between border-b border-[#EAE3E6] bg-white px-4 py-3">
           <button
@@ -217,7 +224,7 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+        <div className="flex-1 overflow-y-auto px-4 py-4 pb-safe space-y-4">
           {/* 16:9 B&W Video Player */}
           <div className="overflow-hidden rounded-[20px] bg-[#111111] text-white shadow-club-card">
             <div className="relative aspect-video w-full">
