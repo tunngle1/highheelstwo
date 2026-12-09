@@ -58,6 +58,7 @@ export default function App() {
     toggleMoodboardSaved,
     toggleEventBooking,
     submitVideo,
+    curatorStartReview,
     curatorReviewSubmission,
     curatorUpdateRoute,
     changeMemberLevel,
@@ -489,6 +490,7 @@ export default function App() {
         submissions={state.submissions}
         onClose={() => setCuratorOpen(false)}
         onSendMessage={sendCuratorMessage}
+        onStartReview={curatorStartReview}
         onReviewSubmission={curatorReviewSubmission}
         onUpdateRoute={curatorUpdateRoute}
         onChangeMemberLevel={changeMemberLevel}

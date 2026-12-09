@@ -8,6 +8,8 @@ interface DiagnosticVideoOrganicStepProps {
   curatorName: string;
   showVideoInputs: boolean;
   videoFileName: string;
+  videoDurationLabel?: string;
+  videoError?: string | null;
   videoPreviewUrl?: string;
   videoLink: string;
   videoComment: string;
@@ -24,12 +26,14 @@ interface DiagnosticVideoOrganicStepProps {
 }
 
 /**
- * ШАГ 6 (6/7): «ДИАГНОСТИКА ТОЧКИ А» — спецзадание по дисциплинам (60–90 сек) сразу или позже
+ * ШАГ 7 (7/8): «ДИАГНОСТИКА ТОЧКИ А» — спецзадание по дисциплинам (60–90 сек, лимит 120 сек)
  */
 export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProps> = ({
   curatorName,
   showVideoInputs,
   videoFileName,
+  videoDurationLabel,
+  videoError,
   videoPreviewUrl,
   videoLink,
   videoComment,
@@ -50,7 +54,8 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
     <OrganicScreenShell tone="light">
       <OrganicStepHeader
         stepIndexLabel={stepIndexLabel}
-        stepNumber={6}
+        stepNumber={7}
+        totalSteps={8}
         logoTone="dark"
         counterTone="dark"
         canCancel={canCancel}
@@ -108,10 +113,10 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
               <p className="text-sm font-extrabold text-[#111111]">Прикрепить видео Точки А</p>
               <p className="mt-0.5 text-xs text-[#6F686C]">
                 {videoFileName
-                  ? `Выбрано: ${videoFileName}`
+                  ? `Выбрано: ${videoFileName}${videoDurationLabel ? ` (${videoDurationLabel})` : ''}`
                   : videoLink
                   ? 'Ссылка прикреплена'
-                  : 'Нажми, чтобы загрузить файл или ссылку'}
+                  : 'Нажми, чтобы загрузить файл (до 120 сек) или ссылку'}
               </p>
             </div>
           </button>
@@ -144,6 +149,12 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
                       controls
                       className="max-h-32 w-full rounded-2xl bg-[#111111] object-contain"
                     />
+                  )}
+
+                  {videoError && (
+                    <p className="rounded-xl bg-[#D94343]/10 px-3 py-2 text-xs font-bold text-[#D94343]">
+                      {videoError}
+                    </p>
                   )}
 
                   <input

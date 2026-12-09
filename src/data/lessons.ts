@@ -1,5 +1,6 @@
 import type {
   ChoreoRoutineItem,
+  DanceStatus,
   DirectionId,
   DirectionOption,
   LegacyDirectionId,
@@ -7,6 +8,48 @@ import type {
   SkillId,
   SkillMeta,
 } from '../types/club.ts';
+
+export const DANCE_STATUS_OPTIONS: {
+  id: DanceStatus;
+  label: string;
+  subtitle: string;
+}[] = [
+  {
+    id: 'beginner',
+    label: 'Начинающий',
+    subtitle: 'Только осваиваю High Heels и базу на каблуках',
+  },
+  {
+    id: 'continuing',
+    label: 'Продолжающий танцор',
+    subtitle: 'Уже танцую, хочу чистоту, стиль и рост',
+  },
+  {
+    id: 'teacher',
+    label: 'Педагог',
+    subtitle: 'Веду классы или готовлюсь преподавать',
+  },
+];
+
+export const DANCE_QUALITIES_OPTIONS: string[] = [
+  'Пластика и текучесть',
+  'Изоляции и контроль тела',
+  'Музыкальность и акценты',
+  'Свободная импровизация',
+  'Собственный узнаваемый стиль',
+  'Уверенное исполнение хорео',
+  'Сценическая подача',
+  'Стабильность на шпильке',
+];
+
+export const DANCE_FEELINGS_OPTIONS: string[] = [
+  'Уверенность перед камерой',
+  'Свобода в импровизации и круге',
+  'Кайф и уверенность на сцене',
+  'Меньше стеснения и сравнений',
+  'Собранность на классах и съёмках',
+  'Дерзкая и притягательная энергия',
+];
 
 export const SKILLS: SkillMeta[] = [
   {

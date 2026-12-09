@@ -24,10 +24,13 @@ export type LegacyDirectionId =
 
 export type SubscriptionStatus = 'active' | 'expired' | 'pending_renewal';
 
+export type DanceStatus = 'beginner' | 'continuing' | 'teacher';
+
 export type SubmissionStatus =
   | 'not_submitted'
   | 'submitted'
   | 'in_review'
+  | 'more_video_needed'
   | 'revision_needed'
   | 'approved';
 
@@ -140,8 +143,12 @@ export interface LevelChangeHistoryEntry {
 
 export interface OnboardingData {
   completedAt: string;
+  memberName?: string;
+  danceStatus?: DanceStatus;
   directionId: DirectionId;
   selectedGoals: string[];
+  selectedQualities?: string[];
+  selectedFeelings?: string[];
   initialScores: Record<SkillId, number>;
   goal12Weeks: string;
   introVideoDeferred: boolean;
@@ -211,6 +218,7 @@ export interface PracticeSubmission {
   durationLabel: string;
   memberComment: string;
   status: SubmissionStatus;
+  reviewStartedAt?: string;
   curatorName?: string;
   curatorFeedback?: string;
   curatorStructuredFeedback?: CuratorStructuredFeedback;

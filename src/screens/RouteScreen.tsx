@@ -17,6 +17,7 @@ import { DISCIPLINE_DIAGNOSTIC_TASKS, LESSON_MAP, SKILL_MAP } from '../data/less
 import { DANCER_LEVELS } from '../engine/levelEngine';
 import { getBaseStarterLessons } from '../engine/routeEngine';
 import { MemberState, SkillId } from '../types/club';
+import { validateVideoFileDuration } from '../utils/videoValidation';
 
 interface RouteScreenProps {
   state: MemberState;
@@ -29,6 +30,7 @@ interface RouteScreenProps {
     videoTitle: string;
     videoSourceType: 'file' | 'link' | 'demo';
     videoUrl?: string;
+    durationLabel?: string;
     memberComment: string;
   }) => void;
   onOpenCuratorStudio: () => void;
@@ -49,6 +51,8 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   const [diagMode, setDiagMode] = useState<'diagnostic' | 'point_b' | 'checkpoint'>('diagnostic');
   const [selectedDiscipline, setSelectedDiscipline] = useState<SkillId>('technique');
   const [diagFileName, setDiagFileName] = useState('');
+  const [diagDurationLabel, setDiagDurationLabel] = useState<string | undefined>(undefined);
+  const [diagVideoError, setDiagVideoError] = useState<string | null>(null);
   const [diagPreviewUrl, setDiagPreviewUrl] = useState<string | undefined>(undefined);
   const [diagLink, setDiagLink] = useState('');
   const [diagComment, setDiagComment] = useState('');
@@ -165,12 +169,15 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
       videoTitle: diagFileName || (diagLink ? `${defaultTitle} (ссылка)` : defaultTitle),
       videoSourceType: diagFileName ? 'file' : diagLink ? 'link' : 'demo',
       videoUrl: diagPreviewUrl || diagLink || undefined,
+      durationLabel: diagDurationLabel,
       memberComment:
         diagComment.trim() ||
         `Отправляю видео по дисциплине «${SKILL_MAP[selectedDiscipline].shortName}» для проверки куратором.`,
     });
     setShowDiagForm(false);
     setDiagFileName('');
+    setDiagDurationLabel(undefined);
+    setDiagVideoError(null);
     setDiagPreviewUrl(undefined);
     setDiagLink('');
     setDiagComment('');
@@ -477,6 +484,25 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
           </div>
         )}
 
+        {/* Status notice if curator asked for more video (DIAG-06) */}
+        {latestDiag?.status === 'more_video_needed' && (
+          <div className="rounded-2xl border border-[#D94343]/35 bg-[#D94343]/10 p-3.5 text-xs">
+            <p className="font-extrabold text-[#D94343]">
+              Куратор запросила дополнительное видео по Точке А
+            </p>
+            {latestDiag.curatorFeedback && (
+              <p className="mt-1 text-[#111111]/85">{latestDiag.curatorFeedback}</p>
+            )}
+            <button
+              type="button"
+              onClick={() => openVideoForm('diagnostic')}
+              className="mt-2.5 min-h-[38px] rounded-full bg-[#D94343] px-4 text-xs font-bold text-white"
+            >
+              Отправить дополнительное видео →
+            </button>
+          </div>
+        )}
+
         {/* Inline submission form for Diagnostic / Checkpoint / Point B */}
         {showDiagForm && (
           <form onSubmit={handleDiagSubmit} className="space-y-3 rounded-2xl border border-[#EAE3E6] bg-[#FAF8F6] p-4">
@@ -496,20 +522,38 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
             <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#111111]/30 bg-white px-4 py-3.5 text-center hover:border-[#E91E78]">
               <Upload className="h-4 w-4 text-[#E91E78]" />
               <span className="mt-1 text-xs font-bold text-[#111111]">
-                {diagFileName || 'Выбрать видеофайл (до 90–120 сек)'}
+                {diagFileName
+                  ? `${diagFileName}${diagDurationLabel ? ` (${diagDurationLabel})` : ''}`
+                  : 'Выбрать видеофайл (до 90–120 сек)'}
               </span>
               <input
                 type="file"
                 accept="video/*"
-                onChange={(e) => {
+                onChange={async (e) => {
                   const file = e.target.files?.[0];
                   if (!file) return;
+                  setDiagVideoError(null);
+                  const check = await validateVideoFileDuration(file);
+                  if (!check.valid) {
+                    setDiagVideoError(check.error || 'Видео длиннее 120 секунд.');
+                    setDiagFileName('');
+                    setDiagDurationLabel(undefined);
+                    setDiagPreviewUrl(undefined);
+                    return;
+                  }
                   setDiagFileName(file.name);
+                  setDiagDurationLabel(check.durationLabel);
                   setDiagPreviewUrl(URL.createObjectURL(file));
                 }}
                 className="hidden"
               />
             </label>
+
+            {diagVideoError && (
+              <p className="rounded-xl bg-[#D94343]/10 px-3 py-2 text-xs font-bold text-[#D94343]">
+                {diagVideoError}
+              </p>
+            )}
 
             <input
               type="url"

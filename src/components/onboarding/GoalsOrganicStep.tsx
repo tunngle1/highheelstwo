@@ -7,36 +7,42 @@ import { OrganicScreenShell, OrganicStepHeader } from './OrganicDesignKit';
 interface GoalsOrganicStepProps {
   selectedGoals: string[];
   availableGoals?: string[];
+  customGoalText: string;
   directionTitle?: string;
   stepIndexLabel: string;
   canCancel?: boolean;
   onToggleGoal: (goal: string) => void;
+  onChangeCustomGoal: (value: string) => void;
   onBack: () => void;
   onNext: () => void;
   onCancel?: () => void;
 }
 
 /**
- * ШАГ 2 (2/7): «ТВОИ ЦЕЛИ» — цели зависят от выбранного направления
+ * ШАГ 2 (2/8): «ТВОИ ЦЕЛИ» — цели зависят от выбранного направления + свой вариант (ONB-04)
  */
 export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
   selectedGoals,
   availableGoals,
+  customGoalText,
   directionTitle,
   stepIndexLabel,
   canCancel,
   onToggleGoal,
+  onChangeCustomGoal,
   onBack,
   onNext,
   onCancel,
 }) => {
   const goalsList = availableGoals && availableGoals.length > 0 ? availableGoals : ONBOARDING_GOALS;
+  const totalCount = selectedGoals.length + (customGoalText.trim() ? 1 : 0);
 
   return (
     <OrganicScreenShell tone="light">
       <OrganicStepHeader
         stepIndexLabel={stepIndexLabel}
         stepNumber={2}
+        totalSteps={8}
         logoTone="dark"
         counterTone="dark"
         canCancel={canCancel}
@@ -55,7 +61,7 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
             ТВОИ <span className="text-[#E91E78]">ЦЕЛИ</span>
           </h1>
           <p className="mt-1.5 text-xs font-medium text-[#6F686C]">
-            Отметь актуальные задачи для выбранного направления ({selectedGoals.length}).
+            Отметь важные достижения для направления ({totalCount}).
           </p>
         </div>
 
@@ -69,7 +75,7 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
                 type="button"
                 onClick={() => onToggleGoal(goal)}
                 whileTap={{ scale: 0.985 }}
-                className={`flex min-h-[54px] w-full items-center justify-between gap-3 rounded-[18px] border px-4 py-3 text-left transition-colors ${
+                className={`flex min-h-[52px] w-full items-center justify-between gap-3 rounded-[18px] border px-4 py-3 text-left transition-colors ${
                   selected
                     ? 'border-[#E91E78]/45 bg-[#FCD6E7] text-[#111111] shadow-club-card'
                     : 'border-[#EAE3E6] bg-white text-[#111111] hover:border-[#111111]/25'
@@ -90,6 +96,16 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
               </motion.button>
             );
           })}
+
+          <div className="pt-1">
+            <input
+              type="text"
+              value={customGoalText}
+              onChange={(e) => onChangeCustomGoal(e.target.value)}
+              placeholder="Свой вариант достижения (необязательно)..."
+              className="min-h-[44px] w-full rounded-[16px] border border-[#EAE3E6] bg-white px-4 text-xs font-semibold text-[#111111] placeholder:text-[#6F686C]/70 focus:border-[#E91E78] focus:outline-none"
+            />
+          </div>
         </div>
       </div>
 

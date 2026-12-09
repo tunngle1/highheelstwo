@@ -35,7 +35,7 @@ interface OrganicStepHeaderProps {
 export const OrganicStepHeader: React.FC<OrganicStepHeaderProps> = ({
   stepIndexLabel,
   stepNumber,
-  totalSteps = 7,
+  totalSteps = 8,
   logoTone,
   counterTone,
   showBack = true,
@@ -128,9 +128,12 @@ export const OrganicStepHeader: React.FC<OrganicStepHeaderProps> = ({
         </div>
       </div>
 
-      {/* 7-сегментный розовый прогресс-бар из макетов */}
+      {/* Сегментированный розовый прогресс-бар */}
       {(parsedStep > 0 || typeof progressPercent === 'number') && (
-        <div className="mt-3 grid grid-cols-7 gap-1.5">
+        <div
+          className="mt-3 grid gap-1.5"
+          style={{ gridTemplateColumns: `repeat(${totalSteps}, minmax(0, 1fr))` }}
+        >
           {Array.from({ length: totalSteps }, (_, idx) => {
             const active =
               parsedStep > 0

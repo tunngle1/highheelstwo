@@ -43,6 +43,7 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
       <OrganicStepHeader
         stepIndexLabel={stepIndexLabel}
         stepNumber={1}
+        totalSteps={8}
         logoTone="dark"
         counterTone="dark"
         canCancel={canCancel}

@@ -18,6 +18,7 @@ import {
 import { calculateSkillPriorities } from '../engine/routeEngine';
 import {
   DancerLevelAssessment,
+  DanceStatus,
   DifficultyLevel,
   DirectionId,
   LevelChangeHistoryEntry,
@@ -31,6 +32,7 @@ import { DiagnosticVideoOrganicStep } from './onboarding/DiagnosticVideoOrganicS
 import { Goal12WeeksOrganicStep } from './onboarding/Goal12WeeksOrganicStep';
 import { GoalsOrganicStep } from './onboarding/GoalsOrganicStep';
 import { LevelOrganicStep } from './onboarding/LevelOrganicStep';
+import { QualitiesFeelingsStep } from './onboarding/QualitiesFeelingsStep';
 import { SkillsOrganicStep } from './onboarding/SkillsOrganicStep';
 import { WelcomeOrganicStep } from './onboarding/WelcomeOrganicStep';
 import { SketchStar, SketchUnderline } from './Y2KDoodles';
@@ -39,6 +41,7 @@ import {
   hapticNotification,
   hapticSelection,
 } from '../utils/haptics';
+import { validateVideoFileDuration } from '../utils/videoValidation';
 
 interface TelegramEntryProps {
   onLoginExisting: () => void;
@@ -247,8 +250,12 @@ interface OnboardingWizardProps {
   canCancel?: boolean;
   onCancel?: () => void;
   onComplete: (params: {
+    memberName?: string;
+    danceStatus?: DanceStatus;
     directionId: DirectionId;
     selectedGoals: string[];
+    selectedQualities?: string[];
+    selectedFeelings?: string[];
     initialScores: Record<SkillId, number>;
     selectedLevel: DifficultyLevel;
     levelAssessment?: DancerLevelAssessment;
@@ -258,21 +265,44 @@ interface OnboardingWizardProps {
       title: string;
       sourceType: 'file' | 'link' | 'demo';
       videoUrl?: string;
+      durationLabel?: string;
       comment: string;
     } | null;
   }) => void;
 }
 
+interface OnboardingDraft {
+  step: number;
+  memberName: string;
+  danceStatus: DanceStatus | null;
+  selectedDirections: DirectionId[];
+  selectedGoals: string[];
+  customGoalText: string;
+  selectedQualities: string[];
+  customQuality: string;
+  selectedFeelings: string[];
+  customFeeling: string;
+  draftScores: Record<SkillId, number | null>;
+  customPathNote: string;
+  goal12Weeks: string;
+}
+
+function getDraftStorageKey(tgId: string): string {
+  return `hhc_onboarding_draft_v1_${tgId}`;
+}
+
+function loadDraft(tgId: string): OnboardingDraft | null {
+  try {
+    const raw = localStorage.getItem(getDraftStorageKey(tgId));
+    if (!raw) return null;
+    return JSON.parse(raw) as OnboardingDraft;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * 8-экранный Full-Screen Organic Metaball онбординг HIGH HEELS CLUB:
- * Шаг 0: OWN YOUR POWER (Dark Noir)
- * Шаг 1: ТВОЙ ПУТЬ В ТАНЦАХ (Направление)
- * Шаг 2: ТВОИ ЦЕЛИ (Выбор целей)
- * Шаг 3: ОЦЕНИ СВОЙ УРОВЕНЬ (6 ползунков 0–10, строгая проверка заполнения всех 6)
- * Шаг 4: ТВОЙ УРОВЕНЬ — НОВИЧОК / СРЕДНИЙ / ПРОФИ (шкала, согласие, выбор любого уровня + подтверждение)
- * Шаг 5: ТВОЯ ЦЕЛЬ НА 12 НЕДЕЛЬ
- * Шаг 6: ГОТОВА НАЧАТЬ? (Стартовое видео сразу или позже)
- * Шаг 7: ТЫ В КЛУБЕ! (Итоговый Polaroid + сохранение анкеты на backend)
+ * 9-экранный (Шаг 0 + 1/8..8/8) онбординг HIGH HEELS CLUB с восстановлением черновика (ONB-13)
  */
 export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   user,
@@ -282,12 +312,28 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   onCancel,
   onComplete,
 }) => {
-  const [step, setStep] = useState(0); // 0..7
+  const initialDraft = useMemo(() => loadDraft(user.telegramId), [user.telegramId]);
+
+  const [step, setStep] = useState<number>(() => {
+    const savedStep = initialDraft?.step ?? 0;
+    // Не восстанавливаем прямо на шаги 5..8, где нужен пересчитанный evaluation (возвращаем максимум на шаг 4 шкал или 0..4)
+    return savedStep > 4 ? 4 : Math.max(0, savedStep);
+  });
+
+  const [memberName, setMemberName] = useState<string>(
+    () => initialDraft?.memberName ?? user.firstName ?? ''
+  );
+  const [danceStatus, setDanceStatus] = useState<DanceStatus | null>(
+    () => initialDraft?.danceStatus ?? null
+  );
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [step]);
-  const [selectedDirections, setSelectedDirections] = useState<DirectionId[]>(['artist']);
+
+  const [selectedDirections, setSelectedDirections] = useState<DirectionId[]>(
+    () => initialDraft?.selectedDirections ?? ['artist']
+  );
   const directionId: DirectionId = selectedDirections[0] ?? 'artist';
   const availableGoals = useMemo(
     () => getGoalsForDirections(selectedDirections),
@@ -297,8 +343,31 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     () => DIRECTIONS.find((d) => d.id === directionId)?.title ?? '',
     [directionId]
   );
-  const [selectedGoals, setSelectedGoals] = useState<string[]>(() =>
-    getGoalsForDirections(['artist']).slice(0, 2)
+  const [selectedGoals, setSelectedGoals] = useState<string[]>(
+    () => initialDraft?.selectedGoals ?? getGoalsForDirections(['artist']).slice(0, 2)
+  );
+  const [customGoalText, setCustomGoalText] = useState<string>(
+    () => initialDraft?.customGoalText ?? ''
+  );
+
+  const [selectedQualities, setSelectedQualities] = useState<string[]>(
+    () => initialDraft?.selectedQualities ?? ['Пластика и текучесть', 'Сценическая подача']
+  );
+  const [customQuality, setCustomQuality] = useState<string>(
+    () => initialDraft?.customQuality ?? ''
+  );
+  const [selectedFeelings, setSelectedFeelings] = useState<string[]>(
+    () => initialDraft?.selectedFeelings ?? ['Уверенность перед камерой']
+  );
+  const [customFeeling, setCustomFeeling] = useState<string>(
+    () => initialDraft?.customFeeling ?? ''
+  );
+
+  const [customPathNote, setCustomPathNote] = useState<string>(
+    () => initialDraft?.customPathNote ?? ''
+  );
+  const [goal12Weeks, setGoal12Weeks] = useState<string>(
+    () => initialDraft?.goal12Weeks ?? GOAL_12_WEEKS_TEMPLATES[0]
   );
 
   useEffect(() => {
@@ -307,10 +376,10 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       return valid.length > 0 ? valid : availableGoals.slice(0, 2);
     });
     const roleDefault12w = DIRECTION_12W_GOALS[directionId]?.[0]?.title;
-    if (roleDefault12w) {
+    if (roleDefault12w && !initialDraft?.goal12Weeks) {
       setGoal12Weeks(roleDefault12w);
     }
-  }, [availableGoals, directionId]);
+  }, [availableGoals, directionId, initialDraft?.goal12Weeks]);
 
   const handleToggleDirection = (id: DirectionId) => {
     hapticSelection();
@@ -320,16 +389,57 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   };
 
   // По умолчанию все 6 навыков НЕ оценены (null) — уровень не присваивается до оценки всех 6!
-  const [draftScores, setDraftScores] = useState<Record<SkillId, number | null>>({
-    technique: null,
-    musicality: null,
-    plasticity: null,
-    strength: null,
-    expression: null,
-    improvisation: null,
-  });
+  const [draftScores, setDraftScores] = useState<Record<SkillId, number | null>>(
+    () =>
+      initialDraft?.draftScores ?? {
+        technique: null,
+        musicality: null,
+        plasticity: null,
+        strength: null,
+        expression: null,
+        improvisation: null,
+      }
+  );
 
-  // Результат автоматического расчёта уровня (с бэкенда)
+  // ONB-13: Автосохранение черновика анкеты в localStorage
+  useEffect(() => {
+    const draft: OnboardingDraft = {
+      step,
+      memberName,
+      danceStatus,
+      selectedDirections,
+      selectedGoals,
+      customGoalText,
+      selectedQualities,
+      customQuality,
+      selectedFeelings,
+      customFeeling,
+      draftScores,
+      customPathNote,
+      goal12Weeks,
+    };
+    try {
+      localStorage.setItem(getDraftStorageKey(user.telegramId), JSON.stringify(draft));
+    } catch {
+      // ignore quota errors
+    }
+  }, [
+    user.telegramId,
+    step,
+    memberName,
+    danceStatus,
+    selectedDirections,
+    selectedGoals,
+    customGoalText,
+    selectedQualities,
+    customQuality,
+    selectedFeelings,
+    customFeeling,
+    draftScores,
+    customPathNote,
+    goal12Weeks,
+  ]);
+
   const [evaluation, setEvaluation] = useState<LevelEvaluationResult | null>(null);
   const [selectedLevel, setSelectedLevel] = useState<DifficultyLevel | null>(null);
   const [pendingManualLevel, setPendingManualLevel] = useState<DifficultyLevel | null>(null);
@@ -346,7 +456,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
 
     const handleTgBack = () => {
       hapticImpact('light');
-      if (step === 4) {
+      if (step === 5) {
         if (levelViewMode === 'confirm') {
           setLevelViewMode('choose');
           return;
@@ -366,14 +476,15 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       backBtn.hide();
     };
   }, [step, levelViewMode]);
+
   const [evaluatingLevel, setEvaluatingLevel] = useState(false);
   const [savingAssessment, setSavingAssessment] = useState(false);
   const [evalError, setEvalError] = useState<string | null>(null);
 
-  const [customPathNote, setCustomPathNote] = useState('');
-  const [goal12Weeks, setGoal12Weeks] = useState(GOAL_12_WEEKS_TEMPLATES[0]);
   const [videoDeferred, setVideoDeferred] = useState(false);
   const [videoFileName, setVideoFileName] = useState('');
+  const [videoDurationLabel, setVideoDurationLabel] = useState<string | undefined>(undefined);
+  const [videoError, setVideoError] = useState<string | null>(null);
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | undefined>(undefined);
   const [videoLink, setVideoLink] = useState('');
   const [videoComment, setVideoComment] = useState('');
@@ -412,6 +523,24 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     );
   };
 
+  const toggleQuality = (item: string) => {
+    hapticSelection();
+    setSelectedQualities((prev) => {
+      if (prev.includes(item)) return prev.filter((x) => x !== item);
+      if (prev.length >= 3) return prev;
+      return [...prev, item];
+    });
+  };
+
+  const toggleFeeling = (item: string) => {
+    hapticSelection();
+    setSelectedFeelings((prev) => {
+      if (prev.includes(item)) return prev.filter((x) => x !== item);
+      if (prev.length >= 3) return prev;
+      return [...prev, item];
+    });
+  };
+
   const handleRateSkill = (skillId: SkillId, value: number) => {
     if (draftScores[skillId] !== value) {
       hapticSelection();
@@ -438,9 +567,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       setPendingManualLevel(null);
       setLevelViewMode('result');
       hapticNotification('success');
-      setStep(4);
+      setStep(5);
     } catch {
-      // Фолбэк на идентичный локальный модуль при сетевой ошибке
       const localEval = evaluateDancerLevel(inputs);
       if (!localEval.valid) {
         hapticNotification('warning');
@@ -453,19 +581,48 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       setPendingManualLevel(null);
       setLevelViewMode('result');
       hapticNotification('success');
-      setStep(4);
+      setStep(5);
     } finally {
       setEvaluatingLevel(false);
     }
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setVideoError(null);
+    const check = await validateVideoFileDuration(file);
+    if (!check.valid) {
+      hapticNotification('warning');
+      setVideoError(check.error || 'Видео превышает допустимую длительность.');
+      setVideoFileName('');
+      setVideoPreviewUrl(undefined);
+      setVideoDurationLabel(undefined);
+      return;
+    }
     setVideoFileName(file.name);
+    setVideoDurationLabel(check.durationLabel);
     setVideoPreviewUrl(URL.createObjectURL(file));
     setVideoDeferred(false);
   };
+
+  const allChosenGoals = useMemo(() => {
+    const combined = [...selectedGoals];
+    if (customGoalText.trim()) combined.push(customGoalText.trim());
+    return combined;
+  }, [selectedGoals, customGoalText]);
+
+  const allChosenQualities = useMemo(() => {
+    const combined = [...selectedQualities];
+    if (customQuality.trim()) combined.push(customQuality.trim());
+    return combined;
+  }, [selectedQualities, customQuality]);
+
+  const allChosenFeelings = useMemo(() => {
+    const combined = [...selectedFeelings];
+    if (customFeeling.trim()) combined.push(customFeeling.trim());
+    return combined;
+  }, [selectedFeelings, customFeeling]);
 
   const finalizeOnboarding = async () => {
     if (!evaluation) return;
@@ -476,15 +633,16 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       : {
           title:
             videoFileName ||
-            (videoLink ? 'Стартовая диагностика (ссылка)' : 'Стартовое видео-диагностика'),
+            (videoLink ? 'Точка А · Диагностика (ссылка)' : 'Точка А · Стартовое видео-диагностика'),
           sourceType: (videoFileName ? 'file' : videoLink ? 'link' : 'demo') as
             | 'file'
             | 'link'
             | 'demo',
           videoUrl: videoPreviewUrl || videoLink || undefined,
+          durationLabel: videoDurationLabel || '01:15',
           comment:
             videoComment.trim() ||
-            'Стартовое видео-диагностика для проверки куратором и уточнения 12-недельного маршрута.',
+            'Стартовое видео Точки А для оценки куратором и уточнения маршрута.',
         };
 
     setSavingAssessment(true);
@@ -494,7 +652,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     try {
       const saved = await saveMemberAssessmentOnServer({
         telegramId: user.telegramId,
-        displayName: user.firstName,
+        displayName: memberName.trim() || user.firstName,
         inputs: skillRecordToAssessmentInputs(completeNumericScores),
         selected_level: chosenLevel,
       });
@@ -506,10 +664,20 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       setSavingAssessment(false);
     }
 
+    try {
+      localStorage.removeItem(getDraftStorageKey(user.telegramId));
+    } catch {
+      // ignore
+    }
+
     hapticNotification('success');
     onComplete({
+      memberName: memberName.trim() || user.firstName,
+      danceStatus: danceStatus ?? 'continuing',
       directionId,
-      selectedGoals: selectedGoals.length ? selectedGoals : [ONBOARDING_GOALS[0]],
+      selectedGoals: allChosenGoals.length ? allChosenGoals : [ONBOARDING_GOALS[0]],
+      selectedQualities: allChosenQualities,
+      selectedFeelings: allChosenFeelings,
       initialScores: completeNumericScores,
       selectedLevel: chosenLevel,
       levelAssessment: serverAssessment,
@@ -519,18 +687,20 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     });
   };
 
-  // Точное положение маркера на шкале 0–10 для экрана результата (Step 4)
   const scaleMarkerPercent = evaluation
     ? Math.max(2, Math.min(98, (evaluation.rawAverage / 10) * 100))
     : 0;
 
-  // STEP 0: «OWN YOUR POWER.» — Full-Screen Organic Hero
+  // STEP 0: Имя + текущий статус в танцах (ONB-02)
   if (step === 0) {
     return (
       <WelcomeOrganicStep
-        firstName={user.firstName}
+        memberName={memberName}
+        danceStatus={danceStatus}
         cycleNumber={cycleNumber}
         canCancel={canCancel}
+        onChangeName={setMemberName}
+        onSelectStatus={setDanceStatus}
         onCancel={onCancel}
         onStart={() => {
           hapticImpact('medium');
@@ -540,12 +710,12 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     );
   }
 
-  // STEP 1: «КЕМ ТЫ ХОЧЕШЬ СТАТЬ?» (1/7)
+  // STEP 1: «КЕМ ТЫ ХОЧЕШЬ СТАТЬ В ТАНЦЕ?» (1/8)
   if (step === 1) {
     return (
       <DirectionLiquidStep
         selectedDirections={selectedDirections}
-        stepIndexLabel="1/7"
+        stepIndexLabel="1/8"
         canCancel={canCancel}
         onToggleDirection={handleToggleDirection}
         onBack={() => {
@@ -568,16 +738,18 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     );
   }
 
-  // STEP 2: «ТВОИ ЦЕЛИ» (2/7) — Инвертированная metaball-композиция с фото-масками и органическими капсулами
+  // STEP 2: «ТВОИ ЦЕЛИ» (2/8) — зависят от направления (ONB-04)
   if (step === 2) {
     return (
       <GoalsOrganicStep
         selectedGoals={selectedGoals}
         availableGoals={availableGoals}
+        customGoalText={customGoalText}
         directionTitle={directionTitle}
-        stepIndexLabel="2/7"
+        stepIndexLabel="2/8"
         canCancel={canCancel}
         onToggleGoal={toggleGoal}
+        onChangeCustomGoal={setCustomGoalText}
         onBack={() => {
           hapticImpact('light');
           setStep(1);
@@ -591,8 +763,35 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     );
   }
 
-  // STEP 3: «ОЦЕНИ СВОЙ УРОВЕНЬ» (3/7) — 6 тактильных жидких шкал 0–10 + строгая проверка всех 6 оценок
+  // STEP 3: «КАЧЕСТВА И ОЩУЩЕНИЯ» (3/8) — ONB-05 & ONB-06
   if (step === 3) {
+    return (
+      <QualitiesFeelingsStep
+        selectedQualities={selectedQualities}
+        customQuality={customQuality}
+        selectedFeelings={selectedFeelings}
+        customFeeling={customFeeling}
+        stepIndexLabel="3/8"
+        canCancel={canCancel}
+        onToggleQuality={toggleQuality}
+        onChangeCustomQuality={setCustomQuality}
+        onToggleFeeling={toggleFeeling}
+        onChangeCustomFeeling={setCustomFeeling}
+        onBack={() => {
+          hapticImpact('light');
+          setStep(2);
+        }}
+        onNext={() => {
+          hapticImpact('medium');
+          setStep(4);
+        }}
+        onCancel={onCancel}
+      />
+    );
+  }
+
+  // STEP 4: «ОЦЕНИ 6 НАВЫКОВ» (4/8) — ONB-08
+  if (step === 4) {
     return (
       <SkillsOrganicStep
         draftScores={draftScores}
@@ -601,7 +800,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         allSixRated={allSixRated}
         evaluatingLevel={evaluatingLevel}
         evalError={evalError}
-        stepIndexLabel="3/7"
+        stepIndexLabel="4/8"
         canCancel={canCancel}
         onRateSkill={handleRateSkill}
         onApplyOverride={
@@ -615,27 +814,27 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         onEvaluate={handleEvaluateLevel}
         onBack={() => {
           hapticImpact('light');
-          setStep(2);
+          setStep(3);
         }}
         onCancel={onCancel}
       />
     );
   }
 
-  // STEP 4: «ТВОЙ УРОВЕНЬ» (4/7) — НОВИЧОК / СРЕДНИЙ / ПРОФИ + ручной выбор и подтверждение
-  if (step === 4 && evaluation) {
+  // STEP 5: «ТВОЙ УРОВЕНЬ» (5/8)
+  if (step === 5 && evaluation) {
     return (
       <LevelOrganicStep
         evaluation={evaluation}
         levelViewMode={levelViewMode}
         pendingManualLevel={pendingManualLevel}
         scaleMarkerPercent={scaleMarkerPercent}
-        stepIndexLabel="4/7"
+        stepIndexLabel="5/8"
         canCancel={canCancel}
         onConfirmCalculated={() => {
           hapticImpact('medium');
           setSelectedLevel(evaluation.calculated_level);
-          setStep(5);
+          setStep(6);
         }}
         onOpenChoose={() => {
           hapticSelection();
@@ -651,7 +850,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
           hapticImpact('medium');
           setSelectedLevel(pendingManualLevel);
           setLevelViewMode('result');
-          setStep(5);
+          setStep(6);
         }}
         onBackToResult={() => {
           hapticSelection();
@@ -671,47 +870,58 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
             setLevelViewMode('result');
             return;
           }
-          setStep(3);
+          setStep(4);
         }}
         onCancel={onCancel}
       />
     );
   }
 
-  // STEP 5: «ТВОЯ ЦЕЛЬ НА 12 НЕДЕЛЬ» (5/7)
-  if (step === 5) {
+  // STEP 6: «ТВОЯ ЦЕЛЬ НА 12 НЕДЕЛЬ + РЕЗЮМЕ» (6/8) — ONB-07, ONB-09, ONB-10
+  if (step === 6) {
     return (
       <Goal12WeeksOrganicStep
+        memberName={memberName}
+        danceStatus={danceStatus}
         directionId={directionId}
+        selectedGoals={allChosenGoals}
+        selectedQualities={allChosenQualities}
+        selectedFeelings={allChosenFeelings}
         activeLevel={activeLevel}
         goal12Weeks={goal12Weeks}
-        stepIndexLabel="5/7"
+        stepIndexLabel="6/8"
         canCancel={canCancel}
         onChangeGoal={setGoal12Weeks}
+        onJumpToStep={(target) => {
+          hapticSelection();
+          setStep(target);
+        }}
         onBack={() => {
           hapticImpact('light');
-          setStep(4);
+          setStep(5);
         }}
         onNext={() => {
           hapticImpact('medium');
-          setStep(6);
+          setStep(7);
         }}
         onCancel={onCancel}
       />
     );
   }
 
-  // STEP 6: «ГОТОВА НАЧАТЬ?» (6/7) — Стартовая диагностика и загрузка видео
-  if (step === 6) {
+  // STEP 7: «СТАРТОВАЯ ДИАГНОСТИКА ТОЧКИ А» (7/8) — TASK-02
+  if (step === 7) {
     return (
       <DiagnosticVideoOrganicStep
         curatorName={user.curatorName}
         showVideoInputs={showVideoInputs}
         videoFileName={videoFileName}
+        videoDurationLabel={videoDurationLabel}
+        videoError={videoError}
         videoPreviewUrl={videoPreviewUrl}
         videoLink={videoLink}
         videoComment={videoComment}
-        stepIndexLabel="6/7"
+        stepIndexLabel="7/8"
         canCancel={canCancel}
         onToggleVideoInputs={() => {
           hapticSelection();
@@ -721,30 +931,31 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         onFileChange={handleFileChange}
         onChangeVideoLink={(val) => {
           setVideoLink(val);
+          setVideoError(null);
           setVideoDeferred(false);
         }}
         onChangeVideoComment={setVideoComment}
         onProceedNow={() => {
           hapticImpact('medium');
           setVideoDeferred(false);
-          setStep(7);
+          setStep(8);
         }}
         onDeferVideo={() => {
           hapticImpact('medium');
           setVideoDeferred(true);
-          setStep(7);
+          setStep(8);
         }}
         onBack={() => {
           hapticImpact('light');
-          setStep(5);
+          setStep(6);
         }}
         onCancel={onCancel}
       />
     );
   }
 
-  // STEP 7: «ТЫ В КЛУБЕ!» (7/7) — Финальный fashion-экран подтверждения маршрута
-  if (step === 7 && evaluation) {
+  // STEP 8: «ТЫ В КЛУБЕ!» (8/8)
+  if (step === 8 && evaluation) {
     return (
       <CompleteOrganicStep
         evaluation={evaluation}
@@ -752,12 +963,12 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         previewPriorities={previewPriorities}
         videoDeferred={videoDeferred}
         savingAssessment={savingAssessment}
-        stepIndexLabel="7/7"
+        stepIndexLabel="8/8"
         canCancel={canCancel}
         onFinish={finalizeOnboarding}
         onBack={() => {
           hapticImpact('light');
-          setStep(6);
+          setStep(7);
         }}
         onCancel={onCancel}
       />

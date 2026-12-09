@@ -19,6 +19,7 @@ import {
   PracticeSubmission,
   SubmissionStatus,
 } from '../types/club';
+import { validateVideoFileDuration } from '../utils/videoValidation';
 
 interface LessonDetailModalProps {
   lesson: Lesson | null;
@@ -43,6 +44,7 @@ interface LessonDetailModalProps {
     videoTitle: string;
     videoSourceType: 'file' | 'link' | 'demo';
     videoUrl?: string;
+    durationLabel?: string;
     memberComment: string;
   }) => void;
 }
@@ -51,12 +53,14 @@ export function getStatusLabel(status: SubmissionStatus): { text: string; colorC
   switch (status) {
     case 'approved':
       return { text: 'Зачтено куратором', colorClass: 'text-[#2F855A]' };
+    case 'more_video_needed':
+      return { text: 'Нужно ещё видео', colorClass: 'text-[#D94343]' };
     case 'revision_needed':
-      return { text: 'Нужна доработка', colorClass: 'text-[#D94343]' };
+      return { text: 'На доработке', colorClass: 'text-[#D94343]' };
     case 'in_review':
       return { text: 'На проверке у куратора', colorClass: 'text-[#E91E78]' };
     case 'submitted':
-      return { text: 'Отправлено', colorClass: 'text-[#111111]' };
+      return { text: 'Ожидает проверки', colorClass: 'text-[#111111]' };
     default:
       return { text: 'Практика не отправлена', colorClass: 'text-[#6F686C]' };
   }
@@ -81,6 +85,8 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
   const [progressPct, setProgressPct] = useState(14);
   const [showSubmitForm, setShowSubmitForm] = useState(false);
   const [fileName, setFileName] = useState('');
+  const [durationLabel, setDurationLabel] = useState<string | undefined>(undefined);
+  const [videoError, setVideoError] = useState<string | null>(null);
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | undefined>(undefined);
   const [videoLink, setVideoLink] = useState('');
   const [comment, setComment] = useState('');
@@ -94,6 +100,8 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
     setProgressPct(initialPct);
     setShowSubmitForm(false);
     setFileName('');
+    setDurationLabel(undefined);
+    setVideoError(null);
     setVideoPreviewUrl(undefined);
     setVideoLink('');
     setComment('');
@@ -128,10 +136,20 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
   const elapsedSec = Math.floor((((progressPct / 100) * lesson.durationMinutes) % 1) * 60);
   const timeString = `${elapsedMin}:${String(elapsedSec).padStart(2, '0')} / ${lesson.durationMinutes}:00`;
 
-  const handleFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFilePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setVideoError(null);
+    const check = await validateVideoFileDuration(file);
+    if (!check.valid) {
+      setVideoError(check.error || 'Видео превышает допустимую длительность (до 120 сек).');
+      setFileName('');
+      setDurationLabel(undefined);
+      setVideoPreviewUrl(undefined);
+      return;
+    }
     setFileName(file.name);
+    setDurationLabel(check.durationLabel);
     setVideoPreviewUrl(URL.createObjectURL(file));
   };
 
@@ -148,11 +166,14 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
           : `Практика ${lesson.issueCode} — ${lesson.title.slice(0, 28)}`),
       videoSourceType: fileName ? 'file' : videoLink ? 'link' : 'demo',
       videoUrl: videoPreviewUrl || videoLink || undefined,
+      durationLabel,
       memberComment:
         comment.trim() || 'Отправляю видео практического задания на проверку куратору.',
     });
     setShowSubmitForm(false);
     setFileName('');
+    setDurationLabel(undefined);
+    setVideoError(null);
     setVideoPreviewUrl(undefined);
     setVideoLink('');
     setComment('');
@@ -421,11 +442,19 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
                   <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#111111]/30 bg-[#FAF8F6] px-4 py-4 text-center hover:border-[#E91E78]">
                     <Upload className="h-4 w-4 text-[#E91E78]" />
                     <span className="mt-1 text-xs font-bold text-[#111111]">
-                      {fileName || 'Загрузить видео с телефона'}
+                      {fileName
+                        ? `${fileName}${durationLabel ? ` (${durationLabel})` : ''}`
+                        : 'Загрузить видео с телефона'}
                     </span>
                     <span className="text-[11px] text-[#6F686C]">MP4 / MOV · до 90–120 сек</span>
                     <input type="file" accept="video/*" onChange={handleFilePick} className="hidden" />
                   </label>
+
+                  {videoError && (
+                    <p className="rounded-xl bg-[#D94343]/10 px-3 py-2 text-xs font-bold text-[#D94343]">
+                      {videoError}
+                    </p>
+                  )}
 
                   {videoPreviewUrl && (
                     <video

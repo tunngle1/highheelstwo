@@ -7,6 +7,7 @@ import {
 } from '../src/engine/levelEngine.ts';
 import { generatePersonalRoute, getBaseStarterLessons } from '../src/engine/routeEngine.ts';
 import { getGoalsForDirections } from '../src/data/lessons.ts';
+import { formatDurationSec, MAX_HOMEWORK_VIDEO_SECONDS } from '../src/utils/videoValidation.ts';
 
 function runTest(name: string, fn: () => void) {
   fn();
@@ -231,6 +232,13 @@ runTest('Варианты целей в онбординге зависят от
   assert.ok(soulGoals.length >= 4);
   assert.notDeepEqual(artistGoals, freestyleGoals);
   assert.notDeepEqual(artistGoals, soulGoals);
+});
+
+// 9. Форматирование и лимит длительности видео ДЗ
+runTest('Лимит видео ДЗ 120 секунд и корректное форматирование длительности', () => {
+  assert.equal(MAX_HOMEWORK_VIDEO_SECONDS, 120);
+  assert.equal(formatDurationSec(75), '01:15');
+  assert.equal(formatDurationSec(120), '02:00');
 });
 
 console.log('ALL LEVEL ENGINE & ROUTE INTEGRATION TESTS PASSED');

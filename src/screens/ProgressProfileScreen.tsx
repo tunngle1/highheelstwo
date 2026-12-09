@@ -16,7 +16,12 @@ import {
 import { patchMemberLevelOnServer } from '../api/levelApi';
 import { getStatusLabel } from '../components/LessonDetailModal';
 import { SkillRadar } from '../components/SkillRadar';
-import { LESSON_MAP, SKILLS } from '../data/lessons';
+import {
+  DANCE_STATUS_OPTIONS,
+  DIRECTIONS,
+  LESSON_MAP,
+  SKILLS,
+} from '../data/lessons';
 import { DANCER_LEVELS } from '../engine/levelEngine';
 import {
   DancerLevelAssessment,
@@ -308,6 +313,66 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
             })}
           </div>
         </div>
+      </section>
+
+      {/* 2.5 SAVED ONBOARDING ANSWERS CARD (HOME-06) */}
+      <section className="hhc-card p-5 space-y-3 shadow-club-card">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="font-mono text-[10.5px] font-bold text-[#E91E78] uppercase">
+              Сохранённая анкета · {onboarding.completedAt}
+            </p>
+            <h2 className="font-display mt-0.5 text-2xl uppercase text-[#111111]">
+              МОИ ОТВЕТЫ И ОРИЕНТИРЫ
+            </h2>
+          </div>
+          {onStartOnboarding && (
+            <button
+              type="button"
+              onClick={onStartOnboarding}
+              className="rounded-full border border-[#EAE3E6] px-3 py-1.5 text-xs font-bold text-[#111111] hover:border-[#E91E78]"
+            >
+              Изменить
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs">
+          <div className="rounded-xl bg-[#FAF8F6] p-3">
+            <span className="text-[#6F686C]">Статус и направление</span>
+            <p className="mt-0.5 font-bold text-[#111111]">
+              {DANCE_STATUS_OPTIONS.find((s) => s.id === onboarding.danceStatus)?.label ?? 'Участница'}{' '}
+              · {DIRECTIONS.find((d) => d.id === onboarding.directionId)?.title ?? 'Вектор'}
+            </p>
+          </div>
+          <div className="rounded-xl bg-[#FAF8F6] p-3">
+            <span className="text-[#6F686C]">Цель на 12 недель</span>
+            <p className="mt-0.5 font-bold text-[#111111]">{onboarding.goal12Weeks}</p>
+          </div>
+        </div>
+
+        {onboarding.selectedGoals.length > 0 && (
+          <div className="text-xs">
+            <span className="font-bold text-[#6F686C]">Достижения: </span>
+            <span className="text-[#111111]">{onboarding.selectedGoals.join(' · ')}</span>
+          </div>
+        )}
+
+        {((onboarding.selectedQualities?.length ?? 0) > 0 ||
+          (onboarding.selectedFeelings?.length ?? 0) > 0) && (
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {[...(onboarding.selectedQualities ?? []), ...(onboarding.selectedFeelings ?? [])].map(
+              (tag) => (
+                <span
+                  key={tag}
+                  className="rounded-full bg-[#FCD6E7]/65 px-2.5 py-0.5 text-[11px] font-bold text-[#111111]"
+                >
+                  {tag}
+                </span>
+              )
+            )}
+          </div>
+        )}
       </section>
 
       {/* 3. CLEAN PROFILE MENU ROWS (Matching Mockup #5) */}

@@ -70,7 +70,8 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
     <OrganicScreenShell tone="light">
       <OrganicStepHeader
         stepIndexLabel={stepIndexLabel}
-        stepNumber={3}
+        stepNumber={4}
+        totalSteps={8}
         logoTone="dark"
         counterTone="dark"
         canCancel={canCancel}

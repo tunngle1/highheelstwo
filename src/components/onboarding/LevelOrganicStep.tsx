@@ -69,7 +69,8 @@ export const LevelOrganicStep: React.FC<LevelOrganicStepProps> = ({
     <OrganicScreenShell tone="light">
       <OrganicStepHeader
         stepIndexLabel={stepIndexLabel}
-        stepNumber={4}
+        stepNumber={5}
+        totalSteps={8}
         logoTone="dark"
         counterTone="dark"
         canCancel={canCancel}

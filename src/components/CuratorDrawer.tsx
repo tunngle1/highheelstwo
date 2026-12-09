@@ -59,9 +59,10 @@ interface CuratorDrawerProps {
   submissions: PracticeSubmission[];
   onClose: () => void;
   onSendMessage: (text: string) => void;
+  onStartReview: (submissionId: string) => void;
   onReviewSubmission: (params: {
     submissionId: string;
-    decision: 'approved' | 'revision_needed';
+    decision: 'approved' | 'revision_needed' | 'more_video_needed';
     feedback: string;
     structuredFeedback?: CuratorStructuredFeedback;
     timecodeNote?: string;
@@ -97,6 +98,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   submissions,
   onClose,
   onSendMessage,
+  onStartReview,
   onReviewSubmission,
   onUpdateRoute,
   onChangeMemberLevel,
@@ -221,7 +223,11 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   if (!open) return null;
 
   const pendingSubmissions = submissions.filter(
-    (s) => s.status === 'in_review' || s.status === 'submitted' || s.status === 'revision_needed'
+    (s) =>
+      s.status === 'in_review' ||
+      s.status === 'submitted' ||
+      s.status === 'revision_needed' ||
+      s.status === 'more_video_needed'
   );
 
   const movePriority = (index: number, direction: -1 | 1) => {
@@ -751,7 +757,21 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                           </span>
                           <span className={`font-bold ${status.colorClass}`}>{status.text}</span>
                         </div>
-                        <p className="text-xs text-[#6F686C]">«{sub.memberComment}»</p>
+                        <p className="text-xs text-[#6F686C]">
+                          «{sub.memberComment}» · {sub.durationLabel}
+                          {sub.reviewStartedAt ? ` · Взято в работу: ${sub.reviewStartedAt}` : ''}
+                        </p>
+
+                        {/* DIAG-08: фиксация начала проверки отдельно от ожидания */}
+                        {sub.status === 'submitted' && (
+                          <button
+                            type="button"
+                            onClick={() => onStartReview(sub.id)}
+                            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[#E91E78] bg-[#FCD6E7]/50 px-3.5 text-[11px] font-bold text-[#111111] hover:bg-[#FCD6E7]"
+                          >
+                            <span>Взять в проверку (начать разбор)</span>
+                          </button>
+                        )}
 
                         <div className="space-y-2 text-xs">
                           <input
@@ -801,7 +821,10 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                             onClick={() =>
                               onReviewSubmission({
                                 submissionId: sub.id,
-                                decision: 'revision_needed',
+                                decision:
+                                  sub.type === 'diagnostic' || sub.type === 'point_b'
+                                    ? 'more_video_needed'
+                                    : 'revision_needed',
                                 feedback: combinedFeedback,
                                 structuredFeedback: fb,
                                 timecodeNote: 'Нужно дотянуть паузу на 00:24',
@@ -810,7 +833,11 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                             className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-full border border-[#D94343] bg-white px-4 text-xs font-bold text-[#D94343] disabled:opacity-40"
                           >
                             <RefreshCw className="h-3.5 w-3.5" />
-                            <span>На доработку</span>
+                            <span>
+                              {sub.type === 'diagnostic' || sub.type === 'point_b'
+                                ? 'Нужно ещё видео'
+                                : 'На доработку'}
+                            </span>
                           </button>
                         </div>
                       </div>

@@ -21,6 +21,7 @@ import {
   CuratorRouteOverride,
   CuratorStructuredFeedback,
   DancerLevelAssessment,
+  DanceStatus,
   DifficultyLevel,
   DirectionId,
   LevelChangeHistoryEntry,
@@ -181,11 +182,22 @@ function buildDemoReturningState(): MemberState {
 
   const onboarding: OnboardingData = {
     completedAt: '20 декабря 2026',
+    memberName: DEMO_EXISTING_USER.firstName,
+    danceStatus: 'continuing',
     directionId: 'artist',
     selectedGoals: [
       'Подготовиться к кастингам и сольным съёмкам',
       'Удерживать уверенный взгляд в камеру и подачу',
       'Исполнять хореографию чисто одним дублем',
+    ],
+    selectedQualities: [
+      'Пластика и текучесть',
+      'Сценическая подача',
+      'Музыкальность и акценты',
+    ],
+    selectedFeelings: [
+      'Уверенность перед камерой',
+      'Кайф и уверенность на сцене',
     ],
     initialScores,
     levelAssessment,
@@ -625,8 +637,12 @@ export function useClubStore() {
   // Завершение онбординга и построение предварительного 12-недельного маршрута
   const completeOnboarding = useCallback(
     (params: {
+      memberName?: string;
+      danceStatus?: DanceStatus;
       directionId: DirectionId;
       selectedGoals: string[];
+      selectedQualities?: string[];
+      selectedFeelings?: string[];
       initialScores: Record<SkillId, number>;
       selectedLevel: DifficultyLevel;
       levelAssessment?: DancerLevelAssessment;
@@ -636,6 +652,7 @@ export function useClubStore() {
         title: string;
         sourceType: 'file' | 'link' | 'demo';
         videoUrl?: string;
+        durationLabel?: string;
         comment: string;
       } | null;
     }) => {
@@ -656,10 +673,15 @@ export function useClubStore() {
           isPreliminary: true,
         });
 
+        const cleanName = params.memberName?.trim();
         const onboarding: OnboardingData = {
           completedAt: formatNowRu(),
+          memberName: cleanName || prev.user?.firstName,
+          danceStatus: params.danceStatus,
           directionId: params.directionId,
           selectedGoals: params.selectedGoals,
+          selectedQualities: params.selectedQualities ?? [],
+          selectedFeelings: params.selectedFeelings ?? [],
           initialScores: { ...params.initialScores },
           levelAssessment: resolvedAssessment,
           goal12Weeks: params.goal12Weeks,
@@ -673,12 +695,12 @@ export function useClubStore() {
             type: 'diagnostic',
             attemptNumber: 1,
             submittedAt: formatNowRu(),
-            videoTitle: params.introVideo.title || 'Стартовая видео-диагностика',
+            videoTitle: params.introVideo.title || 'Точка А · Стартовая видео-диагностика',
             videoSourceType: params.introVideo.sourceType,
             videoUrl: params.introVideo.videoUrl,
-            durationLabel: '01:15',
+            durationLabel: params.introVideo.durationLabel || '01:15',
             memberComment: params.introVideo.comment || 'Стартовое видео на диагностику куратору.',
-            status: 'in_review',
+            status: 'submitted',
           });
         }
 
@@ -690,7 +712,7 @@ export function useClubStore() {
                   id: `lvl-onb-${Date.now()}`,
                   previous_level: resolvedAssessment.calculated_level,
                   new_level: resolvedAssessment.selected_level,
-                  changed_by: prev.user?.firstName || 'Участница',
+                  changed_by: cleanName || prev.user?.firstName || 'Участница',
                   changed_by_role: 'member' as const,
                   changed_at: resolvedAssessment.level_updated_at,
                   reason: 'Самостоятельный выбор уровня во время онбординга',
@@ -703,6 +725,7 @@ export function useClubStore() {
         const nextUser = prev.user
           ? {
               ...prev.user,
+              firstName: cleanName || prev.user.firstName,
               curatorName: assignedCurator.name,
               curatorHandle: assignedCurator.handle,
               curatorGroupLabel: assignedCurator.groupLabel,
@@ -813,6 +836,7 @@ export function useClubStore() {
       videoTitle: string;
       videoSourceType: 'file' | 'link' | 'demo';
       videoUrl?: string;
+      durationLabel?: string;
       memberComment: string;
     }) => {
       setState((prev) => {
@@ -837,9 +861,9 @@ export function useClubStore() {
           videoTitle: params.videoTitle,
           videoSourceType: params.videoSourceType,
           videoUrl: params.videoUrl,
-          durationLabel: '00:56',
+          durationLabel: params.durationLabel || '00:56',
           memberComment: params.memberComment,
-          status: 'in_review',
+          status: 'submitted',
         };
 
         const onboarding =
@@ -849,7 +873,7 @@ export function useClubStore() {
 
         const titleByType =
           params.type === 'diagnostic'
-            ? 'Видео Точки А отправлено на диагностику'
+            ? 'Видео Точки А ожидает проверки'
             : params.type === 'point_b'
             ? 'Финальное видео Точки Б отправлено куратору'
             : params.type === 'checkpoint'
@@ -864,7 +888,7 @@ export function useClubStore() {
             {
               id: `notif-sub-${Date.now()}`,
               title: titleByType,
-              body: `Куратор ${prev.user?.curatorName || 'Мария'} проверит видео и пришлёт структурированный разбор.`,
+              body: `Куратор ${prev.user?.curatorName || 'Мария'} возьмёт видео в проверку и пришлёт структурированный разбор.`,
               category: 'check',
               createdAt: formatNowRu(),
               read: false,
@@ -878,11 +902,27 @@ export function useClubStore() {
     []
   );
 
-  // Действие куратора: структурированная проверка видео (Зачтено или На доработку)
+  // Фиксация начала проверки куратором (DIAG-08: отдельно от «Ожидает проверки»)
+  const curatorStartReview = useCallback((submissionId: string) => {
+    setState((prev) => ({
+      ...prev,
+      submissions: prev.submissions.map((s) =>
+        s.id === submissionId && s.status === 'submitted'
+          ? {
+              ...s,
+              status: 'in_review',
+              reviewStartedAt: formatNowRu(),
+            }
+          : s
+      ),
+    }));
+  }, []);
+
+  // Действие куратора: структурированная проверка видео (Зачтено, На доработку или Нужно ещё видео)
   const curatorReviewSubmission = useCallback(
     (params: {
       submissionId: string;
-      decision: 'approved' | 'revision_needed';
+      decision: 'approved' | 'revision_needed' | 'more_video_needed';
       feedback: string;
       structuredFeedback?: CuratorStructuredFeedback;
       timecodeNote?: string;
@@ -903,7 +943,12 @@ export function useClubStore() {
             const sk = target.disciplineId;
             nextConfirmed[sk] = Math.min(10, (nextConfirmed[sk] ?? 0) + 1);
             skillGainDelta = { [sk]: 1 };
-          } else if ((target.type === 'diagnostic' || target.type === 'point_b' || target.type === 'checkpoint') && prev.route) {
+          } else if (
+            (target.type === 'diagnostic' ||
+              target.type === 'point_b' ||
+              target.type === 'checkpoint') &&
+            prev.route
+          ) {
             const topSkill = prev.route.prioritySkills[0];
             nextConfirmed[topSkill] = Math.min(10, (nextConfirmed[topSkill] ?? 0) + 1);
             skillGainDelta = { [topSkill]: 1 };
@@ -915,6 +960,7 @@ export function useClubStore() {
           return {
             ...s,
             status: params.decision,
+            reviewStartedAt: s.reviewStartedAt ?? formatNowRu(),
             curatorName: prev.user?.curatorName || 'Мария Громова',
             curatorFeedback: params.feedback,
             curatorStructuredFeedback: params.structuredFeedback ?? s.curatorStructuredFeedback,
@@ -951,6 +997,13 @@ export function useClubStore() {
           }
         }
 
+        const notifTitle =
+          params.decision === 'approved'
+            ? 'Куратор зачла твою работу!'
+            : params.decision === 'more_video_needed'
+            ? 'Куратор запросила дополнительное видео по диагностике'
+            : 'Нужна доработка — есть разбор куратора';
+
         return {
           ...prev,
           route: nextRoute,
@@ -959,10 +1012,7 @@ export function useClubStore() {
           notifications: [
             {
               id: `notif-rev-${Date.now()}`,
-              title:
-                params.decision === 'approved'
-                  ? 'Куратор зачла твою работу!'
-                  : 'Нужна повторная попытка — есть разбор куратора',
+              title: notifTitle,
               body: params.feedback.slice(0, 110) + (params.feedback.length > 110 ? '…' : ''),
               category: 'check',
               createdAt: formatNowRu(),
@@ -1278,6 +1328,7 @@ export function useClubStore() {
     toggleMoodboardSaved,
     toggleEventBooking,
     submitVideo,
+    curatorStartReview,
     curatorReviewSubmission,
     curatorUpdateRoute,
     changeMemberLevel,
