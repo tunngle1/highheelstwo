@@ -21,6 +21,7 @@ import {
 } from './components/AuthAndOnboarding';
 import { CuratorDrawer } from './components/CuratorDrawer';
 import { LessonDetailModal } from './components/LessonDetailModal';
+import { UserAvatar } from './components/UserAvatar';
 import { LESSON_MAP } from './data/lessons';
 import { getAssignedLessonWeekMap } from './engine/routeEngine';
 import { ClubScreen } from './screens/ClubScreen';
@@ -249,10 +250,15 @@ export default function App() {
             <button
               type="button"
               onClick={() => handleNavigate('profile')}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-[#E91E78] text-xs font-extrabold text-white transition-transform active:scale-95"
+              className="flex h-9 w-9 items-center justify-center rounded-full transition-transform active:scale-95"
               aria-label="Профиль участницы"
             >
-              {state.user.firstName.slice(0, 1).toUpperCase()}
+              <UserAvatar
+                photoUrl={state.user.photoUrl}
+                firstName={state.user.firstName}
+                fallbackMode="initial"
+                className="h-9 w-9 ring-2 ring-[#E91E78]/35"
+              />
             </button>
 
             <button

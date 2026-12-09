@@ -16,6 +16,7 @@ import {
 import { patchMemberLevelOnServer } from '../api/levelApi';
 import { getStatusLabel } from '../components/LessonDetailModal';
 import { SkillRadar } from '../components/SkillRadar';
+import { UserAvatar } from '../components/UserAvatar';
 import {
   DANCE_STATUS_OPTIONS,
   DIRECTIONS,
@@ -115,10 +116,11 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
       <div className="space-y-5 pb-8">
         <section className="hhc-card p-6 text-center shadow-club-card">
           <div className="mx-auto relative h-20 w-20">
-            <img
-              src="/assets/club/avatar.jpg"
-              alt={user.firstName}
-              className="h-20 w-20 rounded-full object-cover grayscale contrast-115 ring-2 ring-[#E91E78]"
+            <UserAvatar
+              photoUrl={user.photoUrl}
+              firstName={user.firstName}
+              fallbackMode="image"
+              className="h-20 w-20 ring-2 ring-[#E91E78]"
             />
           </div>
           <h1 className="font-display mt-3 text-3xl uppercase text-[#111111]">
@@ -202,10 +204,11 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
       {/* 1. CLEAN PROFILE HERO (White Crystal / .mp4 Uncluttered Layout) */}
       <section className="hhc-card p-5 text-center shadow-club-card sm:p-6">
         <div className="mx-auto relative h-20 w-20">
-          <img
-            src="/assets/club/avatar.jpg"
-            alt={user.firstName}
-            className="h-20 w-20 rounded-full object-cover grayscale contrast-115 ring-2 ring-[#E91E78]"
+          <UserAvatar
+            photoUrl={user.photoUrl}
+            firstName={user.firstName}
+            fallbackMode="image"
+            className="h-20 w-20 ring-2 ring-[#E91E78]"
           />
           <span className="absolute -right-1 -bottom-1 flex h-7 w-7 items-center justify-center rounded-full bg-[#E91E78] font-mono text-[10px] font-extrabold text-white ring-2 ring-white">
             У{assessment.selected_level}

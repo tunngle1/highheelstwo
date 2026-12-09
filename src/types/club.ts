@@ -346,6 +346,7 @@ export interface TelegramUserProfile {
   username: string;
   firstName: string;
   lastName: string;
+  photoUrl?: string;
   cohortNumber: number; // e.g., 42 из 150
   cohortTotal: number; // 150
   launchDateLabel: string; // 20 декабря 2026

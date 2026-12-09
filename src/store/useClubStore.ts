@@ -70,6 +70,7 @@ declare global {
             first_name: string;
             last_name?: string;
             username?: string;
+            photo_url?: string;
           };
         };
       };
@@ -87,6 +88,7 @@ export function getTelegramDetectedUser(): TelegramUserProfile | null {
     username: tgUser.username ? `@${tgUser.username}` : `@member_${tgUser.id}`,
     firstName: tgUser.first_name || 'Участница',
     lastName: tgUser.last_name || '',
+    photoUrl: tgUser.photo_url || undefined,
     cohortNumber: 58,
     cohortTotal: 150,
     launchDateLabel: '20 декабря 2026',
@@ -440,7 +442,20 @@ export function useClubStore() {
     const detectedTg = getTelegramDetectedUser();
     if (detectedTg) {
       const saved = loadStateByTelegramId(detectedTg.telegramId);
-      if (saved) return saved;
+      if (saved) {
+        if (saved.user && detectedTg.photoUrl && saved.user.photoUrl !== detectedTg.photoUrl) {
+          const synced = {
+            ...saved,
+            user: {
+              ...saved.user,
+              photoUrl: detectedTg.photoUrl,
+            },
+          };
+          saveState(synced);
+          return synced;
+        }
+        return saved;
+      }
       const fresh = buildEmptyMemberState(detectedTg);
       saveState(fresh);
       return fresh;
