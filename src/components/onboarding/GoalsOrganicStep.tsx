@@ -53,7 +53,7 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
       <div className="relative z-10 flex flex-1 flex-col overflow-y-auto overscroll-y-contain px-5 pt-4 pb-2">
         <div>
           {directionTitle && (
-            <span className="inline-flex rounded-full bg-[#FCD6E7] px-3 py-1 font-mono text-[10px] font-bold tracking-wide text-[#111111] uppercase">
+            <span className="inline-flex rounded-full bg-[#FCD6E7] px-3 py-1 text-[11px] font-bold text-[#111111] uppercase">
               Направление: {directionTitle}
             </span>
           )}

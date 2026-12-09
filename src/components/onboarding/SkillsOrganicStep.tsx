@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { motion } from 'motion/react';
 import {
+  ArrowDown,
   Flame,
   Footprints,
   Loader2,
@@ -49,7 +50,7 @@ interface SkillsOrganicStepProps {
 }
 
 /**
- * ШАГ 3 (3/7): «ОЦЕНИ 6 НАВЫКОВ» — чистая самооценка (отдельно от экспертной оценки Точки А)
+ * ШАГ 4 (4/8): «ОЦЕНИ 6 НАВЫКОВ» — строгая 2-шрифтовая типографика и автоскролл к пропущенному навыку
  */
 export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
   draftScores,
@@ -66,6 +67,15 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
   onBack,
   onCancel,
 }) => {
+  const skillRefs = useRef<Partial<Record<SkillId, HTMLDivElement | null>>>({});
+
+  const scrollToNextUnrated = () => {
+    const nextSkill = SKILLS.find((s) => draftScores[s.id] === null);
+    if (nextSkill) {
+      skillRefs.current[nextSkill.id]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
+
   return (
     <OrganicScreenShell tone="light">
       <OrganicStepHeader
@@ -79,7 +89,7 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
         onCancel={onCancel}
       />
 
-      <div className="relative z-10 px-5 pt-3.5 pb-2">
+      <div className="relative z-10 px-5 pt-3 pb-1.5">
         <h1 className="font-display text-[30px] leading-[0.94] uppercase text-[#111111] sm:text-[34px]">
           ОЦЕНИ <span className="text-[#E91E78]">6 НАВЫКОВ</span>
         </h1>
@@ -87,15 +97,13 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
           Твоя стартовая самооценка. После диагностики Точки А куратор уточнит программу.
         </p>
 
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-full border border-[#EAE3E6] bg-white px-3.5 py-1.5 text-[10.5px] font-bold text-[#111111]">
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-full border border-[#EAE3E6] bg-white px-3.5 py-1.5 text-[11px] font-bold text-[#111111]">
           <span>
-            <strong className="font-mono text-[#E91E78]">0</strong> нет опыта ·{' '}
-            <strong className="font-mono text-[#E91E78]">5</strong> база ·{' '}
-            <strong className="font-mono text-[#E91E78]">10</strong> профи
+            <strong className="text-[#E91E78] tabular-nums">0</strong> нет опыта ·{' '}
+            <strong className="text-[#E91E78] tabular-nums">5</strong> база ·{' '}
+            <strong className="text-[#E91E78] tabular-nums">10</strong> профи
           </span>
-          <span className="font-mono font-extrabold text-[#E91E78] tabular-nums">
-            {ratedCount}/6
-          </span>
+          <span className="font-extrabold text-[#E91E78] tabular-nums">{ratedCount}/6</span>
         </div>
 
         {initialScoresOverride && ratedCount === 0 && onApplyOverride && (
@@ -109,7 +117,7 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
         )}
       </div>
 
-      <div className="relative z-10 flex-1 space-y-2.5 overflow-y-auto overscroll-y-contain px-5 py-2">
+      <div className="relative z-10 flex-1 space-y-2 overflow-y-auto overscroll-y-contain px-5 py-2">
         {SKILLS.map((skill) => {
           const Icon = SKILL_ICONS[skill.id];
           const val = draftScores[skill.id];
@@ -119,7 +127,10 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
           return (
             <div
               key={skill.id}
-              className={`rounded-[18px] border px-3.5 py-2.5 transition-colors ${
+              ref={(el) => {
+                skillRefs.current[skill.id] = el;
+              }}
+              className={`rounded-[18px] border px-3.5 py-2 transition-colors ${
                 isRated
                   ? 'border-[#E91E78]/45 bg-[#FCD6E7]/35 text-[#111111]'
                   : 'border-[#EAE3E6] bg-white text-[#111111]'
@@ -128,8 +139,8 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                      isRated ? 'bg-[#E91E78] text-white' : 'bg-[#FAF8F6] text-[#111111]'
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] ${
+                      isRated ? 'bg-[#E91E78] text-white' : 'bg-[#FCD6E7]/65 text-[#E91E78]'
                     }`}
                   >
                     <Icon className="h-4 w-4" />
@@ -138,29 +149,29 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
                     <p className="truncate text-[13px] font-extrabold leading-tight">
                       {skill.name}
                     </p>
-                    <p className="text-[10.5px] font-medium text-[#6F686C]">
+                    <p className="text-[11px] font-medium text-[#6F686C]">
                       {getSkillScoreDescriptor(val)}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-baseline gap-0.5">
+                <div className="flex shrink-0 items-baseline gap-0.5 tabular-nums">
                   <span
-                    className={`font-display-upright text-[20px] leading-none tabular-nums ${
+                    className={`text-[19px] font-extrabold leading-none ${
                       isRated ? 'text-[#E91E78]' : 'text-[#6F686C]/45'
                     }`}
                   >
                     {isRated ? val : '—'}
                   </span>
-                  <span className="font-mono text-[10px] font-bold text-[#6F686C]">/10</span>
+                  <span className="text-[11px] font-bold text-[#6F686C]">/10</span>
                 </div>
               </div>
 
-              <div className="mt-2 flex items-center gap-2.5">
+              <div className="mt-1.5 flex items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => onRateSkill(skill.id, 0)}
-                  className="font-mono text-[10.5px] font-bold text-[#6F686C] hover:text-[#E91E78]"
+                  className="text-[11px] font-bold text-[#6F686C] tabular-nums hover:text-[#E91E78]"
                 >
                   0
                 </button>
@@ -180,14 +191,14 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
                 <button
                   type="button"
                   onClick={() => onRateSkill(skill.id, 5)}
-                  className="font-mono text-[10.5px] font-bold text-[#6F686C] hover:text-[#E91E78]"
+                  className="text-[11px] font-bold text-[#6F686C] tabular-nums hover:text-[#E91E78]"
                 >
                   5
                 </button>
                 <button
                   type="button"
                   onClick={() => onRateSkill(skill.id, 10)}
-                  className="font-mono text-[10.5px] font-bold text-[#6F686C] hover:text-[#E91E78]"
+                  className="text-[11px] font-bold text-[#6F686C] tabular-nums hover:text-[#E91E78]"
                 >
                   10
                 </button>
@@ -206,13 +217,19 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
       <div className="relative z-20 px-5 pt-2 pb-6 pb-safe">
         <motion.button
           type="button"
-          disabled={!allSixRated || evaluatingLevel}
-          onClick={onEvaluate}
-          whileTap={allSixRated ? { scale: 0.98 } : undefined}
+          disabled={evaluatingLevel}
+          onClick={() => {
+            if (allSixRated) {
+              onEvaluate();
+            } else {
+              scrollToNextUnrated();
+            }
+          }}
+          whileTap={{ scale: 0.98 }}
           className={`flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-extrabold transition-colors ${
             allSixRated
               ? 'bg-[#111111] text-white hover:bg-[#E91E78]'
-              : 'cursor-not-allowed border border-[#EAE3E6] bg-white text-[#6F686C]'
+              : 'border border-[#E91E78]/35 bg-[#FCD6E7]/55 text-[#111111] hover:bg-[#FCD6E7]'
           }`}
         >
           {evaluatingLevel ? (
@@ -223,7 +240,10 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
           ) : allSixRated ? (
             <span>Продолжить →</span>
           ) : (
-            <span>Оцени все 6 навыков ({ratedCount}/6)</span>
+            <>
+              <span>Оцени ещё {6 - ratedCount} · показать</span>
+              <ArrowDown className="h-4 w-4 text-[#E91E78]" />
+            </>
           )}
         </motion.button>
       </div>

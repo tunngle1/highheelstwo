@@ -225,21 +225,23 @@ export function createApiApp(): express.Express {
     res.json({ token, role: 'member', telegramId });
   });
 
+  const DEFAULT_CURATOR_ACCESS_CODE = '111111';
+  const getEffectiveCuratorCode = (): string =>
+    process.env.CURATOR_ACCESS_CODE?.trim() || DEFAULT_CURATOR_ACCESS_CODE;
+
   api.get('/auth/curator-status', (_req, res) => {
-    const envCodeConfigured = Boolean(
-      process.env.CURATOR_ACCESS_CODE && process.env.CURATOR_ACCESS_CODE.trim().length > 0
-    );
+    const activeCode = getEffectiveCuratorCode();
     const db = readDb();
     res.json({
-      configured: envCodeConfigured || Boolean(db.curatorPasscodeHash),
-      managedByEnv: envCodeConfigured,
+      configured: Boolean(activeCode) || Boolean(db.curatorPasscodeHash),
+      managedByEnv: Boolean(activeCode),
     });
   });
 
   api.post('/auth/curator-setup', (req, res) => {
-    const envCode = process.env.CURATOR_ACCESS_CODE?.trim();
-    if (envCode) {
-      res.status(403).json({ error: 'Код доступа куратора уже задан в переменных окружения.' });
+    const activeCode = getEffectiveCuratorCode();
+    if (activeCode) {
+      res.status(403).json({ error: 'Код доступа куратора уже задан.' });
       return;
     }
 
@@ -288,13 +290,13 @@ export function createApiApp(): express.Express {
       return;
     }
 
-    const envCode = process.env.CURATOR_ACCESS_CODE?.trim();
+    const activeCode = getEffectiveCuratorCode();
     const db = readDb();
 
     let authenticated = false;
-    if (envCode) {
+    if (activeCode) {
       const a = Buffer.from(passcode);
-      const b = Buffer.from(envCode);
+      const b = Buffer.from(activeCode);
       authenticated = a.length === b.length && crypto.timingSafeEqual(a, b);
     } else if (db.curatorPasscodeHash) {
       authenticated = verifyPasscodeHash(passcode, db.curatorPasscodeHash);

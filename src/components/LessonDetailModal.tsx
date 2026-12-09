@@ -9,10 +9,10 @@ import {
   Play,
   RefreshCw,
   Send,
-  Star,
   Upload,
 } from 'lucide-react';
 import { getLessonCoverImage, SKILL_MAP } from '../data/lessons';
+import { SparkleGlint } from './EditorialAccents';
 import {
   Lesson,
   LessonWatchMetric,
@@ -282,10 +282,9 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
               <h1 className="font-display pb-0.5 text-[30px] leading-[0.94] uppercase text-[#111111] sm:text-[34px]">
                 {lesson.title}
               </h1>
-              <Star
-                aria-hidden
-                className="mt-1 h-6 w-6 shrink-0 rotate-12 text-[#E91E78]"
-                strokeWidth={1.4}
+              <SparkleGlint
+                variant="pink"
+                className="mt-1 h-6 w-6 shrink-0"
               />
             </div>
             <p className="mt-1.5 text-xs leading-relaxed text-[#6F686C] sm:text-sm">
@@ -397,10 +396,9 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
           {modalTab === 'task' && (
             <div className="space-y-4">
               <div className="relative rounded-[20px] border border-[#E91E78]/20 bg-[#FCD6E7]/45 p-4 sm:p-5">
-                <Star
-                  aria-hidden
-                  className="pointer-events-none absolute top-3.5 right-4 h-6 w-6 -rotate-12 text-[#E91E78]"
-                  strokeWidth={1.4}
+                <SparkleGlint
+                  variant="pink"
+                  className="pointer-events-none absolute top-3.5 right-4 h-6 w-6"
                 />
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pr-8">

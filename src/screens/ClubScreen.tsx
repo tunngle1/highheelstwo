@@ -8,9 +8,9 @@ import {
   Pause,
   Play,
   Send,
-  Star,
   Users,
 } from 'lucide-react';
+import { SparkleCluster } from '../components/EditorialAccents';
 import { CLUB_EVENTS, CLUB_MEDIA_LIBRARY } from '../data/clubContent';
 import { MemberState } from '../types/club';
 
@@ -76,7 +76,9 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
           className="flex min-h-[60px] items-center justify-between gap-3 rounded-[18px] bg-[#111111] px-4 py-3 text-left text-white transition-colors hover:bg-[#E91E78]"
         >
           <div className="flex min-w-0 items-center gap-3">
-            <MessageCircle className="h-5 w-5 shrink-0 text-[#FCD6E7]" strokeWidth={1.75} />
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-[#E91E78] text-white">
+              <MessageCircle className="h-4 w-4" strokeWidth={1.85} />
+            </span>
             <div className="min-w-0">
               <p className="text-xs font-extrabold sm:text-sm">Чат с куратором</p>
               <p className="truncate text-[11px] text-white/75">
@@ -95,7 +97,9 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
           className="flex min-h-[60px] items-center justify-between gap-3 rounded-[18px] border border-[#E2DADD] bg-white px-4 py-3 text-left text-[#111111] transition-colors hover:border-[#E91E78]"
         >
           <div className="flex min-w-0 items-center gap-3">
-            <Users className="h-5 w-5 shrink-0 text-[#E91E78]" strokeWidth={1.75} />
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-[#FCD6E7]/85 text-[#E91E78]">
+              <Users className="h-4 w-4" strokeWidth={1.85} />
+            </span>
             <div className="min-w-0">
               <p className="text-xs font-extrabold sm:text-sm">Закрытый чат в Telegram</p>
               <p className="truncate text-[11px] text-[#6F686C]">138 участниц · поддержка и backstage</p>
@@ -143,10 +147,9 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
                   BACKSTAGE
                 </span>
               </div>
-              <Star
-                aria-hidden
-                className="pointer-events-none absolute top-3.5 left-3.5 h-6 w-6 -rotate-12 text-white/80"
-                strokeWidth={1.35}
+              <SparkleCluster
+                variant="chrome"
+                className="pointer-events-none absolute top-3 left-3 h-9 w-9"
               />
               <div className="absolute right-4 bottom-3.5 left-4">
                 <p className="font-display text-[26px] leading-none uppercase text-white">

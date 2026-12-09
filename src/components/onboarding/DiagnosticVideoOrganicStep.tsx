@@ -65,7 +65,7 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
 
       <div className="relative z-10 flex flex-1 flex-col overflow-y-auto overscroll-y-contain px-5 pt-4 pb-2 space-y-3.5">
         <div className="rounded-[24px] bg-[#111111] p-5 text-white shadow-club-floating">
-          <span className="inline-flex items-center gap-2 rounded-full bg-[#E91E78] px-3 py-1 font-mono text-[10px] font-bold tracking-wider text-white uppercase">
+          <span className="inline-flex items-center gap-2 rounded-full bg-[#E91E78] px-3 py-1 text-[11px] font-bold text-white uppercase">
             Точка А · Спецзадание
           </span>
 
@@ -79,7 +79,7 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
         </div>
 
         <div className="hhc-card p-3.5 space-y-2">
-          <p className="font-mono text-[10px] font-bold text-[#6F686C] uppercase">
+          <p className="text-[11px] font-extrabold text-[#6F686C] uppercase">
             Что снять (ориентир по дисциплинам):
           </p>
           <div className="grid grid-cols-1 gap-1.5">

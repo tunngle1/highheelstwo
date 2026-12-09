@@ -66,7 +66,7 @@ export const Goal12WeeksOrganicStep: React.FC<Goal12WeeksOrganicStepProps> = ({
 
       <div className="relative z-10 flex flex-1 flex-col overflow-y-auto overscroll-y-contain px-5 pt-4 pb-2 space-y-4">
         <div>
-          <span className="inline-flex rounded-full bg-[#FCD6E7] px-3 py-1 font-mono text-[10px] font-bold tracking-wide text-[#111111] uppercase">
+          <span className="inline-flex rounded-full bg-[#FCD6E7] px-3 py-1 text-[11px] font-bold text-[#111111] uppercase">
             12 недель · Ур. {activeLevel} ({DANCER_LEVELS[activeLevel].label})
           </span>
           <h1 className="font-display mt-2.5 text-[30px] leading-[0.94] uppercase text-[#111111] sm:text-[34px]">
@@ -81,7 +81,7 @@ export const Goal12WeeksOrganicStep: React.FC<Goal12WeeksOrganicStepProps> = ({
               <span className="text-xs font-extrabold text-[#111111] uppercase">
                 Формулировка цели
               </span>
-              <span className="font-mono text-[10.5px] font-bold text-[#E91E78]">3×4 нед.</span>
+              <span className="text-[11px] font-extrabold text-[#E91E78]">3×4 нед.</span>
             </div>
             <textarea
               rows={2}
@@ -140,7 +140,7 @@ export const Goal12WeeksOrganicStep: React.FC<Goal12WeeksOrganicStepProps> = ({
 
         {/* Резюме 4 блоков анкеты с кнопками редактирования (ONB-07) */}
         <div className="hhc-card p-4 space-y-2.5 text-xs">
-          <p className="font-mono text-[10.5px] font-bold text-[#6F686C] uppercase">
+          <p className="text-[11px] font-extrabold text-[#6F686C] uppercase">
             Резюме твоей анкеты
           </p>
 

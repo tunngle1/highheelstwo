@@ -90,7 +90,7 @@ export const LevelOrganicStep: React.FC<LevelOrganicStepProps> = ({
               className="space-y-4"
             >
               <div>
-                <span className="inline-flex rounded-full bg-[#FCD6E7] px-3 py-1 font-mono text-[10px] font-bold tracking-wide text-[#111111] uppercase">
+                <span className="inline-flex rounded-full bg-[#FCD6E7] px-3 py-1 text-[11px] font-bold text-[#111111] uppercase">
                   Уровень {evaluation.calculated_level} из 3 · Предварительно
                 </span>
                 <h1 className="font-display mt-2.5 text-[32px] leading-[0.94] uppercase text-[#111111] sm:text-[36px]">
@@ -109,9 +109,9 @@ export const LevelOrganicStep: React.FC<LevelOrganicStepProps> = ({
                   <span className="text-xs font-semibold text-white/75">
                     Средний ориентир по анкете
                   </span>
-                  <span className="font-display-upright text-2xl leading-none text-white tabular-nums">
+                  <span className="text-[22px] font-extrabold leading-none text-white tabular-nums">
                     {evaluation.average_skill_score.toFixed(2)}
-                    <span className="font-mono text-xs text-white/55"> / 10</span>
+                    <span className="text-xs font-bold text-white/55"> / 10</span>
                   </span>
                 </div>
 
@@ -152,7 +152,7 @@ export const LevelOrganicStep: React.FC<LevelOrganicStepProps> = ({
                     >
                       Новичок
                     </p>
-                    <p className="font-mono text-[9.5px] text-white/40">0–3.99</p>
+                    <p className="text-[10px] font-medium text-white/40 tabular-nums">0–3.99</p>
                   </div>
                   <div className="col-span-4 text-center">
                     <p
@@ -162,7 +162,7 @@ export const LevelOrganicStep: React.FC<LevelOrganicStepProps> = ({
                     >
                       Средний
                     </p>
-                    <p className="font-mono text-[9.5px] text-white/40">4–7.99</p>
+                    <p className="text-[10px] font-medium text-white/40 tabular-nums">4–7.99</p>
                   </div>
                   <div className="col-span-2 text-right">
                     <p
@@ -172,7 +172,7 @@ export const LevelOrganicStep: React.FC<LevelOrganicStepProps> = ({
                     >
                       Профи
                     </p>
-                    <p className="font-mono text-[9.5px] text-white/40">8–10</p>
+                    <p className="text-[10px] font-medium text-white/40 tabular-nums">8–10</p>
                   </div>
                 </div>
               </div>
@@ -205,7 +205,7 @@ export const LevelOrganicStep: React.FC<LevelOrganicStepProps> = ({
               className="space-y-3"
             >
               <div>
-                <span className="inline-flex rounded-full bg-[#FCD6E7] px-3 py-1 font-mono text-[10px] font-bold tracking-wide text-[#111111] uppercase">
+                <span className="inline-flex rounded-full bg-[#FCD6E7] px-3 py-1 text-[11px] font-bold text-[#111111] uppercase">
                   Ручной выбор уровня
                 </span>
                 <h1 className="font-display mt-2 text-[30px] leading-[0.94] uppercase text-[#111111]">
@@ -240,11 +240,11 @@ export const LevelOrganicStep: React.FC<LevelOrganicStepProps> = ({
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[10px] font-bold text-[#6F686C]">
+                          <span className="text-[11px] font-bold text-[#6F686C] tabular-nums">
                             УР. {lvl} · {info.rangeLabel}
                           </span>
                           {isAuto && (
-                            <span className="rounded-full bg-[#E91E78] px-2 py-0.5 font-mono text-[9px] font-bold text-white uppercase">
+                            <span className="rounded-full bg-[#E91E78] px-2 py-0.5 text-[9.5px] font-bold text-white uppercase">
                               Ориентир
                             </span>
                           )}

@@ -61,7 +61,7 @@ export const WelcomeOrganicStep: React.FC<WelcomeOrganicStepProps> = ({
             }}
           />
           <div className="absolute inset-y-0 left-0 flex flex-col justify-center px-4">
-            <span className="inline-flex w-fit rounded-full bg-[#E91E78] px-2.5 py-0.5 font-mono text-[9.5px] font-bold tracking-wider text-white uppercase">
+            <span className="inline-flex w-fit rounded-full bg-[#E91E78] px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white uppercase">
               ЦИКЛ #{cycleNumber} · 12 НЕДЕЛЬ
             </span>
             <p className="font-display mt-1.5 text-[28px] leading-[0.9] uppercase text-white">
@@ -81,7 +81,7 @@ export const WelcomeOrganicStep: React.FC<WelcomeOrganicStepProps> = ({
 
         {/* Имя в аккуратной белой карточке */}
         <div className="hhc-card p-3.5 shadow-club-card">
-          <label className="font-mono text-[10px] font-bold tracking-wider text-[#6F686C] uppercase">
+          <label className="text-[11px] font-extrabold tracking-wide text-[#6F686C] uppercase">
             Как к тебе обращаться? *
           </label>
           <input
@@ -95,7 +95,7 @@ export const WelcomeOrganicStep: React.FC<WelcomeOrganicStepProps> = ({
 
         {/* Статус в танцах — ровные вертикальные карточки без наложения текста */}
         <div className="space-y-2">
-          <p className="font-mono text-[10px] font-bold tracking-wider text-[#6F686C] uppercase">
+          <p className="text-[11px] font-extrabold tracking-wide text-[#6F686C] uppercase">
             Твой текущий статус в танцах *
           </p>
 

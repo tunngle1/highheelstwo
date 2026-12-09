@@ -6,9 +6,9 @@ import {
   ListChecks,
   MessageCircle,
   Play,
-  Star,
   Users,
 } from 'lucide-react';
+import { SparkleCluster, SparkleGlint } from '../components/EditorialAccents';
 import { CLUB_EVENTS } from '../data/clubContent';
 import { DIRECTIONS, LESSON_MAP, SKILL_MAP } from '../data/lessons';
 import { MemberState, TabId } from '../types/club';
@@ -116,24 +116,32 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       title: 'Уроки',
       subtitle: 'Техника, хореография',
       icon: Play,
+      iconBg: 'bg-[#FCD6E7] text-[#E91E78]',
+      fillIcon: true,
       onClick: () => onNavigate('lessons'),
     },
     {
       title: 'Задания',
       subtitle: tasksSubtitle,
       icon: ListChecks,
+      iconBg: 'bg-[#E91E78] text-white',
+      fillIcon: false,
       onClick: () => onNavigate('route'),
     },
     {
       title: 'Куратор',
       subtitle: 'Разбор твоих видео',
       icon: MessageCircle,
+      iconBg: 'bg-[#EDE4FA] text-[#7C3AED]',
+      fillIcon: false,
       onClick: () => onOpenCurator('chat'),
     },
     {
       title: 'Комьюнити',
       subtitle: 'Общение, события',
       icon: Users,
+      iconBg: 'bg-[#DDF868] text-[#111111]',
+      fillIcon: false,
       onClick: () => onNavigate('club'),
     },
   ];
@@ -156,14 +164,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   'linear-gradient(90deg, #111111 0%, rgba(17,17,17,0.85) 38%, rgba(17,17,17,0.2) 62%, rgba(17,17,17,0) 85%)',
               }}
             />
-            <Star
-              aria-hidden
-              className="pointer-events-none absolute right-5 bottom-5 h-9 w-9 rotate-12 text-white/85"
-              strokeWidth={1.25}
+            <SparkleCluster
+              variant="chrome"
+              className="pointer-events-none absolute right-4 bottom-4 h-12 w-12"
             />
 
-            <div className="relative z-10 flex min-h-[246px] flex-col justify-center p-5 sm:min-h-[300px] sm:p-7">
-              <h1 className="font-display pb-1 text-[52px] leading-[0.86] uppercase text-[#E91E78] sm:text-[64px]">
+            <div className="relative z-10 flex min-h-[246px] flex-col justify-between p-5 sm:min-h-[300px] sm:p-7">
+              <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold text-white/90 backdrop-blur-xs">
+                <SparkleGlint variant="pink" className="h-3.5 w-3.5" />
+                <span>Набор #{user.cohortNumber} · 12 недель</span>
+              </span>
+
+              <h1 className="font-display my-auto py-3 pb-1 text-[52px] leading-[0.86] uppercase text-[#E91E78] sm:text-[64px]">
                 High
                 <br />
                 Heels
@@ -181,10 +193,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             onClick={onOpenOnboarding}
             className="hhc-tape relative block w-full -rotate-[1.2deg] px-5 pt-4 pb-5 text-left transition-transform duration-100 ease-out active:scale-[0.98]"
           >
-            <Star
-              aria-hidden
-              className="absolute top-2.5 right-16 h-6 w-6 -rotate-12 text-[#E91E78]"
-              strokeWidth={1.5}
+            <SparkleGlint
+              variant="pink"
+              className="pointer-events-none absolute top-3 right-16 h-6 w-6"
             />
             <p className="text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
               Твоя точка старта
@@ -206,10 +217,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             onClick={() => onNavigate('route')}
             className="hhc-tape relative block w-full -rotate-[1.2deg] px-5 pt-4 pb-5 text-left transition-transform duration-100 ease-out active:scale-[0.98]"
           >
-            <Star
-              aria-hidden
-              className="absolute top-2.5 right-16 h-6 w-6 -rotate-12 text-[#E91E78]"
-              strokeWidth={1.5}
+            <SparkleGlint
+              variant="pink"
+              className="pointer-events-none absolute top-3 right-16 h-6 w-6"
             />
             <p className="truncate pr-16 text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
               {directionTitle} · уровень {route!.baseLevel}
@@ -325,14 +335,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             Внутри клуба
           </h2>
           <div className="mt-3 grid grid-cols-2 gap-2.5">
-            {clubSections.map(({ title, subtitle, icon: Icon, onClick }) => (
+            {clubSections.map(({ title, subtitle, icon: Icon, iconBg, fillIcon, onClick }) => (
               <button
                 key={title}
                 type="button"
                 onClick={onClick}
-                className="flex items-start gap-2.5 rounded-[14px] border border-[#E2DADD] bg-white px-3 py-3 text-left transition-transform duration-100 ease-out active:scale-[0.97]"
+                className="flex items-start gap-2.5 rounded-[16px] border border-[#E2DADD] bg-white px-3 py-3 text-left transition-transform duration-100 ease-out active:scale-[0.97]"
               >
-                <Icon className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[#111111]" strokeWidth={1.75} />
+                <span
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] ${iconBg}`}
+                >
+                  <Icon
+                    className="h-[17px] w-[17px]"
+                    strokeWidth={1.9}
+                    fill={fillIcon ? 'currentColor' : 'none'}
+                  />
+                </span>
                 <span className="min-w-0">
                   <span className="block text-[14px] font-extrabold leading-tight text-[#111111]">
                     {title}
@@ -361,14 +379,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </button>
 
             <div className="mt-3 divide-y divide-[#EAE3E6] overflow-hidden rounded-[16px] border border-[#EAE3E6] bg-white">
-              {nextEvents.map((event) => (
+              {nextEvents.map((event, idx) => (
                 <button
                   key={event.id}
                   type="button"
                   onClick={() => onNavigate('club', 'events')}
                   className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-[#FAF8F6]"
                 >
-                  <Calendar className="h-[18px] w-[18px] shrink-0 text-[#111111]" strokeWidth={1.75} />
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] ${
+                      idx % 2 === 0
+                        ? 'bg-[#FCD6E7]/85 text-[#E91E78]'
+                        : 'bg-[#EDE4FA] text-[#7C3AED]'
+                    }`}
+                  >
+                    <Calendar className="h-[17px] w-[17px]" strokeWidth={1.85} />
+                  </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14px] font-bold text-[#111111]">
                       {event.title}

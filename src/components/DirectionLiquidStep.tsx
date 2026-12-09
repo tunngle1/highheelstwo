@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, Check, Sparkles, Star, X } from 'lucide-react';
+import { ArrowRight, Check, Sparkles, X } from 'lucide-react';
 import { DIRECTIONS } from '../data/lessons';
 import { DirectionId } from '../types/club';
 import { hapticSelection } from '../utils/haptics';
+import { SparkleGlint } from './EditorialAccents';
 import { OrganicScreenShell, OrganicStepHeader } from './onboarding/OrganicDesignKit';
 
 interface DirectionLiquidStepProps {
@@ -63,10 +64,9 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
               От выбора направления зависят цели и акценты на следующем шаге.
             </p>
           </div>
-          <Star
-            aria-hidden
-            className="mt-1 h-7 w-7 shrink-0 -rotate-12 text-[#111111]"
-            strokeWidth={1.35}
+          <SparkleGlint
+            variant="pink"
+            className="mt-1 h-7 w-7 shrink-0"
           />
         </div>
 
@@ -177,7 +177,7 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
             >
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className="font-mono text-[10px] font-bold tracking-wider text-[#E91E78] uppercase">
+                  <p className="text-[11px] font-extrabold tracking-wide text-[#E91E78] uppercase">
                     Своя цель
                   </p>
                   <h2 className="font-display mt-0.5 text-2xl uppercase text-[#111111]">

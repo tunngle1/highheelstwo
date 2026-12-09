@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Compass,
+  Crown,
   History,
   LogOut,
   MessageCircle,
@@ -13,8 +14,10 @@ import {
   SlidersHorizontal,
   Sparkles,
   Star,
+  Zap,
 } from 'lucide-react';
 import { patchMemberLevelOnServer } from '../api/levelApi';
+import { SparkleGlint } from '../components/EditorialAccents';
 import { getStatusLabel } from '../components/LessonDetailModal';
 import { SkillRadar } from '../components/SkillRadar';
 import { UserAvatar } from '../components/UserAvatar';
@@ -134,10 +137,9 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
         </section>
 
         <section className="hhc-tape relative -rotate-[1deg] px-5 pt-4 pb-5">
-          <Star
-            aria-hidden
-            className="pointer-events-none absolute top-3 right-5 h-6 w-6 rotate-12 text-[#E91E78]"
-            strokeWidth={1.35}
+          <SparkleGlint
+            variant="pink"
+            className="pointer-events-none absolute top-3 right-5 h-6 w-6"
           />
           <p className="text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
             Твой прогресс и карта навыков
@@ -205,6 +207,34 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
     SKILLS.reduce((acc, s) => acc + (confirmedScores[s.id] ?? 0), 0) / SKILLS.length;
   const totalDelta = +(avgConfirmed - avgStart).toFixed(1);
 
+  const achievements = [
+    {
+      id: 'first-move',
+      label: 'FIRST MOVE',
+      unlocked: watchedLessonIds.length >= 1 || Boolean(onboarding),
+      tileClass: 'bg-[#F2EFF3] text-[#111111]',
+      icon: Star,
+      fillIcon: true,
+    },
+    {
+      id: 'main-character',
+      label: 'MAIN CHARACTER',
+      unlocked: submissions.length >= 1,
+      tileClass: 'bg-[#FCD6E7] text-[#E91E78]',
+      icon: Crown,
+      fillIcon: false,
+    },
+    {
+      id: 'in-rhythm',
+      label: 'В РИТМЕ',
+      unlocked: route.currentWeek >= 2 || watchedLessonIds.length >= 2,
+      tileClass: 'bg-[#DDF868] text-[#111111]',
+      icon: Zap,
+      fillIcon: false,
+    },
+  ];
+  const unlockedAchievementsCount = achievements.filter((a) => a.unlocked).length;
+
   return (
     <div className="space-y-5 pb-8">
       {/* 1. CLEAN PROFILE HERO (matches Reference #4) */}
@@ -236,23 +266,59 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
         {/* 3-Column Horizontal Stat Strip */}
         <div className="mt-5 grid grid-cols-3 divide-x divide-[#EAE3E6] rounded-[16px] border border-[#EAE3E6] bg-[#FAF8F6] py-3">
           <div className="px-2">
-            <p className="font-display-upright text-2xl text-[#111111] tabular-nums">
+            <p className="text-[22px] font-extrabold leading-none text-[#111111] tabular-nums">
               {watchedLessonIds.length}
             </p>
-            <p className="mt-0.5 text-[11px] font-semibold text-[#6F686C]">уроков отм.</p>
+            <p className="mt-1 text-[11px] font-semibold text-[#6F686C]">уроков отм.</p>
           </div>
           <div className="px-2">
-            <p className="font-display-upright text-2xl text-[#E91E78] tabular-nums">
+            <p className="text-[22px] font-extrabold leading-none text-[#E91E78] tabular-nums">
               {avgWatchPercent}%
             </p>
-            <p className="mt-0.5 text-[11px] font-semibold text-[#6F686C]">досмотр</p>
+            <p className="mt-1 text-[11px] font-semibold text-[#6F686C]">досмотр</p>
           </div>
           <div className="px-2">
-            <p className="font-display-upright text-2xl text-[#111111] tabular-nums">
+            <p className="text-[22px] font-extrabold leading-none text-[#111111] tabular-nums">
               {approvedSubmissions.length}
             </p>
-            <p className="mt-0.5 text-[11px] font-semibold text-[#6F686C]">зачтено</p>
+            <p className="mt-1 text-[11px] font-semibold text-[#6F686C]">зачтено</p>
           </div>
+        </div>
+      </section>
+
+      {/* 1.5 ДОСТИЖЕНИЯ (3 цветные плитки, как в макете) */}
+      <section>
+        <div className="flex items-baseline justify-between px-0.5">
+          <h2 className="font-display text-[22px] leading-none uppercase text-[#111111]">
+            Достижения
+          </h2>
+          <span className="text-xs font-bold text-[#6F686C] tabular-nums">
+            {unlockedAchievementsCount} из 3
+          </span>
+        </div>
+
+        <div className="mt-2.5 grid grid-cols-3 gap-2.5">
+          {achievements.map(({ id, label, unlocked, tileClass, icon: Icon, fillIcon }) => (
+            <div
+              key={id}
+              className={`rounded-[18px] border border-[#E2DADD] bg-white px-2 py-3.5 text-center ${
+                unlocked ? '' : 'opacity-45 grayscale'
+              }`}
+            >
+              <span
+                className={`mx-auto flex h-12 w-12 items-center justify-center rounded-[14px] ${tileClass}`}
+              >
+                <Icon
+                  className="h-5 w-5"
+                  strokeWidth={1.9}
+                  fill={fillIcon ? 'currentColor' : 'none'}
+                />
+              </span>
+              <p className="mt-2.5 text-[10.5px] font-extrabold leading-tight tracking-[0.02em] text-[#111111] uppercase">
+                {label}
+              </p>
+            </div>
+          ))}
         </div>
       </section>
 
@@ -380,16 +446,18 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
         )}
       </section>
 
-      {/* 3. CLEAN PROFILE MENU ROWS (matches Reference #4 list) */}
+      {/* 3. CLEAN PROFILE MENU ROWS (с цветными квадратными бейджами) */}
       <section className="divide-y divide-[#EAE3E6] overflow-hidden rounded-[20px] border border-[#E2DADD] bg-white">
         {onStartOnboarding && (
           <button
             type="button"
             onClick={onStartOnboarding}
-            className="flex min-h-[52px] w-full items-center justify-between px-4 text-left text-xs font-bold text-[#111111] hover:bg-[#FAF8F6] sm:text-sm"
+            className="flex min-h-[54px] w-full items-center justify-between px-4 text-left text-xs font-bold text-[#111111] hover:bg-[#FAF8F6] sm:text-sm"
           >
             <span className="flex items-center gap-3">
-              <Sparkles className="h-4 w-4 text-[#E91E78]" strokeWidth={1.75} />
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#FCD6E7]/85 text-[#E91E78]">
+                <Sparkles className="h-4 w-4" strokeWidth={1.85} />
+              </span>
               <span>Моя анкета и цели</span>
             </span>
             <ChevronRight className="h-4 w-4 text-[#6F686C]" />
@@ -399,10 +467,12 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
         <button
           type="button"
           onClick={() => onOpenCurator('chat')}
-          className="flex min-h-[52px] w-full items-center justify-between px-4 text-left text-xs font-bold text-[#111111] hover:bg-[#FAF8F6] sm:text-sm"
+          className="flex min-h-[54px] w-full items-center justify-between px-4 text-left text-xs font-bold text-[#111111] hover:bg-[#FAF8F6] sm:text-sm"
         >
           <span className="flex items-center gap-3">
-            <MessageCircle className="h-4 w-4 text-[#111111]" strokeWidth={1.75} />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#EDE4FA] text-[#7C3AED]">
+              <MessageCircle className="h-4 w-4" strokeWidth={1.85} />
+            </span>
             <span>Чат с куратором ({user.curatorName})</span>
           </span>
           <ChevronRight className="h-4 w-4 text-[#6F686C]" />
@@ -411,10 +481,12 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
         <button
           type="button"
           onClick={() => onOpenCurator('studio')}
-          className="flex min-h-[52px] w-full items-center justify-between px-4 text-left text-xs font-bold text-[#111111] hover:bg-[#FAF8F6] sm:text-sm"
+          className="flex min-h-[54px] w-full items-center justify-between px-4 text-left text-xs font-bold text-[#111111] hover:bg-[#FAF8F6] sm:text-sm"
         >
           <span className="flex items-center gap-3">
-            <SlidersHorizontal className="h-4 w-4 text-[#111111]" strokeWidth={1.75} />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#DDF868]/85 text-[#111111]">
+              <SlidersHorizontal className="h-4 w-4" strokeWidth={1.85} />
+            </span>
             <span>Кабинет куратора (проверки и Точка А/Б)</span>
           </span>
           <ChevronRight className="h-4 w-4 text-[#6F686C]" />
@@ -423,10 +495,12 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
         <button
           type="button"
           onClick={() => onOpenCurator('stats')}
-          className="flex min-h-[52px] w-full items-center justify-between px-4 text-left text-xs font-bold text-[#111111] hover:bg-[#FAF8F6] sm:text-sm"
+          className="flex min-h-[54px] w-full items-center justify-between px-4 text-left text-xs font-bold text-[#111111] hover:bg-[#FAF8F6] sm:text-sm"
         >
           <span className="flex items-center gap-3">
-            <BarChart3 className="h-4 w-4 text-[#E91E78]" strokeWidth={1.75} />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#FFE4DC] text-[#E54836]">
+              <BarChart3 className="h-4 w-4" strokeWidth={1.85} />
+            </span>
             <span>Аналитика, досматриваемость и SLA (PM)</span>
           </span>
           <ChevronRight className="h-4 w-4 text-[#6F686C]" />
@@ -436,10 +510,12 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
           <button
             type="button"
             onClick={onResetOnboardingPreview}
-            className="flex min-h-[52px] w-full items-center justify-between px-4 text-left text-xs font-bold text-[#6F686C] hover:bg-[#FAF8F6]"
+            className="flex min-h-[54px] w-full items-center justify-between px-4 text-left text-xs font-bold text-[#6F686C] hover:bg-[#FAF8F6]"
           >
             <span className="flex items-center gap-3">
-              <Compass className="h-4 w-4" strokeWidth={1.75} />
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#FAF8F6] text-[#6F686C]">
+                <Compass className="h-4 w-4" strokeWidth={1.85} />
+              </span>
               <span>Посмотреть клуб до настройки (демо)</span>
             </span>
             <ChevronRight className="h-4 w-4" />
@@ -449,10 +525,12 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
         <button
           type="button"
           onClick={() => onSetSubscriptionStatus('expired')}
-          className="flex min-h-[52px] w-full items-center justify-between px-4 text-left text-xs font-bold text-[#6F686C] hover:bg-[#FAF8F6]"
+          className="flex min-h-[54px] w-full items-center justify-between px-4 text-left text-xs font-bold text-[#6F686C] hover:bg-[#FAF8F6]"
         >
           <span className="flex items-center gap-3">
-            <ShieldAlert className="h-4 w-4" strokeWidth={1.75} />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#FAF8F6] text-[#6F686C]">
+              <ShieldAlert className="h-4 w-4" strokeWidth={1.85} />
+            </span>
             <span>Проверить экран закрытого доступа (демо)</span>
           </span>
           <ChevronRight className="h-4 w-4" />
@@ -461,10 +539,12 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
         <button
           type="button"
           onClick={onLogout}
-          className="flex min-h-[52px] w-full items-center justify-between px-4 text-left text-xs font-bold text-[#D94343] hover:bg-[#FAF8F6]"
+          className="flex min-h-[54px] w-full items-center justify-between px-4 text-left text-xs font-bold text-[#D94343] hover:bg-[#FAF8F6]"
         >
           <span className="flex items-center gap-3">
-            <LogOut className="h-4 w-4" strokeWidth={1.75} />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#D94343]/12 text-[#D94343]">
+              <LogOut className="h-4 w-4" strokeWidth={1.85} />
+            </span>
             <span>Сменить Telegram-аккаунт</span>
           </span>
           <ChevronRight className="h-4 w-4" />

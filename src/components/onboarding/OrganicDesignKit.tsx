@@ -84,7 +84,7 @@ export const OrganicStepHeader: React.FC<OrganicStepHeaderProps> = ({
         <div className="pointer-events-auto flex items-center gap-2 shrink-0">
           {stepIndexLabel && (
             <span
-              className={`font-mono text-xs font-bold tabular-nums ${
+              className={`text-xs font-extrabold tabular-nums ${
                 isLightCounter ? 'text-[#FCD6E7]' : 'text-[#6F686C]'
               }`}
             >
@@ -121,7 +121,7 @@ export const OrganicStepHeader: React.FC<OrganicStepHeaderProps> = ({
             HIGH HEELS CLUB
           </span>
           {stepIndexLabel && (
-            <span className="font-mono text-[11px] font-extrabold text-[#E91E78] tabular-nums">
+            <span className="text-[11px] font-extrabold text-[#E91E78] tabular-nums">
               {stepIndexLabel}
             </span>
           )}

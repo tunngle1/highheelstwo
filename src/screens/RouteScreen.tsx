@@ -10,9 +10,9 @@ import {
   Play,
   Send,
   SlidersHorizontal,
-  Star,
   Upload,
 } from 'lucide-react';
+import { SparkleCluster, SparkleGlint } from '../components/EditorialAccents';
 import { getStatusLabel } from '../components/LessonDetailModal';
 import { DISCIPLINE_DIAGNOSTIC_TASKS, LESSON_MAP, SKILL_MAP } from '../data/lessons';
 import { DANCER_LEVELS } from '../engine/levelEngine';
@@ -73,10 +73,9 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
         </div>
 
         <div className="hhc-tape relative -rotate-[1deg] px-5 pt-4 pb-5">
-          <Star
-            aria-hidden
-            className="pointer-events-none absolute top-3 right-5 h-6 w-6 rotate-12 text-[#E91E78]"
-            strokeWidth={1.35}
+          <SparkleGlint
+            variant="pink"
+            className="pointer-events-none absolute top-3 right-5 h-6 w-6"
           />
           <p className="text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
             Твоя точка старта
@@ -243,10 +242,9 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                 'linear-gradient(180deg, rgba(17,17,17,0.18) 0%, rgba(17,17,17,0.88) 100%)',
             }}
           />
-          <Star
-            aria-hidden
-            className="pointer-events-none absolute top-3.5 right-4 h-7 w-7 rotate-12 text-white/85"
-            strokeWidth={1.35}
+          <SparkleCluster
+            variant="chrome"
+            className="pointer-events-none absolute top-3 right-3.5 h-10 w-10"
           />
 
           <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 sm:p-6">
@@ -329,7 +327,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
               className="group mt-2.5 flex w-full items-center justify-between gap-3 text-left"
             >
               <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#111111] text-[#111111] transition-colors group-hover:bg-[#111111] group-hover:text-white">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FCD6E7] text-[#E91E78] transition-colors group-hover:bg-[#E91E78] group-hover:text-white">
                   <Play className="ml-0.5 h-4 w-4 fill-current" />
                 </span>
                 <div className="min-w-0">

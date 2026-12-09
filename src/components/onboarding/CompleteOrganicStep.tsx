@@ -55,7 +55,7 @@ export const CompleteOrganicStep: React.FC<CompleteOrganicStepProps> = ({
 
       <div className="relative z-10 flex flex-1 flex-col justify-between overflow-y-auto overscroll-y-contain px-5 pt-4 pb-2">
         <div className="hhc-tape -rotate-[0.8deg] p-5">
-          <span className="inline-flex rounded-full bg-[#111111] px-3 py-1 font-mono text-[10px] font-bold tracking-wider text-[#FCD6E7] uppercase">
+          <span className="inline-flex rounded-full bg-[#111111] px-3 py-1 text-[11px] font-bold text-[#FCD6E7] uppercase">
             Схема 3+1 · 2 урока в понедельник
           </span>
           <h1 className="font-display mt-3 text-[34px] leading-[0.94] uppercase text-[#111111]">
@@ -77,13 +77,13 @@ export const CompleteOrganicStep: React.FC<CompleteOrganicStepProps> = ({
                 УР. {activeLevel} — {DANCER_LEVELS[activeLevel].name}
               </span>
             </div>
-            <span className="font-mono text-sm font-bold text-[#FCD6E7] tabular-nums">
+            <span className="text-sm font-extrabold text-[#FCD6E7] tabular-nums">
               {evaluation.average_skill_score.toFixed(2)}/10
             </span>
           </div>
 
           <div className="mt-3.5 border-t border-white/12 pt-3.5 text-xs">
-            <p className="font-mono text-[10px] font-bold tracking-wider text-white/55 uppercase">
+            <p className="text-[11px] font-bold text-white/55 uppercase">
               Ориентиры (уточнит куратор по Точке А)
             </p>
             <p className="mt-1 font-bold text-[#FCD6E7]">{topPriorityLabels}</p>
