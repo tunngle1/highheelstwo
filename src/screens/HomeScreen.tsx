@@ -21,8 +21,6 @@ interface HomeScreenProps {
   onOpenOnboarding?: () => void;
 }
 
-const TICKER_WORDS = ['DANCE DANCE DANCE', 'SLAY', 'BACKSTAGE', 'COMMUNITY'];
-
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   state,
   onNavigate,
@@ -143,19 +141,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   return (
     <div className="space-y-6 pb-8 md:grid md:grid-cols-12 md:items-start md:gap-6 md:space-y-0">
       <div className="space-y-5 md:col-span-7">
-        {/* 1. ГЕРОЙ: ч/б фото + розовый курсивный логотип + бегущая строка */}
+        {/* 1. ГЕРОЙ: ч/б фото + розовый курсивный логотип */}
         <section className="overflow-hidden rounded-[22px] bg-[#111111] text-white">
-          <div className="relative min-h-[236px] sm:min-h-[300px]">
+          <div className="relative min-h-[246px] sm:min-h-[300px]">
             <img
               src="/assets/club/hero_dancer.jpg"
               alt=""
-              className="pointer-events-none absolute inset-y-0 right-0 h-full w-[64%] object-cover object-[30%_20%] grayscale contrast-[1.15]"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[76%_14%] grayscale contrast-[1.12]"
             />
             <div
               className="pointer-events-none absolute inset-0"
               style={{
                 background:
-                  'linear-gradient(90deg, #111111 0%, #111111 34%, rgba(17,17,17,0.55) 58%, rgba(17,17,17,0) 82%)',
+                  'linear-gradient(90deg, #111111 0%, rgba(17,17,17,0.85) 38%, rgba(17,17,17,0.2) 62%, rgba(17,17,17,0) 85%)',
               }}
             />
             <Star
@@ -164,31 +162,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               strokeWidth={1.25}
             />
 
-            <div className="relative z-10 flex min-h-[236px] flex-col justify-between p-5 sm:min-h-[300px] sm:p-7">
-              <h1 className="font-display pb-1 text-[50px] leading-[0.86] uppercase text-[#E91E78] sm:text-[64px]">
+            <div className="relative z-10 flex min-h-[246px] flex-col justify-center p-5 sm:min-h-[300px] sm:p-7">
+              <h1 className="font-display pb-1 text-[52px] leading-[0.86] uppercase text-[#E91E78] sm:text-[64px]">
                 High
                 <br />
                 Heels
                 <br />
                 Club
               </h1>
-              <p className="mt-4 text-[11px] font-extrabold leading-[1.35] tracking-[0.04em] text-white uppercase">
-                Танец. Развитие.
-                <br />
-                Сообщество.
-                <br />
-                Выступления.
-              </p>
             </div>
-          </div>
-
-          <div className="hhc-ticker flex items-center gap-3 overflow-hidden whitespace-nowrap px-4 py-2">
-            {TICKER_WORDS.map((word, idx) => (
-              <React.Fragment key={word}>
-                {idx > 0 && <span className="text-[11px] text-white/80">✶</span>}
-                <span className="font-display text-[14px] leading-none uppercase">{word}</span>
-              </React.Fragment>
-            ))}
           </div>
         </section>
 
