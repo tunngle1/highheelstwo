@@ -55,7 +55,7 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
       <div className="relative z-10 flex flex-1 flex-col overflow-y-auto overscroll-y-contain px-5 pt-4 pb-2">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <StickerPill variant="lime" size="xs" tilt="left" className="mb-2">
+            <StickerPill variant="pink" size="xs" tilt="left" className="mb-2">
               ВЫБЕРИ СВОЁ
             </StickerPill>
             <h1 className="font-display text-[32px] leading-[0.92] uppercase text-[#111111] sm:text-[36px]">

@@ -185,16 +185,9 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
                     alt={item.title}
                     className="h-full w-full object-cover object-top"
                   />
-                  {idx === 0 ? (
+                  {idx === 0 && (
                     <StickerPill variant="lime" tilt="left" className="absolute top-2.5 left-2.5">
                       NEW
-                    </StickerPill>
-                  ) : (
-                    <StickerPill
-                      variant={item.kind === 'choreo' ? 'hot' : 'lilac'}
-                      className="absolute top-2.5 left-2.5"
-                    >
-                      {item.kind === 'choreo' ? 'CHOREO' : 'РУТИНА'}
                     </StickerPill>
                   )}
                 </button>
@@ -289,19 +282,11 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
                       <StickerPill variant="pink" className="absolute top-2.5 left-2.5">
                         ✓ ГОТОВО
                       </StickerPill>
-                    ) : unlocked && weeks.length > 0 ? (
-                      <StickerPill variant="hot" className="absolute top-2.5 left-2.5">
-                        НЕД {weeks[0]}
-                      </StickerPill>
-                    ) : unlocked ? (
-                      <StickerPill variant="pink" className="absolute top-2.5 left-2.5">
-                        БАЗА
-                      </StickerPill>
-                    ) : (
+                    ) : !unlocked ? (
                       <StickerPill variant="ink" className="absolute top-2.5 left-2.5">
                         СКОРО
                       </StickerPill>
-                    )}
+                    ) : null}
 
                     {!unlocked && (
                       <span className="absolute inset-0 flex flex-col items-center justify-center bg-black/35 px-2 text-center text-white">
@@ -330,6 +315,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
                 <div className="flex flex-1 flex-col justify-between p-3">
                   <div>
                     <p className="text-[10.5px] font-bold text-[#6F686C] uppercase">
+                      {weeks.length > 0 ? `НЕД ${weeks[0]} · ` : ''}
                       {SKILL_MAP[lesson.skillId].shortName} · {lesson.durationMinutes} мин
                     </p>
                     <button

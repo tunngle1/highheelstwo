@@ -54,7 +54,7 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
       <div className="relative z-10 flex flex-1 flex-col overflow-y-auto overscroll-y-contain px-5 pt-4 pb-2">
         <div>
           {directionTitle && (
-            <StickerPill variant="lime" size="xs">
+            <StickerPill variant="pink" size="xs">
               {directionTitle}
             </StickerPill>
           )}

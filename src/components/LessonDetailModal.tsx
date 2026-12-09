@@ -426,7 +426,7 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
                       ДОМАШНЕЕ ЗАДАНИЕ
                     </span>
                   </div>
-                  <StickerPill variant="lime" size="xs" tilt="right">
+                  <StickerPill variant="ink" size="xs" tilt="right">
                     ДО 2 МИН
                   </StickerPill>
                 </div>

@@ -243,13 +243,10 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
             variant="chrome"
             className="pointer-events-none absolute top-3 right-3.5 h-10 w-10"
           />
-          <StickerPill
-            variant="lime"
-            tilt="left"
-            className="pointer-events-none absolute top-3.5 left-4"
-          >
-            НЕД {route.currentWeek} / 12
-          </StickerPill>
+          <SparkleGlint
+            variant="pink"
+            className="pointer-events-none absolute top-4 left-4 h-6 w-6"
+          />
 
           <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 sm:p-6">
             <div className="hhc-tape inline-block -rotate-[1.8deg] px-4 py-1.5">
@@ -272,9 +269,15 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
               {onboarding.goal12Weeks}
             </h1>
           </div>
-          <StickerPill variant={isPreliminaryRoute ? 'pink' : 'lime'} size="xs">
-            {isPreliminaryRoute ? 'Предварительный' : 'Подтверждён'}
-          </StickerPill>
+          {isPreliminaryRoute ? (
+            <StickerPill variant="pink" size="xs">
+              Предварительный
+            </StickerPill>
+          ) : (
+            <span className="shrink-0 rounded-full border border-[#2F855A]/30 bg-[#2F855A]/12 px-2.5 py-1 text-[10.5px] font-extrabold text-[#2F855A] uppercase">
+              Подтверждён
+            </span>
+          )}
         </div>
 
         <div>

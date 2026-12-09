@@ -8,7 +8,7 @@ import {
   Play,
   Users,
 } from 'lucide-react';
-import { SparkleCluster, SparkleGlint, StickerPill, StickerVariant } from '../components/EditorialAccents';
+import { SparkleCluster, StickerPill, StickerVariant } from '../components/EditorialAccents';
 import { CLUB_EVENTS } from '../data/clubContent';
 import { DIRECTIONS, LESSON_MAP, SKILL_MAP } from '../data/lessons';
 import { MemberState, TabId } from '../types/club';
@@ -177,13 +177,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   'linear-gradient(90deg, #111111 0%, rgba(17,17,17,0.85) 38%, rgba(17,17,17,0.2) 62%, rgba(17,17,17,0) 85%)',
               }}
             />
-            <StickerPill
-              variant="lime"
-              tilt="right"
-              className="pointer-events-none absolute top-4 right-4 z-10"
-            >
-              HIGH HEELS
-            </StickerPill>
             <SparkleCluster
               variant="chrome"
               className="pointer-events-none absolute right-4 bottom-4 h-12 w-12"
@@ -208,19 +201,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             onClick={onOpenOnboarding}
             className="hhc-tape relative block w-full -rotate-[1.2deg] px-5 pt-4 pb-5 text-left transition-transform duration-100 ease-out active:scale-[0.98]"
           >
-            <StickerPill
-              variant="lime"
-              size="xs"
-              tilt="right"
-              className="pointer-events-none absolute top-3.5 right-4"
-            >
-              СТАРТ
-            </StickerPill>
-            <SparkleGlint
+            <SparkleCluster
               variant="pink"
-              className="pointer-events-none absolute top-3 right-24 h-6 w-6"
+              className="pointer-events-none absolute top-2.5 right-3.5 h-9 w-9"
             />
-            <p className="text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
+            <p className="pr-12 text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
               Твоя точка старта
             </p>
             <div className="mt-1 flex items-end justify-between gap-3">
@@ -240,19 +225,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             onClick={() => onNavigate('route')}
             className="hhc-tape relative block w-full -rotate-[1.2deg] px-5 pt-4 pb-5 text-left transition-transform duration-100 ease-out active:scale-[0.98]"
           >
-            <StickerPill
-              variant={currentWeekPlan?.isCheckpointWeek ? 'butter' : 'lime'}
-              size="xs"
-              tilt="right"
-              className="pointer-events-none absolute top-3.5 right-4"
-            >
-              {currentWeekPlan?.isCheckpointWeek ? 'КОНТРОЛЬ' : 'АКТИВНО'}
-            </StickerPill>
-            <SparkleGlint
+            <SparkleCluster
               variant="pink"
-              className="pointer-events-none absolute top-3 right-26 h-6 w-6"
+              className="pointer-events-none absolute top-2.5 right-3.5 h-9 w-9"
             />
-            <p className="truncate pr-28 text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
+            <p className="truncate pr-12 text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
               {directionTitle} · уровень {route!.baseLevel}
             </p>
             <div className="mt-1 flex items-end justify-between gap-3">

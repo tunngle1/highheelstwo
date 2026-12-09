@@ -76,7 +76,7 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <p className="truncate text-xs font-extrabold sm:text-sm">Чат с куратором</p>
-                <StickerPill variant="lime" size="xs">
+                <StickerPill variant="pink" size="xs">
                   ЛИЧНО
                 </StickerPill>
               </div>
@@ -205,7 +205,7 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
                         </p>
                         {(idx === 0 || isBooked) && (
                           <StickerPill
-                            variant={isBooked ? 'pink' : 'lime'}
+                            variant={isBooked ? 'pink' : 'hot'}
                             size="xs"
                             tilt="right"
                           >

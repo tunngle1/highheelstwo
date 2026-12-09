@@ -62,7 +62,7 @@ export const WelcomeOrganicStep: React.FC<WelcomeOrganicStepProps> = ({
             }}
           />
           <div className="absolute inset-y-0 left-0 flex flex-col justify-center px-4">
-            <StickerPill variant="lime" size="xs" tilt="left" className="w-fit">
+            <StickerPill variant="pink" size="xs" tilt="left" className="w-fit">
               ЦИКЛ #{cycleNumber} · 12 НЕДЕЛЬ
             </StickerPill>
             <p className="font-display mt-2 text-[28px] leading-[0.9] uppercase text-white">

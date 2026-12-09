@@ -222,7 +222,7 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
               fallbackMode="image"
               className="h-16 w-16 ring-2 ring-[#E91E78]"
             />
-            <span className="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-full border-[1.5px] border-[#111111] bg-[#C8FF3A] text-[9.5px] font-extrabold text-[#111111] ring-2 ring-white tabular-nums">
+            <span className="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-full border-[1.5px] border-[#111111] bg-[#FCD6E7] text-[9.5px] font-extrabold text-[#111111] ring-2 ring-white tabular-nums">
               У{assessment.selected_level}
             </span>
           </div>
@@ -292,7 +292,7 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
             </span>
 
             <span className="flex shrink-0 items-center gap-2">
-              <StickerPill variant="lime" size="xs" className="tabular-nums">
+              <StickerPill variant="pink" size="xs" className="tabular-nums">
                 {totalDelta >= 0 ? `+${totalDelta}` : totalDelta}
               </StickerPill>
               <ChevronDown

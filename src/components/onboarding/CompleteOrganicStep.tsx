@@ -56,7 +56,7 @@ export const CompleteOrganicStep: React.FC<CompleteOrganicStepProps> = ({
 
       <div className="relative z-10 flex flex-1 flex-col justify-between overflow-y-auto overscroll-y-contain px-5 pt-4 pb-2">
         <div className="hhc-tape -rotate-[0.8deg] p-5">
-          <StickerPill variant="lime" size="xs">
+          <StickerPill variant="ink" size="xs">
             СХЕМА 3+1 · 2 УРОКА В ПН
           </StickerPill>
           <h1 className="font-display mt-3 text-[34px] leading-[0.94] uppercase text-[#111111]">
