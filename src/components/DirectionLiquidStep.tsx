@@ -7,15 +7,6 @@ import { hapticSelection } from '../utils/haptics';
 import { SparkleGlint, StickerPill } from './EditorialAccents';
 import { OrganicScreenShell, OrganicStepHeader } from './onboarding/OrganicDesignKit';
 
-const DIRECTION_EMOJI: Record<DirectionId, string> = {
-  artist: '🌟',
-  freestyler: '⚡',
-  teacher: '👑',
-  choreographer: '🎬',
-  soul_dance: '💃',
-  organizer: '🪩',
-};
-
 interface DirectionLiquidStepProps {
   selectedDirections: DirectionId[];
   stepIndexLabel: string;
@@ -65,7 +56,7 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
         <div className="flex items-start justify-between gap-2">
           <div>
             <StickerPill variant="lime" size="xs" tilt="left" className="mb-2">
-              ✨ ВЫБЕРИ СВОЁ
+              ВЫБЕРИ СВОЁ
             </StickerPill>
             <h1 className="font-display text-[32px] leading-[0.92] uppercase text-[#111111] sm:text-[36px]">
               КЕМ ТЫ ХОЧЕШЬ
@@ -110,7 +101,7 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
 
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-extrabold leading-tight text-[#111111]">
-                    {DIRECTION_EMOJI[dir.id]} {dir.title}
+                    {dir.title}
                   </p>
                   <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-[#111111]/75">
                     {dir.subtitle}

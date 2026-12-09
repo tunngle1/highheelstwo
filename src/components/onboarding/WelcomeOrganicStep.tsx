@@ -7,12 +7,6 @@ import { hapticSelection } from '../../utils/haptics';
 import { StickerPill } from '../EditorialAccents';
 import { OrganicScreenShell, OrganicStepHeader } from './OrganicDesignKit';
 
-const STATUS_EMOJI: Record<DanceStatus, string> = {
-  beginner: '🌱',
-  continuing: '🔥',
-  teacher: '👑',
-};
-
 interface WelcomeOrganicStepProps {
   memberName: string;
   danceStatus: DanceStatus | null;
@@ -69,7 +63,7 @@ export const WelcomeOrganicStep: React.FC<WelcomeOrganicStepProps> = ({
           />
           <div className="absolute inset-y-0 left-0 flex flex-col justify-center px-4">
             <StickerPill variant="lime" size="xs" tilt="left" className="w-fit">
-              ✨ ЦИКЛ #{cycleNumber} · 12 НЕДЕЛЬ
+              ЦИКЛ #{cycleNumber} · 12 НЕДЕЛЬ
             </StickerPill>
             <p className="font-display mt-2 text-[28px] leading-[0.9] uppercase text-white">
               HIGH HEELS <span className="text-[#FCD6E7]">CLUB</span>
@@ -127,7 +121,7 @@ export const WelcomeOrganicStep: React.FC<WelcomeOrganicStepProps> = ({
                 >
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-extrabold leading-tight text-[#111111]">
-                      {STATUS_EMOJI[opt.id]} {opt.label}
+                      {opt.label}
                     </p>
                     <p className="mt-1 text-[11.5px] leading-snug text-[#111111]/75">
                       {opt.subtitle}

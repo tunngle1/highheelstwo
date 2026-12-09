@@ -127,7 +127,7 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
               </h1>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 <StickerPill variant="pink" size="xs">
-                  ✨ Участница · {tariffShort}
+                  Участница · {tariffShort}
                 </StickerPill>
                 <span className="text-[11px] text-[#6F686C]">{user.username}</span>
               </div>
@@ -233,7 +233,7 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
             </h1>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <StickerPill variant="pink" size="xs">
-                ✨ Участница · {tariffShort}
+                Участница · {tariffShort}
               </StickerPill>
               <span className="text-[11px] font-medium text-[#6F686C]">
                 до {user.subscriptionValidUntil}
@@ -250,19 +250,19 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
             <p className="text-[19px] font-extrabold leading-none text-[#111111] tabular-nums">
               {watchedLessonIds.length}
             </p>
-            <p className="mt-1 text-[10.5px] font-semibold text-[#6F686C]">🎬 уроков</p>
+            <p className="mt-1 text-[10.5px] font-semibold text-[#6F686C]">уроков</p>
           </div>
           <div className="px-2">
             <p className="text-[19px] font-extrabold leading-none text-[#E91E78] tabular-nums">
               {avgWatchPercent}%
             </p>
-            <p className="mt-1 text-[10.5px] font-semibold text-[#6F686C]">🔥 досмотр</p>
+            <p className="mt-1 text-[10.5px] font-semibold text-[#6F686C]">досмотр</p>
           </div>
           <div className="px-2">
             <p className="text-[19px] font-extrabold leading-none text-[#111111] tabular-nums">
               {approvedSubmissions.length}
             </p>
-            <p className="mt-1 text-[10.5px] font-semibold text-[#6F686C]">✅ зачтено</p>
+            <p className="mt-1 text-[10.5px] font-semibold text-[#6F686C]">зачтено</p>
           </div>
         </div>
       </section>
@@ -283,7 +283,7 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
               </span>
               <span className="min-w-0">
                 <span className="block truncate text-[13px] font-extrabold text-[#111111]">
-                  📊 Карта 6 навыков
+                  Карта 6 навыков
                 </span>
                 <span className="block truncate text-[11px] text-[#6F686C]">
                   Точка А → текущий прогресс {route.pointBScores ? '→ Б' : ''}
@@ -367,7 +367,7 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
               </span>
               <span className="min-w-0">
                 <span className="block truncate text-[13px] font-extrabold text-[#111111]">
-                  🎯 Мои цели и анкета
+                  Мои цели и анкета
                 </span>
                 <span className="block truncate text-[11px] text-[#6F686C]">{directionTitle}</span>
               </span>
@@ -448,7 +448,7 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
             </span>
             <span className="min-w-0">
               <span className="block truncate text-[13px] font-extrabold text-[#111111]">
-                💬 Чат с куратором
+                Чат с куратором
               </span>
               <span className="block truncate text-[11px] text-[#6F686C]">{user.curatorName}</span>
             </span>
@@ -470,7 +470,7 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
               </span>
               <span className="min-w-0">
                 <span className="block truncate text-[13px] font-extrabold text-[#111111]">
-                  📋 История проверок
+                  История проверок
                 </span>
                 <span className="block truncate text-[11px] text-[#6F686C] tabular-nums">
                   {submissions.length} работ

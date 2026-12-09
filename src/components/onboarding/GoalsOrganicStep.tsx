@@ -55,7 +55,7 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
         <div>
           {directionTitle && (
             <StickerPill variant="lime" size="xs">
-              🎯 {directionTitle}
+              {directionTitle}
             </StickerPill>
           )}
           <h1 className="font-display mt-2.5 text-[32px] leading-[0.94] uppercase text-[#111111] sm:text-[36px]">

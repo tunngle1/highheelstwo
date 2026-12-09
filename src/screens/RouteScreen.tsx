@@ -248,7 +248,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
             tilt="left"
             className="pointer-events-none absolute top-3.5 left-4"
           >
-            🔥 НЕД {route.currentWeek} / 12
+            НЕД {route.currentWeek} / 12
           </StickerPill>
 
           <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 sm:p-6">
@@ -273,7 +273,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
             </h1>
           </div>
           <StickerPill variant={isPreliminaryRoute ? 'pink' : 'lime'} size="xs">
-            {isPreliminaryRoute ? '✨ Предварительный' : '✅ Подтверждён'}
+            {isPreliminaryRoute ? 'Предварительный' : 'Подтверждён'}
           </StickerPill>
         </div>
 
@@ -296,7 +296,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
         <div className="rounded-[16px] border border-[#E2DADD] bg-[#FAF8F6] p-3.5">
           <div className="flex items-center justify-between gap-2">
             <p className="font-display text-[17px] leading-none uppercase text-[#111111]">
-              Следующий шаг ⚡
+              Следующий шаг
             </p>
             {nextLesson && (
               <StickerPill variant="lime" size="xs">
@@ -388,7 +388,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
           <div className="flex items-center gap-2">
             <Film className="h-4 w-4 text-[#E91E78]" strokeWidth={1.75} />
             <h2 className="font-display text-[22px] leading-none uppercase text-[#111111]">
-              ДИАГНОСТИКА · ТОЧКА А → ТОЧКА Б 🎯
+              ДИАГНОСТИКА · ТОЧКА А → ТОЧКА Б
             </h2>
           </div>
           <span className={`text-xs font-bold ${diagStatus.colorClass}`}>{diagStatus.text}</span>
@@ -610,7 +610,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <h2 className="font-display text-[24px] leading-none uppercase text-[#111111]">
-              КАЛЕНДАРЬ НА 12 НЕДЕЛЬ 🗓️
+              КАЛЕНДАРЬ НА 12 НЕДЕЛЬ
             </h2>
             <p className="mt-1 text-[11px] text-[#6F686C]">
               1–3 нед.: по 2 урока в понедельник · 4-я нед.: контрольное задание

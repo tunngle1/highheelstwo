@@ -257,7 +257,7 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
                   size="xs"
                   className="pointer-events-none absolute top-3 right-3 z-20"
                 >
-                  ✨ HD
+                  HD
                 </StickerPill>
               )}
 
@@ -291,7 +291,7 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <StickerPill variant="pink" size="xs">
-                👠 {lesson.issueCode}
+                {lesson.issueCode}
               </StickerPill>
               <span className="text-[11px] font-bold text-[#6F686C] uppercase">
                 {skill.shortName} · {lesson.levelLabel}
@@ -315,9 +315,9 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
           <div className="grid grid-cols-3 gap-1.5 rounded-full border border-[#E2DADD] bg-white p-1">
             {(
               [
-                { id: 'lesson', label: '🎬 Урок' },
-                { id: 'task', label: '🎯 Задание' },
-                { id: 'materials', label: '📎 Материалы' },
+                { id: 'lesson', label: 'Урок' },
+                { id: 'task', label: 'Задание' },
+                { id: 'materials', label: 'Материалы' },
               ] as const
             ).map((t) => (
               <button
@@ -427,7 +427,7 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
                     </span>
                   </div>
                   <StickerPill variant="lime" size="xs" tilt="right">
-                    📹 ДО 2 МИН
+                    ДО 2 МИН
                   </StickerPill>
                 </div>
 

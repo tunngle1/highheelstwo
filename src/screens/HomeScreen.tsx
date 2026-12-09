@@ -137,7 +137,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       fillIcon: false,
       badge:
         revisionSub || pendingCount > 0
-          ? { text: revisionSub ? '🔥 РАЗБОР' : `${pendingCount}`, variant: 'pink' }
+          ? { text: revisionSub ? 'РАЗБОР' : `${pendingCount}`, variant: 'pink' }
           : undefined,
       onClick: () => onNavigate('route'),
     },
@@ -182,7 +182,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               tilt="right"
               className="pointer-events-none absolute top-4 right-4 z-10"
             >
-              ✨ HIGH HEELS
+              HIGH HEELS
             </StickerPill>
             <SparkleCluster
               variant="chrome"
@@ -214,7 +214,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               tilt="right"
               className="pointer-events-none absolute top-3.5 right-4"
             >
-              ✨ СТАРТ
+              СТАРТ
             </StickerPill>
             <SparkleGlint
               variant="pink"
@@ -246,7 +246,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               tilt="right"
               className="pointer-events-none absolute top-3.5 right-4"
             >
-              {currentWeekPlan?.isCheckpointWeek ? '🎯 КОНТРОЛЬ' : '⚡ АКТИВНО'}
+              {currentWeekPlan?.isCheckpointWeek ? 'КОНТРОЛЬ' : 'АКТИВНО'}
             </StickerPill>
             <SparkleGlint
               variant="pink"
@@ -288,7 +288,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         {hasRoute && (
           <section>
             <h2 className="font-display text-[24px] leading-none uppercase text-[#111111]">
-              Следующий шаг ⚡
+              Следующий шаг
             </h2>
             <div className="mt-3 divide-y divide-[#EAE3E6] overflow-hidden rounded-[16px] border border-[#EAE3E6] bg-white">
               <button
@@ -348,8 +348,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   !diagnosticSub ? 'bg-[#FCD6E7]/45' : ''
                 }`}
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#111111] text-[13px] font-extrabold text-white">
-                  {!diagnosticSub ? '🎯' : 'A'}
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#111111] text-[11px] font-extrabold text-white">
+                  A
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
@@ -377,7 +377,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         {/* 4. ВНУТРИ КЛУБА */}
         <section>
           <h2 className="font-display text-[24px] leading-none uppercase text-[#111111]">
-            Внутри клуба ✨
+            Внутри клуба
           </h2>
           <div className="mt-3 grid grid-cols-2 gap-2.5">
             {clubSections.map(({ title, subtitle, icon: Icon, iconBg, fillIcon, badge, onClick }) => (
@@ -427,7 +427,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               className="hhc-tape flex w-full rotate-[0.8deg] items-center justify-between px-4 py-2 text-left transition-transform duration-100 ease-out active:scale-[0.98]"
             >
               <span className="font-display pb-0.5 text-[22px] leading-none uppercase text-[#111111]">
-                Ближайшие события 🗓️
+                Ближайшие события
               </span>
               <ArrowRight className="h-5 w-5 text-[#111111]" />
             </button>

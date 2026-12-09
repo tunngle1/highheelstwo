@@ -77,13 +77,13 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
     <div className="space-y-4 pb-8 sm:space-y-5">
       <div>
         <p className="text-[10.5px] font-extrabold tracking-[0.14em] text-[#6F686C] uppercase">
-          LEARN · MOVE · REPEAT ✨
+          LEARN · MOVE · REPEAT
         </p>
         <h1 className="font-display mt-1 text-[32px] leading-none uppercase text-[#111111] sm:text-[38px]">
           УРОКИ И РУТИНЫ
         </h1>
         <p className="mt-1 text-xs font-medium text-[#6F686C]">
-          По 2 урока каждый понедельник · хорео и рутины 👠
+          По 2 урока каждый понедельник · хорео и рутины
         </p>
       </div>
 
@@ -96,7 +96,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
             scope === 'route' ? 'bg-[#111111] text-white' : 'text-[#6F686C] hover:text-[#111111]'
           }`}
         >
-          ✨ Программа
+          Программа
         </button>
         <button
           type="button"
@@ -105,7 +105,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
             scope === 'choreo' ? 'bg-[#111111] text-white' : 'text-[#6F686C] hover:text-[#111111]'
           }`}
         >
-          🔥 Хорео
+          Хорео
         </button>
         <button
           type="button"
@@ -114,7 +114,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
             scope === 'saved' ? 'bg-[#111111] text-white' : 'text-[#6F686C] hover:text-[#111111]'
           }`}
         >
-          🔖 Избранное ({state.savedLessonIds.length})
+          Избранное ({state.savedLessonIds.length})
         </button>
       </div>
 
@@ -194,7 +194,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
                       variant={item.kind === 'choreo' ? 'hot' : 'lilac'}
                       className="absolute top-2.5 left-2.5"
                     >
-                      {item.kind === 'choreo' ? '🔥 CHOREO' : '✨ РУТИНА'}
+                      {item.kind === 'choreo' ? 'CHOREO' : 'РУТИНА'}
                     </StickerPill>
                   )}
                 </button>
@@ -295,11 +295,11 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
                       </StickerPill>
                     ) : unlocked ? (
                       <StickerPill variant="pink" className="absolute top-2.5 left-2.5">
-                        👠 БАЗА
+                        БАЗА
                       </StickerPill>
                     ) : (
                       <StickerPill variant="ink" className="absolute top-2.5 left-2.5">
-                        🔒 СКОРО
+                        СКОРО
                       </StickerPill>
                     )}
 

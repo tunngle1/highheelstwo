@@ -52,7 +52,7 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
     <div className="space-y-5 pb-8">
       <div>
         <p className="text-[10.5px] font-extrabold tracking-[0.14em] text-[#6F686C] uppercase">
-          COMMUNITY · EVENTS · REPLAYS ✨
+          COMMUNITY · EVENTS · REPLAYS
         </p>
         <h1 className="font-display mt-1 text-[32px] leading-none uppercase text-[#111111] sm:text-[38px]">
           КЛУБ И КОМЬЮНИТИ
@@ -77,7 +77,7 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
               <div className="flex items-center gap-1.5">
                 <p className="truncate text-xs font-extrabold sm:text-sm">Чат с куратором</p>
                 <StickerPill variant="lime" size="xs">
-                  💬 ЛИЧНО
+                  ЛИЧНО
                 </StickerPill>
               </div>
               <p className="truncate text-[11px] text-white/75">
@@ -103,7 +103,7 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
               <div className="flex items-center gap-1.5">
                 <p className="truncate text-xs font-extrabold sm:text-sm">Закрытый чат в Telegram</p>
                 <StickerPill variant="pink" size="xs">
-                  ✨ {user.cohortTotal}
+                  {user.cohortTotal}
                 </StickerPill>
               </div>
               <p className="truncate text-[11px] text-[#6F686C]">Поддержка, кружки и backstage</p>
@@ -116,8 +116,8 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
       {/* 2-Pill Switcher matching ТЗ (События | Записи) */}
       <div className="grid grid-cols-2 gap-1 rounded-full border border-[#E2DADD] bg-white p-1">
         {[
-          { id: 'events' as const, label: '🗓️ События' },
-          { id: 'media' as const, label: '🎙️ Записи' },
+          { id: 'events' as const, label: 'События' },
+          { id: 'media' as const, label: 'Записи' },
         ].map((t) => (
           <button
             key={t.id}
@@ -140,7 +140,7 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
           <div>
             <div className="hhc-tape flex rotate-[0.6deg] items-center justify-between px-4 py-2.5">
               <span className="font-display pb-0.5 text-[22px] leading-none uppercase text-[#111111]">
-                БЛИЖАЙШИЕ СОБЫТИЯ ✨
+                БЛИЖАЙШИЕ СОБЫТИЯ
               </span>
               <ArrowRight className="h-5 w-5 text-[#111111]" />
             </div>
@@ -209,7 +209,7 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
                             size="xs"
                             tilt="right"
                           >
-                            {isBooked ? '✅ ТЫ В СПИСКЕ' : '🔥 СКОРО'}
+                            {isBooked ? 'ТЫ В СПИСКЕ' : 'СКОРО'}
                           </StickerPill>
                         )}
                       </div>
@@ -255,10 +255,10 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
               const isPlaying = playingMediaId === item.id;
               const typeLabel =
                 item.type === 'podcast'
-                  ? '🎙️ Подкаст'
+                  ? 'Подкаст'
                   : item.type === 'replay'
-                  ? '🎬 Запись эфира'
-                  : '✨ Материал';
+                  ? 'Запись эфира'
+                  : 'Материал';
               const badgeVariant =
                 item.type === 'podcast'
                   ? 'lilac'
