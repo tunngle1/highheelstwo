@@ -188,21 +188,18 @@ export default function App() {
     <div className="min-h-screen bg-[#FAF8F6] text-[#111111]">
       {/* Clean Sticky Header */}
       <header
-        className="sticky top-0 z-30 border-b border-[#EAE3E6]/80 bg-[#FAF8F6]/95 backdrop-blur-md"
+        className="sticky top-0 z-30 border-b border-[#EAE3E6]/65 bg-[#FAF8F6]/90 backdrop-blur-md"
         style={{ paddingTop: 'var(--hhc-top-inset, env(safe-area-inset-top, 0px))' }}
       >
-        <div className="mx-auto flex h-[56px] max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
-          {/* Left: Star badge + Italic Condensed Brand */}
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="mx-auto flex h-[52px] max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
+          {/* Left: Clean Italic Condensed Brand Wordmark */}
+          <div className="flex items-center min-w-0">
             <button
               type="button"
               onClick={() => handleNavigate('home')}
-              className="flex items-center gap-2 text-left transition-opacity hover:opacity-85"
+              className="flex items-center text-left transition-opacity hover:opacity-80 active:scale-[0.98]"
             >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#E91E78] text-white shadow-xs">
-                <Sparkles className="h-3.5 w-3.5" strokeWidth={2.5} />
-              </span>
-              <span className="font-display truncate text-[21px] leading-none uppercase text-[#111111] sm:text-[23px]">
+              <span className="font-display truncate text-[20px] leading-none tracking-[-0.01em] uppercase text-[#111111] sm:text-[22px]">
                 HIGH HEELS CLUB
               </span>
             </button>
@@ -226,22 +223,22 @@ export default function App() {
                 >
                   {item.label}
                   {active && (
-                    <span className="absolute right-0 -bottom-[17px] left-0 h-0.5 bg-[#E91E78]" />
+                    <span className="absolute right-0 -bottom-[15px] left-0 h-0.5 bg-[#E91E78]" />
                   )}
                 </button>
               );
             })}
           </nav>
 
-          {/* Right: Bell + Circular Pink Initial Avatar + Menu */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Right: Bell + Avatar + Menu */}
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setNotificationsOpen(true)}
-              className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#111111] transition-colors hover:bg-black/5"
+              className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#111111] transition-transform duration-100 ease-out hover:bg-black/5 active:scale-95"
               aria-label="Уведомления"
             >
-              <Bell className="h-[19px] w-[19px]" strokeWidth={1.9} />
+              <Bell className="h-[19px] w-[19px]" strokeWidth={1.85} />
               {unreadCount > 0 && (
                 <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#E91E78] ring-2 ring-[#FAF8F6]" />
               )}
@@ -250,24 +247,24 @@ export default function App() {
             <button
               type="button"
               onClick={() => handleNavigate('profile')}
-              className="flex h-9 w-9 items-center justify-center rounded-full transition-transform active:scale-95"
+              className="flex h-9 w-9 items-center justify-center rounded-full transition-transform duration-100 ease-out active:scale-95"
               aria-label="Профиль участницы"
             >
               <UserAvatar
                 photoUrl={state.user.photoUrl}
                 firstName={state.user.firstName}
                 fallbackMode="initial"
-                className="h-9 w-9 ring-2 ring-[#E91E78]/35"
+                className="h-8 w-8 ring-1 ring-[#111111]/10"
               />
             </button>
 
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-[#111111] transition-colors hover:bg-black/5"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-[#111111] transition-transform duration-100 ease-out hover:bg-black/5 active:scale-95"
               aria-label="Меню клуба и демо-режимы"
             >
-              <Menu className="h-5 w-5" strokeWidth={1.9} />
+              <Menu className="h-5 w-5" strokeWidth={1.85} />
             </button>
           </div>
         </div>
