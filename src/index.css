@@ -1,36 +1,35 @@
 @import "tailwindcss";
 
 @theme {
-  --color-club-bg: #F7F5F4;
+  --color-club-bg: #FAF8F6;
   --color-club-surface: #FFFFFF;
-  --color-club-dark: #100F11;
-  --color-club-text: #100F11;
-  --color-club-muted: #6E6A6D;
-  --color-club-pink: #F2B6CC;
-  --color-club-hot: #D62868;
+  --color-club-dark: #111111;
+  --color-club-text: #111111;
+  --color-club-muted: #6F686C;
+  --color-club-pink: #FCD6E7;
+  --color-club-hot: #E91E78;
   --color-club-red: #E54836;
   --color-club-lilac: #C8B7DA;
-  --color-club-border: #E6E1E3;
-  --color-club-success: #3D8B68;
+  --color-club-border: #EAE3E6;
+  --color-club-success: #2F855A;
   --color-club-error: #D94343;
 
-  --font-display: "Unbounded", "Manrope", -apple-system, sans-serif;
+  --font-display: "Sofia Sans Extra Condensed", "Manrope", -apple-system, sans-serif;
   --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "JetBrains Mono", monospace;
 
-  --shadow-card: 0 6px 24px rgba(16, 15, 17, 0.06);
-  --shadow-floating: 0 12px 32px rgba(16, 15, 17, 0.14);
+  --shadow-card: 0 4px 18px rgba(17, 17, 17, 0.05);
+  --shadow-floating: 0 12px 30px rgba(17, 17, 17, 0.14);
 }
 
 :root {
   color-scheme: light;
-  --bg-canvas: #F7F5F4;
+  --bg-canvas: #FAF8F6;
   --surface-card: #FFFFFF;
-  --surface-noir: #100F11;
-  --accent-hot: #D62868;
-  --accent-pink: #F2B6CC;
-  --accent-red: #E54836;
-  --accent-lilac: #C8B7DA;
+  --surface-noir: #111111;
+  --accent-hot: #E91E78;
+  --accent-pink: #FCD6E7;
+  --accent-border: #EAE3E6;
   --hhc-status-top: var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px));
   --hhc-top-inset: calc(var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
   --hhc-bottom-inset: calc(var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + var(--tg-content-safe-area-inset-bottom, 0px));
@@ -38,8 +37,8 @@
 
 html,
 body {
-  background-color: #F7F5F4;
-  color: #100F11;
+  background-color: #FAF8F6;
+  color: #111111;
   font-family: var(--font-sans);
   overflow-x: hidden;
   overscroll-behavior-y: none;
@@ -48,8 +47,18 @@ body {
 
 .font-display {
   font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: -0.025em;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.01em;
+  line-height: 0.96;
+}
+
+.font-display-upright {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-style: normal;
+  letter-spacing: -0.01em;
+  line-height: 0.98;
 }
 
 .font-label {
@@ -63,28 +72,22 @@ body {
 }
 
 .shadow-club-card {
-  box-shadow: 0 6px 24px rgba(17, 17, 17, 0.08);
+  box-shadow: 0 4px 18px rgba(17, 17, 17, 0.05);
 }
 
 .shadow-club-floating {
-  box-shadow: 0 10px 32px rgba(17, 17, 17, 0.16);
+  box-shadow: 0 12px 30px rgba(17, 17, 17, 0.14);
 }
 
-.editorial-grain {
-  background-image: radial-gradient(rgba(17, 17, 17, 0.08) 1px, transparent 0);
-  background-size: 12px 12px;
+.pink-tape {
+  background: linear-gradient(135deg, #FCD6E7 0%, #F7C1DA 100%);
+  border-radius: 16px;
 }
 
-.editorial-grain-light {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 0);
-  background-size: 14px 14px;
-}
-
-.editorial-paper-grid {
-  background-image:
-    linear-gradient(to right, rgba(16, 15, 17, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(16, 15, 17, 0.04) 1px, transparent 1px);
-  background-size: 24px 24px;
+.hhc-card {
+  background-color: #FFFFFF;
+  border: 1px solid #EAE3E6;
+  border-radius: 20px;
 }
 
 .pt-safe {
@@ -103,36 +106,6 @@ html:not([data-tg-fullscreen="true"]) .tg-fullscreen-only {
   display: none;
 }
 
-@keyframes hhcStarPulse {
-  0%,
-  100% {
-    transform: rotate(-6deg) scale(1);
-  }
-  50% {
-    transform: rotate(2deg) scale(1.06);
-  }
-}
-
-@keyframes hhcDropFloat {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) rotate(0deg);
-  }
-  50% {
-    transform: translate3d(0, 3px, 0) rotate(2deg);
-  }
-}
-
-.hhc-star-pulse {
-  animation: hhcStarPulse 5.8s ease-in-out infinite;
-  will-change: transform;
-}
-
-.hhc-drop-float {
-  animation: hhcDropFloat 6.4s ease-in-out infinite;
-  will-change: transform;
-}
-
 /* Custom horizontal scrollbars hidden cleanly */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
@@ -148,7 +121,7 @@ input[type="range"].club-slider {
   appearance: none;
   height: 6px;
   border-radius: 999px;
-  background: #E7DFE2;
+  background: #EAE3E6;
   outline: none;
   touch-action: pan-y;
 }
@@ -159,8 +132,8 @@ input[type="range"].club-slider::-webkit-slider-thumb {
   width: 26px;
   height: 26px;
   border-radius: 999px;
-  background: #100F11;
-  border: 3px solid #D62868;
+  background: #111111;
+  border: 3px solid #E91E78;
   cursor: pointer;
   transition: transform 0.15s ease;
 }

@@ -163,7 +163,7 @@ runTest('Изменение порогов через конфигурацию �
 // 6. Влияние выбранного уровня ПРОФИ (3) + пробела по музыкальности (3 балла) на 12-недельный маршрут
 runTest('Уровень ПРОФИ (3) при музыкальности 3 балла компенсирует пробел и включает уроки музыкальности в приоритет', () => {
   const route = generatePersonalRoute({
-    directionId: 'stage_choreo',
+    directionId: 'artist',
     selectedLevel: 3,
     scores: {
       technique: 9,
@@ -178,17 +178,15 @@ runTest('Уровень ПРОФИ (3) при музыкальности 3 ба�
   assert.equal(route.baseLevel, 3);
   assert.equal(route.prioritySkills[0], 'musicality');
   assert.ok(route.gapCompensatedSkills.includes('musicality'));
-  // Сильные навыки остаются на уровне 3, а пробельная музыкальность стартует ниже (1 или 2) для закрытия базы
   assert.equal(route.recommendedLevels.technique, 3);
   assert.ok(route.recommendedLevels.musicality <= 2);
-  // В 1-й неделе назначен урок по музыкальности
   assert.equal(route.weeks[0].focusSkillId, 'musicality');
 });
 
-// 7. Ориентир ТЗ — 6 рекомендованных уроков в месяц и стартовый пул базовых уроков
-runTest('Маршрут ориентирован на 6 рекомендованных уроков в месяц (не более 6 за 4 недели)', () => {
+// 7. Схема 3+1: первые 3 недели блока — по 2 урока в понедельник, 4-я неделя — контрольное задание (0 уроков)
+runTest('Схема 3+1: 6 уроков за блок (по 2 в ПН первые 3 недели) и контрольное задание на 4-й неделе', () => {
   const route = generatePersonalRoute({
-    directionId: 'stage_choreo',
+    directionId: 'artist',
     selectedLevel: 2,
     scores: {
       technique: 4,
@@ -200,12 +198,22 @@ runTest('Маршрут ориентирован на 6 рекомендован
     },
   });
 
+  for (const w of route.weeks) {
+    if (w.weekNumber % 4 === 0) {
+      assert.equal(w.isCheckpointWeek, true);
+      assert.equal(w.assignedLessonIds.length, 0);
+    } else {
+      assert.equal(w.isCheckpointWeek, false);
+      assert.equal(w.assignedLessonIds.length, 2);
+    }
+  }
+
   const month1Lessons = route.weeks.slice(0, 4).reduce((s, w) => s + w.assignedLessonIds.length, 0);
   const month2Lessons = route.weeks.slice(4, 8).reduce((s, w) => s + w.assignedLessonIds.length, 0);
   const month3Lessons = route.weeks.slice(8, 12).reduce((s, w) => s + w.assignedLessonIds.length, 0);
-  assert.ok(month1Lessons <= 6 && month1Lessons >= 4);
-  assert.ok(month2Lessons <= 6 && month2Lessons >= 4);
-  assert.ok(month3Lessons <= 6 && month3Lessons >= 4);
+  assert.equal(month1Lessons, 6);
+  assert.equal(month2Lessons, 6);
+  assert.equal(month3Lessons, 6);
   assert.equal(route.isPreliminary, true);
 
   const starter = getBaseStarterLessons();
@@ -215,11 +223,14 @@ runTest('Маршрут ориентирован на 6 рекомендован
 
 // 8. Цели в онбординге зависят от выбранного направления
 runTest('Варианты целей в онбординге зависят от выбранного направления', () => {
-  const baseGoals = getGoalsForDirections(['heels_base']);
-  const freestyleGoals = getGoalsForDirections(['freestyle_freedom']);
-  assert.ok(baseGoals.length >= 4);
+  const artistGoals = getGoalsForDirections(['artist']);
+  const freestyleGoals = getGoalsForDirections(['freestyler']);
+  const soulGoals = getGoalsForDirections(['soul_dance']);
+  assert.ok(artistGoals.length >= 4);
   assert.ok(freestyleGoals.length >= 4);
-  assert.notDeepEqual(baseGoals, freestyleGoals);
+  assert.ok(soulGoals.length >= 4);
+  assert.notDeepEqual(artistGoals, freestyleGoals);
+  assert.notDeepEqual(artistGoals, soulGoals);
 });
 
 console.log('ALL LEVEL ENGINE & ROUTE INTEGRATION TESTS PASSED');

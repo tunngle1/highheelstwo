@@ -2,19 +2,21 @@ import React from 'react';
 import { ArrowLeft, X } from 'lucide-react';
 
 /**
- * Единая Pinterest Gen-Z палитра HIGH HEELS CLUB
+ * Единая чистая Superstar Backstage палитра HIGH HEELS CLUB
  */
 export const ORGANIC_PALETTE = {
-  hotPink: '#D62868',
-  deepBlack: '#100F11',
-  offWhite: '#F7F5F4',
-  softPink: '#F2B6CC',
-  border: '#E6E1E3',
-  muted: '#6E6A6D',
+  hotPink: '#E91E78',
+  deepBlack: '#111111',
+  offWhite: '#FAF8F6',
+  softPink: '#FCD6E7',
+  border: '#EAE3E6',
+  muted: '#6F686C',
 } as const;
 
 interface OrganicStepHeaderProps {
   stepIndexLabel?: string;
+  stepNumber?: number; // 1..7
+  totalSteps?: number; // 7
   logoTone: 'dark' | 'light';
   counterTone: 'dark' | 'light';
   showBack?: boolean;
@@ -26,12 +28,14 @@ interface OrganicStepHeaderProps {
 
 /**
  * Верхний бар онбординга:
- * - В обычном режиме / на ПК: кнопка назад + логотип слева, счётчик X/7 + закрытие справа
+ * - Сегментированный 7-шаговый прогресс-бар в стиле макетов
+ * - В обычном режиме / на ПК: кнопка назад + заголовок шага, счётчик X из 7 + закрытие
  * - В полноэкранном режиме Telegram: компактная пилюля строго по центру между кнопками Telegram
- * - Опциональный тонкий индикатор прогресса под шапкой
  */
 export const OrganicStepHeader: React.FC<OrganicStepHeaderProps> = ({
   stepIndexLabel,
+  stepNumber,
+  totalSteps = 7,
   logoTone,
   counterTone,
   showBack = true,
@@ -42,6 +46,12 @@ export const OrganicStepHeader: React.FC<OrganicStepHeaderProps> = ({
 }) => {
   const isLightLogo = logoTone === 'light';
   const isLightCounter = counterTone === 'light';
+
+  const parsedStep =
+    stepNumber ??
+    (stepIndexLabel && stepIndexLabel.includes('/')
+      ? Number(stepIndexLabel.split('/')[0]) || 0
+      : 0);
 
   return (
     <div className="pointer-events-none relative z-20 px-5 pt-safe sm:pt-5">
@@ -54,8 +64,8 @@ export const OrganicStepHeader: React.FC<OrganicStepHeaderProps> = ({
               onClick={onBack}
               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${
                 isLightLogo
-                  ? 'bg-white/14 text-white hover:bg-white/24'
-                  : 'bg-[#100F11]/8 text-[#100F11] hover:bg-[#100F11]/15'
+                  ? 'bg-white/15 text-white hover:bg-white/25'
+                  : 'bg-[#111111]/8 text-[#111111] hover:bg-[#111111]/15'
               }`}
               aria-label="Вернуться назад"
             >
@@ -63,8 +73,8 @@ export const OrganicStepHeader: React.FC<OrganicStepHeaderProps> = ({
             </button>
           )}
           <span
-            className={`font-display truncate text-[13px] leading-none tracking-[-0.02em] uppercase sm:text-[15px] ${
-              isLightLogo ? 'text-white' : 'text-[#100F11]'
+            className={`font-display truncate text-[17px] leading-none uppercase sm:text-[19px] ${
+              isLightLogo ? 'text-white' : 'text-[#111111]'
             }`}
           >
             HIGH HEELS CLUB
@@ -75,10 +85,10 @@ export const OrganicStepHeader: React.FC<OrganicStepHeaderProps> = ({
           {stepIndexLabel && (
             <span
               className={`font-mono text-xs font-bold tabular-nums ${
-                isLightCounter ? 'text-[#F2B6CC]' : 'text-[#6E6A6D]'
+                isLightCounter ? 'text-[#FCD6E7]' : 'text-[#6F686C]'
               }`}
             >
-              {stepIndexLabel}
+              {parsedStep > 0 ? `${parsedStep} из ${totalSteps}` : stepIndexLabel}
             </span>
           )}
           {canCancel && onCancel && (
@@ -87,8 +97,8 @@ export const OrganicStepHeader: React.FC<OrganicStepHeaderProps> = ({
               onClick={onCancel}
               className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
                 isLightCounter
-                  ? 'bg-white/14 text-white hover:bg-white/24'
-                  : 'bg-[#100F11]/8 text-[#100F11] hover:bg-[#100F11]/15'
+                  ? 'bg-white/15 text-white hover:bg-white/25'
+                  : 'bg-[#111111]/8 text-[#111111] hover:bg-[#111111]/15'
               }`}
               aria-label="Закрыть онбординг"
             >
@@ -103,27 +113,38 @@ export const OrganicStepHeader: React.FC<OrganicStepHeaderProps> = ({
         <div
           className={`pointer-events-auto inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 ${
             isLightLogo
-              ? 'bg-white/14 text-white'
-              : 'border border-[#E6E1E3] bg-white/95 text-[#100F11]'
+              ? 'bg-white/15 text-white'
+              : 'border border-[#EAE3E6] bg-white/95 text-[#111111]'
           }`}
         >
-          <span className="font-display text-[11px] leading-none tracking-[-0.01em] uppercase whitespace-nowrap">
+          <span className="font-display text-[13px] leading-none uppercase whitespace-nowrap">
             HIGH HEELS CLUB
           </span>
           {stepIndexLabel && (
-            <span className="font-mono text-[11px] font-extrabold text-[#D62868] tabular-nums">
+            <span className="font-mono text-[11px] font-extrabold text-[#E91E78] tabular-nums">
               {stepIndexLabel}
             </span>
           )}
         </div>
       </div>
 
-      {typeof progressPercent === 'number' && (
-        <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-[#100F11]/10">
-          <div
-            className="h-full rounded-full bg-[#D62868] transition-all duration-300"
-            style={{ width: `${Math.max(8, Math.min(100, progressPercent))}%` }}
-          />
+      {/* 7-сегментный розовый прогресс-бар из макетов */}
+      {(parsedStep > 0 || typeof progressPercent === 'number') && (
+        <div className="mt-3 grid grid-cols-7 gap-1.5">
+          {Array.from({ length: totalSteps }, (_, idx) => {
+            const active =
+              parsedStep > 0
+                ? idx < parsedStep
+                : idx < Math.round(((progressPercent ?? 0) / 100) * totalSteps);
+            return (
+              <span
+                key={idx}
+                className={`h-1.5 rounded-full transition-colors ${
+                  active ? 'bg-[#E91E78]' : 'bg-[#EAE3E6]'
+                }`}
+              />
+            );
+          })}
         </div>
       )}
     </div>
@@ -137,7 +158,7 @@ interface OrganicScreenShellProps {
 }
 
 /**
- * Единая чистая оболочка для всех шагов онбординга (mobile 100dvh + desktop Mini App frame)
+ * Чистая светлая (#FAF8F6) или нуарная (#111111) оболочка для всех шагов онбординга
  */
 export const OrganicScreenShell: React.FC<OrganicScreenShellProps> = ({
   tone = 'light',
@@ -146,12 +167,12 @@ export const OrganicScreenShell: React.FC<OrganicScreenShellProps> = ({
 }) => {
   const isDark = tone === 'dark';
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-[#100F11] sm:bg-[#EAE5E7] sm:p-5">
+    <div className="flex min-h-[100dvh] items-center justify-center bg-[#111111] sm:bg-[#EAE3E6] sm:p-5">
       <div
         className={`relative flex h-[100dvh] min-h-0 w-full max-w-[440px] flex-col overflow-hidden select-none sm:h-[860px] sm:min-h-[820px] sm:rounded-[32px] sm:shadow-club-floating ${
           isDark
-            ? 'bg-[#100F11] text-white sm:border sm:border-white/10'
-            : 'editorial-paper-grid bg-[#F7F5F4] text-[#100F11] sm:border sm:border-[#E6E1E3]'
+            ? 'bg-[#111111] text-white sm:border sm:border-white/10'
+            : 'bg-[#FAF8F6] text-[#111111] sm:border sm:border-[#EAE3E6]'
         }`}
         style={backgroundStyle ? { background: backgroundStyle } : undefined}
       >

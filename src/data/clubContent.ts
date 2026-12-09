@@ -125,6 +125,57 @@ export const CURATOR_MEMBER_QUEUE_DEMO: CuratorMemberQueueRow[] = [
   },
 ];
 
+export const SINGLE_TARIFF_LABEL = 'Базовый тариф · кураторское сопровождение';
+
+export interface LessonRetentionStat {
+  lessonId: string;
+  title: string;
+  uniqueViewers: number;
+  starts: number;
+  avgWatchPercent: number;
+  completedOver80: number;
+  manualMarks: number;
+}
+
+export const DEMO_LESSON_RETENTION_STATS: LessonRetentionStat[] = [
+  {
+    lessonId: 'tech-1',
+    title: 'TEC · 01 · Ось, стопа и уверенный шаг',
+    uniqueViewers: 124,
+    starts: 141,
+    avgWatchPercent: 86,
+    completedOver80: 98,
+    manualMarks: 109,
+  },
+  {
+    lessonId: 'mus-2',
+    title: 'MUS · 02 · Синкопы, замедления и скорость',
+    uniqueViewers: 108,
+    starts: 122,
+    avgWatchPercent: 79,
+    completedOver80: 81,
+    manualMarks: 88,
+  },
+  {
+    lessonId: 'str-1',
+    title: 'STR · 01 · Стабилизация кора и голеностоп',
+    uniqueViewers: 96,
+    starts: 112,
+    avgWatchPercent: 72,
+    completedOver80: 64,
+    manualMarks: 74,
+  },
+  {
+    lessonId: 'exp-1',
+    title: 'EXP · 01 · Взгляд, осанка и камера',
+    uniqueViewers: 119,
+    starts: 133,
+    avgWatchPercent: 91,
+    completedOver80: 104,
+    manualMarks: 112,
+  },
+];
+
 export const CLUB_EVENTS: ClubEvent[] = [
   {
     id: 'evt-launch-live',
@@ -134,12 +185,13 @@ export const CLUB_EVENTS: ClubEvent[] = [
     dateLabel: '20 декабря 2026',
     dayShort: 'ВС',
     dayNumber: '20',
+    monthShort: 'ДЕК',
     time: '19:00 МСК',
     format: 'Внешний эфир в закрытом Telegram-канале · запись добавим в клуб',
     spotsTotal: 150,
     spotsBooked: 118,
     description:
-      'Старт 12-недельного цикла для первых 150 участниц: как выжать максимум из персонального маршрута, снять стартовую диагностику и не слиться на 3-й неделе. Запись будет доступна в медиатеке клуба.',
+      'Старт 12-недельного цикла для первых 150 участниц: расписание по понедельникам (2 урока в ПН, 4-я неделя — контроль) и диагностика Точки А.',
     visualTheme: 'hot_pink',
   },
   {
@@ -150,8 +202,9 @@ export const CLUB_EVENTS: ClubEvent[] = [
     dateLabel: '24 декабря 2026',
     dayShort: 'ЧТ',
     dayNumber: '24',
+    monthShort: 'ДЕК',
     time: '20:00 МСК',
-    format: 'Внешний Zoom-разбор · запись загрузим в библиотеку клуба',
+    format: 'Внешний Zoom-разбор · запись загрузим в клуб',
     spotsTotal: 60,
     spotsBooked: 47,
     description:
@@ -160,18 +213,19 @@ export const CLUB_EVENTS: ClubEvent[] = [
   },
   {
     id: 'evt-curator-clinic',
-    title: 'Групповой разбор видео: подача и взгляд в камеру',
+    title: 'Групповой разбор видео: Точка А и взгляд в камеру',
     host: 'Алина Соколова (куратор)',
     category: 'Разбор куратора',
     dateLabel: '27 декабря 2026',
     dayShort: 'ВС',
     dayNumber: '27',
+    monthShort: 'ДЕК',
     time: '18:00 МСК',
     format: 'Zoom-сессия кураторской группы · запись сохраним в клубе',
     spotsTotal: 25,
     spotsBooked: 19,
     description:
-      'Разбираем реальные видео участниц первого набора: как настроить свет дома, где ставить телефон и как убрать зажатость плеч.',
+      'Разбираем реальные видео участниц первого набора: как снять специальное диагностическое видео по дисциплинам без стеснения.',
     visualTheme: 'crimson',
   },
   {
@@ -182,6 +236,7 @@ export const CLUB_EVENTS: ClubEvent[] = [
     dateLabel: '3 января 2027',
     dayShort: 'ВС',
     dayNumber: '03',
+    monthShort: 'ЯНВ',
     time: '17:00 МСК',
     format: 'Общий челлендж и онлайн-показ',
     spotsTotal: 150,
@@ -376,6 +431,7 @@ export const DEMO_EXISTING_USER: TelegramUserProfile = {
   cohortNumber: 42,
   cohortTotal: 150,
   launchDateLabel: '20 декабря 2026',
+  tariffLabel: SINGLE_TARIFF_LABEL,
   subscriptionStatus: 'active',
   subscriptionValidUntil: '20 марта 2027',
   curatorName: 'Мария Громова',
@@ -389,17 +445,23 @@ export const DEMO_INITIAL_SUBMISSIONS: PracticeSubmission[] = [
   {
     id: 'sub-diag-1',
     type: 'diagnostic',
+    disciplineId: 'technique',
     attemptNumber: 1,
     submittedAt: '21 декабря 2026, 14:10',
-    videoTitle: 'Стартовая диагностика · 60 сек фристайл + проходка',
+    videoTitle: 'Точка А · Спецзадание: Техника и подача на камеру',
     videoSourceType: 'demo',
     durationLabel: '01:02',
     memberComment:
       'Танцевала на 9 см, чувствую неуверенность в поворотах и хочется мягче работать руками.',
     status: 'approved',
-    curatorName: 'Алина Соколова',
+    curatorName: 'Мария Громова',
     curatorFeedback:
-      'Валерия, прекрасный старт! Очень выразительная подача и музыкальное чутьё. Чтобы повороты стали стабильнее, я вынесла «Технику» и «Силу тела» в приоритет первых 4 недель и поставила Уровень 1 на базу стопы, а в «Музыкальности» подняла тебя сразу на Уровень 2.',
+      'Валерия, отличный старт в Точке А! Очень выразительная подача и музыкальное чутьё. Чтобы повороты стали стабильнее, мы вынесли «Технику» и «Силу тела» в приоритет первых 3 недель блока, а контрольное задание на 4-й неделе покажет твой рост к Точке Б.',
+    curatorStructuredFeedback: {
+      whatWorked: 'Выразительный взгляд в камеру, ровный корпус и точное попадание в битовые акценты.',
+      whatToImprove: 'Правая стопа слегка заваливается внутрь на выходе из поворота.',
+      nextStep: 'Пройди 2 урока понедельника (TEC · 01 и MUS · 02) перед контрольной неделей.',
+    },
     curatorTimecodes: [
       { time: '00:14', note: 'Отличный акцент взглядом в камеру — сохраняем эту энергию!' },
       { time: '00:31', note: 'На повороте чуть заваливается правая стопа — проработаем в TEC · 01' },
@@ -420,9 +482,14 @@ export const DEMO_INITIAL_SUBMISSIONS: PracticeSubmission[] = [
     durationLabel: '00:54',
     memberComment: 'Старалась дотягивать колено на каждом шаге, но на втором развороте немного повело.',
     status: 'approved',
-    curatorName: 'Алина Соколова',
+    curatorName: 'Мария Громова',
     curatorFeedback:
-      'Зачтено! Виден огромный прогресс по сравнению со стартовой диагностикой: корпус вытянут, колени чистые. Можно уверенно переходить к задачам Недели 2.',
+      'Зачтено! Виден огромный прогресс по сравнению с Точкой А: корпус вытянут, колени чистые.',
+    curatorStructuredFeedback: {
+      whatWorked: 'Плавный перенос веса и чисто дотянутые колени в проходке.',
+      whatToImprove: 'Чуть больше опоры на полупальцах во втором развороте.',
+      nextStep: 'Переходи ко второму уроку блока и готовься к видео-практике.',
+    },
     curatorTimecodes: [
       { time: '00:18', note: 'Идеальный перенос веса на переднюю часть стопы' },
       { time: '00:41', note: 'Финальная пауза держится чисто и уверенно' },
@@ -442,9 +509,14 @@ export const DEMO_INITIAL_SUBMISSIONS: PracticeSubmission[] = [
     durationLabel: '00:48',
     memberComment: 'Попробовала замедлить вторую восьмёрку, жду твой взгляд на акценты.',
     status: 'revision_needed',
-    curatorName: 'Алина Соколова',
+    curatorName: 'Мария Громова',
     curatorFeedback:
-      'Очень близко к зачёту! Первые две восьмёрки супер, но на 00:26 ты выходишь из замедления на полсчёта раньше бита. Попробуй додержать натяжение в руках и сделать резкий акцент ровно в снейр — жду повторную попытку!',
+      'Очень близко к зачёту! На 00:26 ты выходишь из замедления на полсчёта раньше бита — додержи натяжение в руках ровно до снейра и пришли дубль.',
+    curatorStructuredFeedback: {
+      whatWorked: 'Вязкое движение корпусом в первой части и чистый финальный акцент.',
+      whatToImprove: 'Ранний выход из slow-motion на 00:26.',
+      nextStep: 'Сними 1 короткий дубль (до 60 сек) с акцентом ровно в снейр.',
+    },
     curatorTimecodes: [
       { time: '00:12', note: 'Супер-вязкое движение корпусом' },
       { time: '00:26', note: 'Ранний выход из slow-mo — дотяни ещё полсчёта' },
@@ -458,29 +530,29 @@ export const DEMO_NOTIFICATIONS: ClubNotification[] = [
   {
     id: 'notif-1',
     title: 'Куратор проверила практику MUS · 02',
-    body: 'Алина оставила рекомендации с таймкодами — можно отправить повторную попытку.',
+    body: 'Мария оставила структурированный разбор с таймкодами — можно отправить повторную попытку.',
     category: 'check',
     createdAt: 'Сегодня, 11:20',
     read: false,
-    targetTab: 'schedule',
+    targetTab: 'route',
   },
   {
     id: 'notif-2',
-    title: 'Напоминание о живом эфире с Кристиной',
-    body: '«Лаборатория баланса: каблуки 10 см без боли» — в четверг в 20:00 МСК.',
+    title: 'Новые уроки открываются каждый понедельник',
+    body: 'Первые 3 недели блока — по 2 урока в понедельник, 4-я неделя — контрольное задание.',
     category: 'event',
     createdAt: 'Вчера, 18:00',
     read: false,
-    targetTab: 'community',
+    targetTab: 'club',
   },
   {
     id: 'notif-3',
-    title: 'Маршрут скорректирован после диагностики',
-    body: 'Куратор обновила приоритеты навыков и уровень сложности по «Музыкальности».',
+    title: 'Маршрут скорректирован после Точки А',
+    body: 'Куратор оценила стартовое видео и подтвердила приоритеты навыков на блок 1.',
     category: 'route',
     createdAt: '22 декабря 2026',
     read: true,
-    targetTab: 'schedule',
+    targetTab: 'route',
   },
 ];
 

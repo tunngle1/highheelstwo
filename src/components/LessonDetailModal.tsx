@@ -1,29 +1,40 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
   Bookmark,
   Check,
   CheckCircle2,
-  Clock,
   Film,
   Pause,
   Play,
   RefreshCw,
   Send,
   Upload,
-  X,
 } from 'lucide-react';
-import { SKILL_MAP } from '../data/lessons';
-import { Lesson, PracticeSubmission, SubmissionStatus } from '../types/club';
-import { EditorialVisual } from './EditorialVisual';
+import { getLessonCoverImage, SKILL_MAP } from '../data/lessons';
+import {
+  Lesson,
+  LessonWatchMetric,
+  PracticeSubmission,
+  SubmissionStatus,
+} from '../types/club';
 
 interface LessonDetailModalProps {
   lesson: Lesson | null;
   assignedWeeks: number[];
   isWatched: boolean;
+  watchMetric?: LessonWatchMetric;
   isSaved: boolean;
   submissions: PracticeSubmission[];
   onClose: () => void;
   onToggleWatched: (lessonId: string) => void;
+  onRecordWatchProgress: (
+    lessonId: string,
+    watchPercent: number,
+    deltaSeconds?: number,
+    incrementOpen?: boolean
+  ) => void;
   onToggleSaved: (lessonId: string) => void;
   onSubmitPractice: (params: {
     type: 'practice';
@@ -39,15 +50,15 @@ interface LessonDetailModalProps {
 export function getStatusLabel(status: SubmissionStatus): { text: string; colorClass: string } {
   switch (status) {
     case 'approved':
-      return { text: 'Зачтено куратором', colorClass: 'text-[#3D8B68]' };
+      return { text: 'Зачтено куратором', colorClass: 'text-[#2F855A]' };
     case 'revision_needed':
-      return { text: 'Нужна повторная попытка', colorClass: 'text-[#F04432]' };
+      return { text: 'Нужна доработка', colorClass: 'text-[#D94343]' };
     case 'in_review':
-      return { text: 'На проверке у куратора', colorClass: 'text-[#F20A83]' };
+      return { text: 'На проверке у куратора', colorClass: 'text-[#E91E78]' };
     case 'submitted':
       return { text: 'Отправлено', colorClass: 'text-[#111111]' };
     default:
-      return { text: 'Практика не отправлена', colorClass: 'text-[#777174]' };
+      return { text: 'Практика не отправлена', colorClass: 'text-[#6F686C]' };
   }
 }
 
@@ -55,13 +66,16 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
   lesson,
   assignedWeeks,
   isWatched,
+  watchMetric,
   isSaved,
   submissions,
   onClose,
   onToggleWatched,
+  onRecordWatchProgress,
   onToggleSaved,
   onSubmitPractice,
 }) => {
+  const [modalTab, setModalTab] = useState<'lesson' | 'task' | 'materials'>('lesson');
   const [activeChapterIdx, setActiveChapterIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [progressPct, setProgressPct] = useState(14);
@@ -72,29 +86,33 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
   const [comment, setComment] = useState('');
 
   useEffect(() => {
+    if (!lesson) return;
+    setModalTab('lesson');
     setActiveChapterIdx(0);
     setIsPlaying(false);
-    setProgressPct(14);
+    const initialPct = Math.max(10, watchMetric?.maxWatchPercent ?? 10);
+    setProgressPct(initialPct);
     setShowSubmitForm(false);
     setFileName('');
     setVideoPreviewUrl(undefined);
     setVideoLink('');
     setComment('');
+    onRecordWatchProgress(lesson.id, initialPct, 0, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lesson?.id]);
 
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!isPlaying || !lesson) return;
     const timer = window.setInterval(() => {
       setProgressPct((prev) => {
-        if (prev >= 100) {
-          setIsPlaying(false);
-          return 100;
-        }
-        return prev + 1.5;
+        const next = prev >= 100 ? 100 : Math.min(100, prev + 2.5);
+        if (next >= 100) setIsPlaying(false);
+        onRecordWatchProgress(lesson.id, next, 2, false);
+        return next;
       });
-    }, 500);
+    }, 1000);
     return () => window.clearInterval(timer);
-  }, [isPlaying]);
+  }, [isPlaying, lesson, onRecordWatchProgress]);
 
   if (!lesson) return null;
 
@@ -104,6 +122,11 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
   );
   const latestSubmission = lessonSubmissions[0];
   const latestStatus = getStatusLabel(latestSubmission?.status ?? 'not_submitted');
+  const trackedWatchPct = watchMetric?.maxWatchPercent ?? Math.round(progressPct);
+
+  const elapsedMin = Math.floor(((progressPct / 100) * lesson.durationMinutes));
+  const elapsedSec = Math.floor((((progressPct / 100) * lesson.durationMinutes) % 1) * 60);
+  const timeString = `${elapsedMin}:${String(elapsedSec).padStart(2, '0')} / ${lesson.durationMinutes}:00`;
 
   const handleFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -137,204 +160,232 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#111111]/65 backdrop-blur-xs sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#111111]/60 backdrop-blur-xs sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={lesson.title}
     >
-      <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] bg-[#F7F3F2] shadow-club-floating sm:rounded-[28px]">
-        {/* Modal sticky header */}
-        <div className="flex items-center justify-between border-b border-[#E7DFE2] bg-white px-5 py-3.5">
-          <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-[#777174]">
-              {skill.name} · {lesson.levelLabel} · {lesson.issueCode}
-            </p>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => onToggleSaved(lesson.id)}
-              className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors ${
-                isSaved
-                  ? 'bg-[#F20A83] text-white'
-                  : 'bg-[#F7F3F2] text-[#111111] hover:bg-[#E7DFE2]'
-              }`}
-              aria-label={isSaved ? 'Убрать из избранного' : 'Сохранить в избранное'}
-            >
-              <Bookmark className="h-4 w-4" fill={isSaved ? 'currentColor' : 'none'} />
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F7F3F2] text-[#111111] transition-colors hover:bg-[#E7DFE2]"
-              aria-label="Закрыть урок"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
+      <div className="flex max-h-[94dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-[28px] bg-[#FAF8F6] shadow-club-floating sm:rounded-[28px]">
+        {/* Top Bar matching Mockup #4 */}
+        <div className="flex items-center justify-between border-b border-[#EAE3E6] bg-white px-4 py-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FAF8F6] text-[#111111] hover:bg-[#EAE3E6]"
+            aria-label="Назад к урокам"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+
+          <span className="font-mono text-xs font-extrabold tracking-widest text-[#111111] uppercase">
+            УРОК
+          </span>
+
+          <button
+            type="button"
+            onClick={() => onToggleSaved(lesson.id)}
+            className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+              isSaved
+                ? 'bg-[#E91E78] text-white'
+                : 'bg-[#FAF8F6] text-[#111111] hover:bg-[#EAE3E6]'
+            }`}
+            aria-label={isSaved ? 'Убрать из избранного' : 'Сохранить урок'}
+          >
+            <Bookmark className="h-4 w-4" fill={isSaved ? 'currentColor' : 'none'} />
+          </button>
         </div>
 
-        {/* Scrollable body */}
-        <div className="flex-1 overflow-y-auto px-5 py-5 space-y-6">
-          {/* Interactive editorial video player */}
+        {/* Scrollable Content */}
+        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+          {/* 16:9 B&W Video Player */}
           <div className="overflow-hidden rounded-[20px] bg-[#111111] text-white shadow-club-card">
-            <div className="relative h-52 sm:h-60">
-              <EditorialVisual
-                theme={lesson.visualTheme}
-                code={lesson.issueCode}
-                sublabel={`${lesson.durationMinutes} мин · ${lesson.bpm}`}
-                headline={lesson.chapters[activeChapterIdx]?.title}
-                variant="lesson"
-                className="h-full w-full"
+            <div className="relative aspect-video w-full">
+              <img
+                src={getLessonCoverImage(lesson)}
+                alt={lesson.title}
+                className="h-full w-full object-cover object-top grayscale contrast-125 opacity-80"
               />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/20" />
+
               <button
                 type="button"
                 onClick={() => setIsPlaying((p) => !p)}
-                className="absolute inset-0 z-20 flex items-center justify-center bg-black/20 transition-colors hover:bg-black/30"
+                className="absolute inset-0 z-10 flex items-center justify-center"
                 aria-label={isPlaying ? 'Пауза' : 'Воспроизвести урок'}
               >
-                <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#F20A83] text-white shadow-club-floating transition-transform active:scale-95">
-                  {isPlaying ? <Pause className="h-7 w-7" /> : <Play className="ml-1 h-7 w-7" />}
+                <span className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-white/80 bg-black/50 text-white backdrop-blur-xs transition-transform active:scale-95">
+                  {isPlaying ? <Pause className="h-6 w-6" /> : <Play className="ml-0.5 h-6 w-6" />}
                 </span>
               </button>
-            </div>
 
-            {/* Progress scrub bar */}
-            <div className="bg-[#111111] px-4 py-3">
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15">
-                <div
-                  className="h-full rounded-full bg-[#F20A83] transition-all duration-300"
-                  style={{ width: `${Math.min(100, progressPct)}%` }}
-                />
-              </div>
-              <div className="mt-2 flex items-center justify-between text-[11px] text-white/70 font-mono tabular-nums">
-                <span>
-                  Глава {activeChapterIdx + 1}/{lesson.chapters.length}:{' '}
-                  {lesson.chapters[activeChapterIdx]?.timecode}
-                </span>
-                <span>{isPlaying ? 'Идёт воспроизведение' : 'Пауза'}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Title & metadata */}
-          <div>
-            {assignedWeeks.length > 0 && (
-              <p className="text-xs font-bold text-[#F20A83]">
-                Назначен в твоём маршруте · Неделя {assignedWeeks.join(', ')}
-              </p>
-            )}
-            <h2 className="font-display mt-1 text-xl uppercase text-[#111111] sm:text-2xl text-balance">
-              {lesson.title}
-            </h2>
-            <p className="mt-1.5 text-sm text-[#777174]">{lesson.description}</p>
-
-            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#777174]">
-              <span>Преподаватель: {lesson.teacher}</span>
-              <span aria-hidden="true">·</span>
-              <span>Длительность: {lesson.durationMinutes} мин</span>
-              <span aria-hidden="true">·</span>
-              <span>Каблук: {lesson.heelsHeight}</span>
-            </div>
-          </div>
-
-          {/* Chapters list */}
-          <div className="rounded-2xl border border-[#E7DFE2] bg-white p-4">
-            <h3 className="text-xs font-bold tracking-wider text-[#777174] uppercase">
-              Структура урока по таймкодам
-            </h3>
-            <div className="mt-3 divide-y divide-[#E7DFE2]">
-              {lesson.chapters.map((ch, idx) => {
-                const active = idx === activeChapterIdx;
-                return (
-                  <button
-                    key={ch.timecode}
-                    type="button"
-                    onClick={() => {
-                      setActiveChapterIdx(idx);
-                      setProgressPct(Math.round(((idx + 0.3) / lesson.chapters.length) * 100));
-                      setIsPlaying(true);
-                    }}
-                    className="flex min-h-[46px] w-full items-center justify-between gap-3 py-2 text-left transition-colors hover:text-[#F20A83]"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span
-                        className={`font-mono text-xs font-semibold tabular-nums ${
-                          active ? 'text-[#F20A83]' : 'text-[#777174]'
-                        }`}
-                      >
-                        {ch.timecode}
-                      </span>
-                      <span
-                        className={`truncate text-sm ${
-                          active ? 'font-bold text-[#111111]' : 'text-[#111111]'
-                        }`}
-                      >
-                        {ch.title}
-                      </span>
-                    </div>
-                    <Clock className="h-3.5 w-3.5 shrink-0 text-[#777174]" />
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Indicator 1: Watch status (Explicitly separate from confirmed practice result) */}
-          <div className="flex flex-col gap-3 rounded-2xl border border-[#E7DFE2] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-xs font-semibold text-[#777174]">Показатель 1 · Изучение материала</p>
-              <p className="mt-0.5 text-sm font-bold text-[#111111]">
-                {isWatched ? 'Урок отмечен как просмотренный' : 'Урок ещё не просмотрен'}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onToggleWatched(lesson.id)}
-              className={`flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 text-xs font-bold whitespace-nowrap transition-colors ${
-                isWatched
-                  ? 'bg-[#3D8B68] text-white'
-                  : 'border border-[#111111] text-[#111111] hover:bg-[#111111] hover:text-white'
-              }`}
-            >
-              <Check className="h-4 w-4" />
-              <span>{isWatched ? 'Просмотрено' : 'Отметить просмотренным'}</span>
-            </button>
-          </div>
-
-          {/* Indicator 2: Practical assignment + criteria + video submission */}
-          <div className="rounded-2xl border border-[#E7DFE2] bg-white p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-[#777174]">
-                Показатель 2 · Практика и результат
-              </p>
-              <span className={`text-xs font-bold ${latestStatus.colorClass}`}>
-                {latestStatus.text}
+              <span className="font-mono absolute bottom-2.5 left-3 z-20 rounded bg-black/65 px-2 py-0.5 text-[11px] font-bold text-white tabular-nums">
+                {timeString}
+              </span>
+              <span className="font-mono absolute bottom-2.5 right-3 z-20 rounded bg-[#E91E78] px-2 py-0.5 text-[10px] font-bold text-white">
+                {isPlaying ? 'PLAYING' : 'PAUSED'}
               </span>
             </div>
 
-            <h3 className="mt-2 text-base font-bold text-[#111111]">Практическое задание</h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-[#777174]">{lesson.practiceTask}</p>
-
-            <div className="mt-4 border-t border-[#E7DFE2] pt-4">
-              <p className="text-xs font-bold text-[#111111]">Критерии зачёта куратором:</p>
-              <ul className="mt-2 space-y-1.5">
-                {lesson.criteria.map((item) => (
-                  <li key={item} className="flex items-start gap-2 text-xs text-[#777174]">
-                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#F20A83]" />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
+            <div className="px-3.5 py-2.5 bg-[#111111]">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+                <div
+                  className="h-full rounded-full bg-[#E91E78] transition-all duration-300"
+                  style={{ width: `${Math.min(100, progressPct)}%` }}
+                />
+              </div>
             </div>
+          </div>
 
-            {/* Submission form or CTA */}
-            {!showSubmitForm ? (
-              <div className="mt-5">
+          {/* Blush-Pink Issue Pill + Bold Italic Condensed Title */}
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-md bg-[#FCD6E7] px-2.5 py-0.5 font-mono text-[10.5px] font-extrabold text-[#111111] uppercase">
+                {lesson.issueCode}
+              </span>
+              <span className="font-mono text-[10.5px] font-semibold text-[#6F686C] uppercase">
+                {skill.shortName} · {lesson.levelLabel}
+              </span>
+            </div>
+            <h1 className="font-display mt-2 text-[28px] leading-[0.94] uppercase text-[#111111] sm:text-[32px]">
+              {lesson.title}
+            </h1>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#6F686C] sm:text-sm">
+              {lesson.subtitle}
+            </p>
+          </div>
+
+          {/* 3-Tab Switcher matching Mockup #4: Урок | Задание | Материалы */}
+          <div className="grid grid-cols-3 gap-1.5 rounded-full border border-[#EAE3E6] bg-white p-1">
+            {(
+              [
+                { id: 'lesson', label: 'Урок' },
+                { id: 'task', label: 'Задание' },
+                { id: 'materials', label: 'Материалы' },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setModalTab(t.id)}
+                className={`min-h-[38px] rounded-full text-xs font-extrabold transition-colors ${
+                  modalTab === t.id
+                    ? 'bg-[#111111] text-white'
+                    : 'text-[#6F686C] hover:text-[#111111]'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {/* TAB 1: УРОК (Chapters + Actual Watch-Through + Separate Manual Mark) */}
+          {modalTab === 'lesson' && (
+            <div className="space-y-3.5">
+              <div className="hhc-card p-4">
+                <p className="font-display text-lg uppercase text-[#111111]">Содержание</p>
+                <div className="mt-2 divide-y divide-[#EAE3E6]">
+                  {lesson.chapters.map((ch, idx) => {
+                    const active = idx === activeChapterIdx;
+                    const chPct = Math.round(((idx + 1) / lesson.chapters.length) * 100);
+                    return (
+                      <button
+                        key={ch.timecode}
+                        type="button"
+                        onClick={() => {
+                          setActiveChapterIdx(idx);
+                          setProgressPct(chPct);
+                          setIsPlaying(true);
+                          onRecordWatchProgress(lesson.id, chPct, 10, false);
+                        }}
+                        className="flex min-h-[46px] w-full items-center justify-between gap-3 py-2 text-left transition-colors hover:text-[#E91E78]"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${
+                              active
+                                ? 'border-[#E91E78] bg-[#E91E78] text-white'
+                                : 'border-[#EAE3E6] text-[#111111]'
+                            }`}
+                          >
+                            <Play className="ml-0.5 h-3 w-3" />
+                          </span>
+                          <span
+                            className={`truncate text-xs sm:text-sm ${
+                              active ? 'font-extrabold text-[#111111]' : 'font-semibold text-[#111111]'
+                            }`}
+                          >
+                            {ch.title}
+                          </span>
+                        </div>
+                        <span className="font-mono text-[11px] font-semibold text-[#6F686C] tabular-nums">
+                          {ch.timecode}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Watch-through metric + Independent Manual Completion Mark (DATA-03) */}
+              <div className="hhc-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="font-mono text-[10.5px] font-bold text-[#E91E78] uppercase">
+                    Фактический досмотр: {trackedWatchPct}%
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#6F686C]">
+                    {isWatched
+                      ? 'Урок отмечен тобой как просмотренный'
+                      : 'Отметка ставится отдельно от счётчика просмотра'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onToggleWatched(lesson.id)}
+                  className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-full px-4 text-xs font-bold whitespace-nowrap transition-colors ${
+                    isWatched
+                      ? 'bg-[#2F855A] text-white'
+                      : 'border border-[#111111] text-[#111111] hover:bg-[#111111] hover:text-white'
+                  }`}
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  <span>{isWatched ? 'Просмотрено' : 'Отметить'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: ЗАДАНИЕ (Pink Homework Card + Video Submit + Structured Feedback) */}
+          {modalTab === 'task' && (
+            <div className="space-y-4">
+              <div className="pink-tape p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-display text-2xl uppercase text-[#111111]">
+                    ДОМАШНЕЕ ЗАДАНИЕ
+                  </span>
+                  <span className={`text-xs font-extrabold ${latestStatus.colorClass}`}>
+                    {latestStatus.text}
+                  </span>
+                </div>
+
+                <p className="mt-2 text-xs font-semibold leading-relaxed text-[#111111]/85">
+                  {lesson.practiceTask}
+                </p>
+
+                <ul className="mt-3 space-y-2 border-t border-[#111111]/10 pt-3">
+                  {lesson.criteria.map((item) => (
+                    <li key={item} className="flex items-start gap-2 text-xs font-bold text-[#111111]">
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E91E78]" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {!showSubmitForm ? (
                 <button
                   type="button"
                   onClick={() => setShowSubmitForm(true)}
-                  className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-[#F20A83] px-6 text-xs font-extrabold tracking-wide text-white uppercase transition-colors hover:bg-[#d80774]"
+                  className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-[#111111] px-6 text-xs font-extrabold tracking-wide text-white uppercase transition-colors hover:bg-[#E91E78]"
                 >
                   {latestSubmission?.status === 'revision_needed' ? (
                     <>
@@ -344,134 +395,142 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
                   ) : (
                     <>
                       <Film className="h-4 w-4" />
-                      <span>
-                        {latestSubmission ? 'Загрузить новую попытку видео' : 'Отправить видео-практику куратору'}
-                      </span>
+                      <span>Отправить видео</span>
+                      <ArrowRight className="h-4 w-4" />
                     </>
                   )}
                 </button>
-              </div>
-            ) : (
-              <form
-                onSubmit={handlePracticeSubmit}
-                className="mt-5 space-y-3 rounded-2xl bg-[#F7F3F2] p-4"
-              >
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold text-[#111111]">
-                    Отправка видео-практики (Попытка #{lessonSubmissions.length + 1})
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setShowSubmitForm(false)}
-                    className="text-xs font-semibold text-[#777174] hover:text-[#111111]"
-                  >
-                    Отмена
-                  </button>
-                </div>
-
-                <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#777174]/40 bg-white px-4 py-4 text-center hover:border-[#F20A83]">
-                  <Upload className="h-5 w-5 text-[#F20A83]" />
-                  <span className="mt-1.5 text-xs font-bold text-[#111111]">
-                    {fileName || 'Загрузить видео с телефона'}
-                  </span>
-                  <span className="text-[11px] text-[#777174]">
-                    MP4 / MOV · или отправь демо-видео без файла
-                  </span>
-                  <input
-                    type="file"
-                    accept="video/*"
-                    onChange={handleFilePick}
-                    className="hidden"
-                  />
-                </label>
-
-                {videoPreviewUrl && (
-                  <video
-                    src={videoPreviewUrl}
-                    controls
-                    className="max-h-40 w-full rounded-xl bg-black object-contain"
-                  />
-                )}
-
-                <input
-                  type="url"
-                  value={videoLink}
-                  onChange={(e) => setVideoLink(e.target.value)}
-                  placeholder="Или ссылка на видео (Telegram / облако)"
-                  className="min-h-[44px] w-full rounded-xl border border-[#E7DFE2] bg-white px-3.5 text-xs text-[#111111] focus:border-[#F20A83] focus:outline-none"
-                />
-
-                <textarea
-                  rows={2}
-                  value={comment}
-                  onChange={(e) => setComment(e.target.value)}
-                  placeholder="Комментарий куратору: что получилось, где нужна подсказка?"
-                  className="w-full rounded-xl border border-[#E7DFE2] bg-white p-3 text-xs text-[#111111] focus:border-[#F20A83] focus:outline-none"
-                />
-
-                <button
-                  type="submit"
-                  className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#111111] text-xs font-bold text-white uppercase transition-colors hover:bg-[#F20A83]"
+              ) : (
+                <form
+                  onSubmit={handlePracticeSubmit}
+                  className="hhc-card space-y-3 p-4"
                 >
-                  <Send className="h-3.5 w-3.5" />
-                  <span>Отправить на проверку</span>
-                </button>
-              </form>
-            )}
-
-            {/* History of submissions and curator feedback */}
-            {lessonSubmissions.length > 0 && (
-              <div className="mt-5 space-y-3 border-t border-[#E7DFE2] pt-4">
-                <p className="text-xs font-bold text-[#111111]">
-                  История попыток и разборы куратора ({lessonSubmissions.length})
-                </p>
-                {lessonSubmissions.map((sub) => {
-                  const st = getStatusLabel(sub.status);
-                  return (
-                    <div
-                      key={sub.id}
-                      className="rounded-xl border border-[#E7DFE2] bg-[#F7F3F2] p-3.5 text-xs"
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-extrabold text-[#111111]">
+                      Отправка видео (Попытка #{lessonSubmissions.length + 1})
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setShowSubmitForm(false)}
+                      className="text-xs font-semibold text-[#6F686C]"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-bold text-[#111111]">
-                          Попытка #{sub.attemptNumber} · {sub.submittedAt}
-                        </span>
-                        <span className={`font-bold ${st.colorClass}`}>{st.text}</span>
-                      </div>
-                      <p className="mt-1 text-[#777174]">
-                        {sub.videoTitle} ({sub.durationLabel})
-                      </p>
-                      {sub.memberComment && (
-                        <p className="mt-1.5 text-[#111111]">«{sub.memberComment}»</p>
-                      )}
-                      {sub.curatorFeedback && (
-                        <div className="mt-2.5 rounded-lg bg-white p-3">
-                          <p className="font-bold text-[#111111]">
-                            Разбор куратора ({sub.curatorName || 'Алина Соколова'}):
-                          </p>
-                          <p className="mt-1 leading-relaxed text-[#777174]">
-                            {sub.curatorFeedback}
-                          </p>
-                          {sub.curatorTimecodes && sub.curatorTimecodes.length > 0 && (
-                            <div className="mt-2 space-y-1 border-t border-[#E7DFE2] pt-2">
-                              {sub.curatorTimecodes.map((tc) => (
-                                <p key={`${tc.time}-${tc.note}`} className="text-[11px] text-[#111111]">
-                                  <span className="font-mono font-bold text-[#F20A83]">
-                                    {tc.time}
-                                  </span>{' '}
-                                  — {tc.note}
-                                </p>
-                              ))}
-                            </div>
-                          )}
+                      Отмена
+                    </button>
+                  </div>
+
+                  <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#111111]/30 bg-[#FAF8F6] px-4 py-4 text-center hover:border-[#E91E78]">
+                    <Upload className="h-4 w-4 text-[#E91E78]" />
+                    <span className="mt-1 text-xs font-bold text-[#111111]">
+                      {fileName || 'Загрузить видео с телефона'}
+                    </span>
+                    <span className="text-[11px] text-[#6F686C]">MP4 / MOV · до 90–120 сек</span>
+                    <input type="file" accept="video/*" onChange={handleFilePick} className="hidden" />
+                  </label>
+
+                  {videoPreviewUrl && (
+                    <video
+                      src={videoPreviewUrl}
+                      controls
+                      className="max-h-36 w-full rounded-xl bg-black object-contain"
+                    />
+                  )}
+
+                  <input
+                    type="url"
+                    value={videoLink}
+                    onChange={(e) => setVideoLink(e.target.value)}
+                    placeholder="Или ссылка на видео (Telegram / облако)"
+                    className="min-h-[42px] w-full rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] px-3.5 text-xs text-[#111111]"
+                  />
+
+                  <textarea
+                    rows={2}
+                    value={comment}
+                    onChange={(e) => setComment(e.target.value)}
+                    placeholder="Комментарий куратору..."
+                    className="w-full rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] p-3 text-xs text-[#111111]"
+                  />
+
+                  <button
+                    type="submit"
+                    className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[#E91E78] text-xs font-extrabold text-white uppercase hover:bg-[#c91666]"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    <span>Отправить куратору</span>
+                  </button>
+                </form>
+              )}
+
+              {lessonSubmissions.length > 0 && (
+                <div className="space-y-2.5">
+                  <p className="text-xs font-extrabold text-[#111111]">
+                    История попыток и разборы ({lessonSubmissions.length})
+                  </p>
+                  {lessonSubmissions.map((sub) => {
+                    const st = getStatusLabel(sub.status);
+                    return (
+                      <div key={sub.id} className="hhc-card p-3.5 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-[#111111]">
+                            Попытка #{sub.attemptNumber} · {sub.submittedAt}
+                          </span>
+                          <span className={`font-bold ${st.colorClass}`}>{st.text}</span>
                         </div>
-                      )}
-                    </div>
-                  );
-                })}
+                        {sub.curatorStructuredFeedback ? (
+                          <div className="mt-2.5 space-y-1.5 rounded-xl bg-[#FAF8F6] p-3">
+                            <p>
+                              <strong className="text-[#2F855A]">Что получилось:</strong>{' '}
+                              {sub.curatorStructuredFeedback.whatWorked}
+                            </p>
+                            <p>
+                              <strong className="text-[#E91E78]">Что улучшить:</strong>{' '}
+                              {sub.curatorStructuredFeedback.whatToImprove}
+                            </p>
+                            <p>
+                              <strong className="text-[#111111]">Следующий шаг:</strong>{' '}
+                              {sub.curatorStructuredFeedback.nextStep}
+                            </p>
+                          </div>
+                        ) : (
+                          sub.curatorFeedback && (
+                            <p className="mt-2 rounded-xl bg-[#FAF8F6] p-2.5 text-[#6F686C]">
+                              {sub.curatorFeedback}
+                            </p>
+                          )
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: МАТЕРИАЛЫ */}
+          {modalTab === 'materials' && (
+            <div className="hhc-card p-4 space-y-3 text-xs">
+              <p className="font-display text-lg uppercase text-[#111111]">ОПИСАНИЕ И ПАРАМЕТРЫ</p>
+              <p className="leading-relaxed text-[#6F686C]">{lesson.description}</p>
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#EAE3E6]">
+                <div className="rounded-xl bg-[#FAF8F6] p-2.5">
+                  <span className="text-[#6F686C]">Преподаватель</span>
+                  <p className="mt-0.5 font-bold text-[#111111]">{lesson.teacher}</p>
+                </div>
+                <div className="rounded-xl bg-[#FAF8F6] p-2.5">
+                  <span className="text-[#6F686C]">Высота каблука</span>
+                  <p className="mt-0.5 font-bold text-[#111111]">{lesson.heelsHeight}</p>
+                </div>
+                <div className="rounded-xl bg-[#FAF8F6] p-2.5">
+                  <span className="text-[#6F686C]">Темп трека</span>
+                  <p className="mt-0.5 font-bold text-[#111111]">{lesson.bpm}</p>
+                </div>
+                <div className="rounded-xl bg-[#FAF8F6] p-2.5">
+                  <span className="text-[#6F686C]">Длительность</span>
+                  <p className="mt-0.5 font-bold text-[#111111]">{lesson.durationMinutes} мин</p>
+                </div>
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

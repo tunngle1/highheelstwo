@@ -7,8 +7,9 @@ import {
   DEMO_INITIAL_SUBMISSIONS,
   DEMO_NOTIFICATIONS,
   INITIAL_COMMUNITY_POSTS,
+  SINGLE_TARIFF_LABEL,
 } from '../data/clubContent';
-import { LESSON_MAP } from '../data/lessons';
+import { LESSON_MAP, normalizeDirectionId } from '../data/lessons';
 import {
   buildDancerLevelAssessment,
   DANCER_LEVELS,
@@ -18,6 +19,7 @@ import {
 import { generatePersonalRoute } from '../engine/routeEngine';
 import {
   CuratorRouteOverride,
+  CuratorStructuredFeedback,
   DancerLevelAssessment,
   DifficultyLevel,
   DirectionId,
@@ -28,6 +30,7 @@ import {
   PracticeSubmission,
   SkillId,
   SubscriptionStatus,
+  TabId,
   TelegramUserProfile,
 } from '../types/club';
 
@@ -86,6 +89,7 @@ export function getTelegramDetectedUser(): TelegramUserProfile | null {
     cohortNumber: 58,
     cohortTotal: 150,
     launchDateLabel: '20 декабря 2026',
+    tariffLabel: SINGLE_TARIFF_LABEL,
     subscriptionStatus: 'active',
     subscriptionValidUntil: '20 марта 2027',
     curatorName: CURATORS_BY_LEVEL[1].name,
@@ -164,7 +168,7 @@ function buildDemoReturningState(): MemberState {
   };
 
   const route = generatePersonalRoute({
-    directionId: 'stage_choreo',
+    directionId: 'artist',
     scores: initialScores,
     selectedLevel: levelAssessment.selected_level,
     cycleNumber: 1,
@@ -177,16 +181,15 @@ function buildDemoReturningState(): MemberState {
 
   const onboarding: OnboardingData = {
     completedAt: '20 декабря 2026',
-    directionId: 'stage_choreo',
+    directionId: 'artist',
     selectedGoals: [
-      'Чувствовать уверенный баланс на каблуках 9–11 см',
-      'Снять красивое сольное видео на камеру',
-      'Точнее попадать в музыкальные акценты и паузы',
+      'Подготовиться к кастингам и сольным съёмкам',
+      'Удерживать уверенный взгляд в камеру и подачу',
+      'Исполнять хореографию чисто одним дублем',
     ],
     initialScores,
     levelAssessment,
-    goal12Weeks:
-      'Уверенно танцевать хореографию на каблуках 10 см и записать сольное видео без зажимов',
+    goal12Weeks: 'Подготовить качественное танцевальное видео для кастинга',
     introVideoDeferred: false,
   };
 
@@ -198,6 +201,36 @@ function buildDemoReturningState(): MemberState {
     confirmedScores,
     levelHistory: [],
     watchedLessonIds: ['tech-1', 'mus-2', 'str-1', 'exp-1'],
+    lessonWatchMetrics: {
+      'tech-1': {
+        lessonId: 'tech-1',
+        openedCount: 2,
+        maxWatchPercent: 94,
+        totalWatchSeconds: 1580,
+        lastWatchedAt: 'Вчера, 20:15',
+      },
+      'mus-2': {
+        lessonId: 'mus-2',
+        openedCount: 2,
+        maxWatchPercent: 88,
+        totalWatchSeconds: 1790,
+        lastWatchedAt: 'Сегодня, 10:40',
+      },
+      'str-1': {
+        lessonId: 'str-1',
+        openedCount: 1,
+        maxWatchPercent: 62,
+        totalWatchSeconds: 960,
+        lastWatchedAt: '26 декабря 2026',
+      },
+      'exp-1': {
+        lessonId: 'exp-1',
+        openedCount: 1,
+        maxWatchPercent: 100,
+        totalWatchSeconds: 1440,
+        lastWatchedAt: '24 декабря 2026',
+      },
+    },
     savedLessonIds: ['tech-2', 'plas-2'],
     savedMoodboardIds: ['mood-1', 'mood-3'],
     bookedEventIds: ['evt-launch-live', 'evt-tech-lab'],
@@ -225,6 +258,7 @@ function buildEmptyMemberState(user: TelegramUserProfile): MemberState {
     },
     levelHistory: [],
     watchedLessonIds: [],
+    lessonWatchMetrics: {},
     savedLessonIds: [],
     savedMoodboardIds: [],
     bookedEventIds: ['evt-launch-live'],
@@ -237,7 +271,7 @@ function buildEmptyMemberState(user: TelegramUserProfile): MemberState {
         category: 'club',
         createdAt: 'Только что',
         read: false,
-        targetTab: 'schedule',
+        targetTab: 'route',
       },
     ],
     curatorMessages: [
@@ -245,7 +279,7 @@ function buildEmptyMemberState(user: TelegramUserProfile): MemberState {
         id: 'msg-welcome',
         sender: 'curator',
         senderName: user.curatorName,
-        text: `Привет, ${user.firstName}! Я твой куратор в HIGH HEELS CLUB. Как только пройдёшь анкету и загрузишь стартовое видео — я разберу его и помогу настроить твой маршрут.`,
+        text: `Привет, ${user.firstName}! Я твой куратор в HIGH HEELS CLUB. Как только пройдёшь анкету и загрузишь стартовое видео Точки А — я разберу его и помогу настроить твой маршрут.`,
         timestamp: 'Сегодня',
       },
     ],
@@ -269,6 +303,7 @@ const UNAUTHENTICATED_STATE: MemberState = {
   },
   levelHistory: [],
   watchedLessonIds: [],
+  lessonWatchMetrics: {},
   savedLessonIds: [],
   savedMoodboardIds: [],
   bookedEventIds: [],
@@ -279,19 +314,68 @@ const UNAUTHENTICATED_STATE: MemberState = {
   posts: INITIAL_COMMUNITY_POSTS,
 };
 
+function migrateTabId(raw?: string): TabId | undefined {
+  if (!raw) return undefined;
+  if (raw === 'schedule') return 'route';
+  if (raw === 'community' || raw === 'explore') return 'club';
+  if (
+    raw === 'home' ||
+    raw === 'route' ||
+    raw === 'lessons' ||
+    raw === 'club' ||
+    raw === 'profile'
+  ) {
+    return raw;
+  }
+  return 'home';
+}
+
 function migrateLoadedState(parsed: MemberState): MemberState {
   const next: MemberState = {
     ...parsed,
+    user: parsed.user
+      ? {
+          ...parsed.user,
+          tariffLabel: parsed.user.tariffLabel || SINGLE_TARIFF_LABEL,
+        }
+      : null,
+    lessonWatchMetrics:
+      parsed.lessonWatchMetrics && typeof parsed.lessonWatchMetrics === 'object'
+        ? parsed.lessonWatchMetrics
+        : {},
     levelHistory: Array.isArray(parsed.levelHistory) ? parsed.levelHistory : [],
+    notifications: Array.isArray(parsed.notifications)
+      ? parsed.notifications.map((n) => ({
+          ...n,
+          targetTab: migrateTabId(n.targetTab),
+        }))
+      : [],
   };
-  if (next.onboarding && !next.onboarding.levelAssessment) {
-    next.onboarding = {
-      ...next.onboarding,
-      levelAssessment: createFallbackAssessment(next.onboarding.initialScores),
-    };
+
+  if (next.onboarding) {
+    const normalizedDir = normalizeDirectionId(next.onboarding.directionId);
+    if (!next.onboarding.levelAssessment) {
+      next.onboarding = {
+        ...next.onboarding,
+        directionId: normalizedDir,
+        levelAssessment: createFallbackAssessment(next.onboarding.initialScores),
+      };
+    } else if (next.onboarding.directionId !== normalizedDir) {
+      next.onboarding = {
+        ...next.onboarding,
+        directionId: normalizedDir,
+      };
+    }
   }
+
   if (next.route && next.onboarding) {
-    if (!next.route.baseLevel || !Array.isArray(next.route.gapCompensatedSkills)) {
+    const needs3Plus1Upgrade =
+      !next.route.baseLevel ||
+      !Array.isArray(next.route.gapCompensatedSkills) ||
+      next.route.weeks?.[3]?.isCheckpointWeek !== true ||
+      !next.route.methodologyStatus;
+
+    if (needs3Plus1Upgrade) {
       next.route = generatePersonalRoute({
         directionId: next.onboarding.directionId,
         scores: next.onboarding.initialScores,
@@ -299,6 +383,9 @@ function migrateLoadedState(parsed: MemberState): MemberState {
         cycleNumber: next.route.cycleNumber,
         startedAt: next.route.startedAt,
         currentWeek: next.route.currentWeek,
+        isPreliminary: next.route.isPreliminary,
+        curatorDiagnosticScores: next.route.curatorDiagnosticScores,
+        pointBScores: next.route.pointBScores,
         curatorOverride: next.route.curatorOverride,
       });
     }
@@ -368,8 +455,8 @@ export function useClubStore() {
     tg.ready();
     tg.expand();
     tg.disableVerticalSwipes?.();
-    tg.setHeaderColor?.('#F7F3F2');
-    tg.setBackgroundColor?.('#F7F3F2');
+    tg.setHeaderColor?.('#FAF8F6');
+    tg.setBackgroundColor?.('#FAF8F6');
 
     const syncSafeAreas = () => {
       const safeTop = tg.safeAreaInset?.top ?? 0;
@@ -501,6 +588,7 @@ export function useClubStore() {
       cohortNumber: 139,
       cohortTotal: 150,
       launchDateLabel: '20 декабря 2026',
+      tariffLabel: SINGLE_TARIFF_LABEL,
       subscriptionStatus: 'active',
       subscriptionValidUntil: '20 марта 2027',
       curatorName: CURATORS_BY_LEVEL[1].name,
@@ -635,12 +723,12 @@ export function useClubStore() {
               id: `notif-route-${Date.now()}`,
               title: `Предварительный маршрут готов · ${assignedCurator.groupLabel}`,
               body: params.introVideo
-                ? `Стартовое видео передано куратору (${assignedCurator.name}). Пока ждёшь диагностику, открыты базовые уроки!`
-                : `Предварительный план сформирован (6 уроков/мес), куратор: ${assignedCurator.name}. Базовые уроки уже доступны.`,
+                ? `Стартовое видео Точки А передано куратору (${assignedCurator.name}). Пока ждёшь диагностику, открыты базовые уроки!`
+                : `Предварительный план (3+1, 6 уроков/мес) сформирован, куратор: ${assignedCurator.name}. Базовые уроки уже доступны.`,
               category: 'route',
               createdAt: formatNowRu(),
               read: false,
-              targetTab: 'schedule',
+              targetTab: 'route',
             },
             ...prev.notifications,
           ],
@@ -659,6 +747,31 @@ export function useClubStore() {
       return { ...prev, watchedLessonIds };
     });
   }, []);
+
+  /** Фиксация фактического досматривания урока (DATA-03) отдельно от ручной отметки */
+  const recordLessonWatchProgress = useCallback(
+    (lessonId: string, watchPercent: number, deltaSeconds = 0, incrementOpen = false) => {
+      setState((prev) => {
+        const clamped = Math.max(0, Math.min(100, Math.round(watchPercent)));
+        const existing = prev.lessonWatchMetrics[lessonId];
+        const nextMetric = {
+          lessonId,
+          openedCount: (existing?.openedCount ?? 0) + (incrementOpen ? 1 : 0),
+          maxWatchPercent: Math.max(existing?.maxWatchPercent ?? 0, clamped),
+          totalWatchSeconds: (existing?.totalWatchSeconds ?? 0) + Math.max(0, Math.round(deltaSeconds)),
+          lastWatchedAt: formatNowRu(),
+        };
+        return {
+          ...prev,
+          lessonWatchMetrics: {
+            ...prev.lessonWatchMetrics,
+            [lessonId]: nextMetric,
+          },
+        };
+      });
+    },
+    []
+  );
 
   const toggleLessonSaved = useCallback((lessonId: string) => {
     setState((prev) => {
@@ -690,10 +803,11 @@ export function useClubStore() {
     });
   }, []);
 
-  // Отправка стартового видео или видео-практики (включая повторную попытку)
+  // Отправка стартового видео (Точка А), видео-практики, контрольного задания или Точки Б
   const submitVideo = useCallback(
     (params: {
-      type: 'diagnostic' | 'practice';
+      type: 'diagnostic' | 'practice' | 'checkpoint' | 'point_b';
+      disciplineId?: SkillId;
       lessonId?: string;
       weekNumber?: number;
       videoTitle: string;
@@ -705,13 +819,17 @@ export function useClubStore() {
         const previousSame = prev.submissions.filter(
           (s) =>
             s.type === params.type &&
-            (params.type === 'diagnostic' || s.lessonId === params.lessonId)
+            (params.type === 'diagnostic' ||
+              params.type === 'point_b' ||
+              s.lessonId === params.lessonId ||
+              (params.type === 'checkpoint' && s.weekNumber === params.weekNumber))
         );
         const attemptNumber = previousSame.length + 1;
 
         const newSub: PracticeSubmission = {
           id: `sub-${Date.now()}`,
           type: params.type,
+          disciplineId: params.disciplineId,
           lessonId: params.lessonId,
           weekNumber: params.weekNumber,
           attemptNumber,
@@ -719,7 +837,7 @@ export function useClubStore() {
           videoTitle: params.videoTitle,
           videoSourceType: params.videoSourceType,
           videoUrl: params.videoUrl,
-          durationLabel: '00:52',
+          durationLabel: '00:56',
           memberComment: params.memberComment,
           status: 'in_review',
         };
@@ -729,6 +847,15 @@ export function useClubStore() {
             ? { ...prev.onboarding, introVideoDeferred: false }
             : prev.onboarding;
 
+        const titleByType =
+          params.type === 'diagnostic'
+            ? 'Видео Точки А отправлено на диагностику'
+            : params.type === 'point_b'
+            ? 'Финальное видео Точки Б отправлено куратору'
+            : params.type === 'checkpoint'
+            ? `Контрольное задание (неделя ${params.weekNumber ?? 4}) отправлено`
+            : `Видео-практика отправлена (попытка #${attemptNumber})`;
+
         return {
           ...prev,
           onboarding,
@@ -736,15 +863,12 @@ export function useClubStore() {
           notifications: [
             {
               id: `notif-sub-${Date.now()}`,
-              title:
-                params.type === 'diagnostic'
-                  ? 'Стартовое видео отправлено на диагностику'
-                  : `Видео-практика отправлена (попытка #${attemptNumber})`,
-              body: `Куратор ${prev.user?.curatorName || 'Алина'} проверит видео и пришлёт рекомендации.`,
+              title: titleByType,
+              body: `Куратор ${prev.user?.curatorName || 'Мария'} проверит видео и пришлёт структурированный разбор.`,
               category: 'check',
               createdAt: formatNowRu(),
               read: false,
-              targetTab: 'schedule',
+              targetTab: 'route',
             },
             ...prev.notifications,
           ],
@@ -754,12 +878,13 @@ export function useClubStore() {
     []
   );
 
-  // Действие куратора: проверка видео (Зачтено или Повторная попытка)
+  // Действие куратора: структурированная проверка видео (Зачтено или На доработку)
   const curatorReviewSubmission = useCallback(
     (params: {
       submissionId: string;
       decision: 'approved' | 'revision_needed';
       feedback: string;
+      structuredFeedback?: CuratorStructuredFeedback;
       timecodeNote?: string;
     }) => {
       setState((prev) => {
@@ -774,7 +899,11 @@ export function useClubStore() {
             const sk = LESSON_MAP[target.lessonId].skillId;
             nextConfirmed[sk] = Math.min(10, (nextConfirmed[sk] ?? 0) + 1);
             skillGainDelta = { [sk]: 1 };
-          } else if (target.type === 'diagnostic' && prev.route) {
+          } else if (target.disciplineId) {
+            const sk = target.disciplineId;
+            nextConfirmed[sk] = Math.min(10, (nextConfirmed[sk] ?? 0) + 1);
+            skillGainDelta = { [sk]: 1 };
+          } else if ((target.type === 'diagnostic' || target.type === 'point_b' || target.type === 'checkpoint') && prev.route) {
             const topSkill = prev.route.prioritySkills[0];
             nextConfirmed[topSkill] = Math.min(10, (nextConfirmed[topSkill] ?? 0) + 1);
             skillGainDelta = { [topSkill]: 1 };
@@ -786,8 +915,9 @@ export function useClubStore() {
           return {
             ...s,
             status: params.decision,
-            curatorName: prev.user?.curatorName || 'Алина Соколова',
+            curatorName: prev.user?.curatorName || 'Мария Громова',
             curatorFeedback: params.feedback,
+            curatorStructuredFeedback: params.structuredFeedback ?? s.curatorStructuredFeedback,
             curatorTimecodes: params.timecodeNote
               ? [{ time: '00:24', note: params.timecodeNote }]
               : s.curatorTimecodes,
@@ -796,13 +926,18 @@ export function useClubStore() {
           };
         });
 
-        // Продвигаем текущую неделю, если практика текущей недели зачтена; снимаем статус предварительного при зачёте диагностики
         let nextRoute = prev.route;
         if (params.decision === 'approved' && prev.route) {
           if (target.type === 'diagnostic') {
             nextRoute = {
               ...prev.route,
               isPreliminary: false,
+              methodologyStatus: 'curator_confirmed',
+            };
+          } else if (target.type === 'point_b') {
+            nextRoute = {
+              ...prev.route,
+              pointBScores: { ...nextConfirmed },
             };
           } else if (
             target.weekNumber &&
@@ -832,7 +967,7 @@ export function useClubStore() {
               category: 'check',
               createdAt: formatNowRu(),
               read: false,
-              targetTab: 'schedule',
+              targetTab: 'route',
             },
             ...prev.notifications,
           ],
@@ -842,24 +977,27 @@ export function useClubStore() {
     []
   );
 
-  // Действие куратора: корректировка приоритетов, сложности и фактических оценок после видео-диагностики
+  // Действие куратора: корректировка приоритетов, сложности и фактических оценок (Точка А и Точка Б)
   const curatorUpdateRoute = useCallback(
     (params: {
       priorityOrder: SkillId[];
       levelOverrides: Partial<Record<SkillId, DifficultyLevel>>;
       diagnosticScores?: Record<SkillId, number>;
+      pointBScores?: Record<SkillId, number>;
       note: string;
     }) => {
       setState((prev) => {
         if (!prev.onboarding || !prev.route) return prev;
-        const effectiveScores = params.diagnosticScores ?? prev.confirmedScores;
+        const effectiveScores =
+          params.pointBScores ?? params.diagnosticScores ?? prev.confirmedScores;
         const override: CuratorRouteOverride = {
           updatedAt: formatNowRu(),
-          curatorName: prev.user?.curatorName || 'Алина Соколова',
+          curatorName: prev.user?.curatorName || 'Мария Громова',
           note: params.note,
           priorityOrder: params.priorityOrder,
           levelOverrides: params.levelOverrides,
           diagnosticScores: params.diagnosticScores ?? prev.route.curatorDiagnosticScores,
+          pointBScores: params.pointBScores ?? prev.route.pointBScores,
         };
 
         const updatedRoute = generatePersonalRoute({
@@ -872,6 +1010,7 @@ export function useClubStore() {
           isPreliminary: false,
           curatorDiagnosticScores:
             params.diagnosticScores ?? prev.route.curatorDiagnosticScores,
+          pointBScores: params.pointBScores ?? prev.route.pointBScores,
           curatorOverride: override,
         });
 
@@ -887,7 +1026,7 @@ export function useClubStore() {
               category: 'route',
               createdAt: formatNowRu(),
               read: false,
-              targetTab: 'schedule',
+              targetTab: 'route',
             },
             ...prev.notifications,
           ],
@@ -1134,6 +1273,7 @@ export function useClubStore() {
     setSubscriptionStatus,
     completeOnboarding,
     toggleLessonWatched,
+    recordLessonWatchProgress,
     toggleLessonSaved,
     toggleMoodboardSaved,
     toggleEventBooking,

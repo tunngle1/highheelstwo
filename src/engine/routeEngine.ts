@@ -1,4 +1,10 @@
-import { DIRECTIONS, KRISTINA_LESSONS, SKILL_MAP, SKILLS } from '../data/lessons.ts';
+import {
+  DIRECTIONS,
+  KRISTINA_LESSONS,
+  normalizeDirectionId,
+  SKILL_MAP,
+  SKILLS,
+} from '../data/lessons.ts';
 import type {
   CuratorRouteOverride,
   DifficultyLevel,
@@ -9,27 +15,25 @@ import type {
 } from '../types/club.ts';
 
 /**
- * Конфигурируемая математическая модель расчёта 12-недельного маршрута.
- * Уровень участницы (selected_level: 1 Новичок, 2 Средний, 3 Профи) определяет
- * стартовую сложность программы, а 6 индивидуальных оценок навыков задают
- * приоритеты развития и компенсацию пробелов.
+ * Предварительная модульная модель построения маршрута по схеме «3 учебные недели + 1 контрольная».
+ * Финальная методологическая формула расчёта утверждается отдельно и может быть заменена без переделки интерфейса.
  */
 export interface RouteEngineConfig {
   version: string;
   levelThresholds: {
-    level1Max: number; // 0..3 -> Уровень 1
-    level2Max: number; // 4..6 -> Уровень 2, 7..10 -> Уровень 3
+    level1Max: number;
+    level2Max: number;
   };
   directionBonusWeight: number;
-  severeGapScoreMax: number; // <= 3 балла считается выраженным пробелом для Среднего/Профи
+  severeGapScoreMax: number;
   progressionStepAtWeek: {
-    phase2Start: number; // неделя 5
-    phase3Start: number; // неделя 9
+    phase2Start: number;
+    phase3Start: number;
   };
 }
 
 export const DEFAULT_ROUTE_ENGINE_CONFIG: RouteEngineConfig = {
-  version: 'hhc-math-2.0',
+  version: 'hhc-preliminary-3plus1',
   levelThresholds: {
     level1Max: 3,
     level2Max: 6,
@@ -40,6 +44,24 @@ export const DEFAULT_ROUTE_ENGINE_CONFIG: RouteEngineConfig = {
     phase2Start: 5,
     phase3Start: 9,
   },
+};
+
+const COHORT_1_CALENDAR: Record<
+  number,
+  { block: 1 | 2 | 3; date: string; checkpoint?: string }
+> = {
+  1: { block: 1, date: 'Пн 21.12' },
+  2: { block: 1, date: 'Пн 28.12' },
+  3: { block: 1, date: 'Пн 04.01' },
+  4: { block: 1, date: '11.01 — 15.01', checkpoint: 'Контрольное задание · Блок 1 (Фундамент)' },
+  5: { block: 2, date: 'Пн 18.01' },
+  6: { block: 2, date: 'Пн 25.01' },
+  7: { block: 2, date: 'Пн 01.02' },
+  8: { block: 2, date: '08.02 — 12.02', checkpoint: 'Контрольное задание · Блок 2 (Развитие)' },
+  9: { block: 3, date: 'Пн 15.02' },
+  10: { block: 3, date: 'Пн 22.02' },
+  11: { block: 3, date: 'Пн 01.03' },
+  12: { block: 3, date: '08.03 — 12.03', checkpoint: 'Финальная диагностика · Точка Б' },
 };
 
 export function scoreToDifficultyLevel(
@@ -65,12 +87,13 @@ export function findLessonBySkillAndLevel(skillId: SkillId, level: DifficultyLev
 }
 
 export function calculateSkillPriorities(
-  directionId: DirectionId,
+  directionId: DirectionId | string,
   scores: Record<SkillId, number>,
   selectedLevel?: DifficultyLevel,
   config: RouteEngineConfig = DEFAULT_ROUTE_ENGINE_CONFIG
 ): SkillId[] {
-  const direction = DIRECTIONS.find((d) => d.id === directionId) ?? DIRECTIONS[0];
+  const normalizedDir = normalizeDirectionId(directionId);
+  const direction = DIRECTIONS.find((d) => d.id === normalizedDir) ?? DIRECTIONS[0];
   const targetBaseline = selectedLevel === 3 ? 9 : selectedLevel === 2 ? 7.5 : 6;
 
   const weighted = SKILLS.map((skill) => {
@@ -79,12 +102,10 @@ export function calculateSkillPriorities(
     const rawGap = Math.max(0, target - current);
     const isDirectionCore = direction.primarySkills.includes(skill.id);
 
-    // Если выбран уровень Средний (2) или Профи (3), а конкретный навык <= 3 баллов,
-    // усиливаем приоритет этого навыка, чтобы закрыть пробел в первую очередь.
     const gapBoost =
-      (selectedLevel === 3 && current <= config.severeGapScoreMax)
+      selectedLevel === 3 && current <= config.severeGapScoreMax
         ? 4.0
-        : (selectedLevel === 2 && current <= config.severeGapScoreMax)
+        : selectedLevel === 2 && current <= config.severeGapScoreMax
         ? 2.2
         : 0;
 
@@ -100,11 +121,6 @@ export function calculateSkillPriorities(
   return weighted.map((item) => item.skillId);
 }
 
-/**
- * Определяет стартовую сложность урока для каждого навыка с учётом:
- * 1. Итогового уровня участницы (selected_level: 1 Новичок, 2 Средний, 3 Профи)
- * 2. Индивидуальной оценки конкретного навыка (компенсация пробелов)
- */
 function resolveSkillStartingLevel(
   skillScore: number,
   selectedLevel: DifficultyLevel,
@@ -113,7 +129,6 @@ function resolveSkillStartingLevel(
   const scoreBased = scoreToDifficultyLevel(skillScore, config);
 
   if (selectedLevel === 1) {
-    // НОВИЧОК: начальные уроки, базовая техника, мягкое наращивание (даже если отдельный навык 7+, не прыгаем выше Ур. 2 на старте)
     return {
       level: scoreBased >= 3 ? 2 : 1,
       isGapCompensated: false,
@@ -121,16 +136,12 @@ function resolveSkillStartingLevel(
   }
 
   if (selectedLevel === 2) {
-    // СРЕДНИЙ: уроки среднего уровня, но при серьёзном пробеле (0–3) стартуем с Ур. 1 по этому навыку
     if (skillScore <= config.severeGapScoreMax) {
       return { level: 1, isGapCompensated: true };
     }
     return { level: 2, isGapCompensated: false };
   }
 
-  // ПРОФИ (3): продвинутые уроки (Ур. 3), сложная хореография и стиль.
-  // Но если конкретный навык проседает (например, музыкальность 3 балла),
-  // система компенсирует пробел и включает закрывающий урок (Ур. 1 или Ур. 2).
   if (skillScore <= config.severeGapScoreMax) {
     return { level: 1, isGapCompensated: true };
   }
@@ -152,37 +163,35 @@ function buildWeeklyMission(
   secondarySkill: SkillId,
   phase: RouteWeekPlan['phase'],
   baseLevel: DifficultyLevel,
-  isFocusGap: boolean
+  isFocusGap: boolean,
+  isCheckpointWeek: boolean
 ): string {
   const focusName = SKILL_MAP[focusSkill].name.toLowerCase();
   const secondaryName = SKILL_MAP[secondarySkill].name.toLowerCase();
 
+  if (weekNumber === 12) {
+    return `Финальная диагностика по дисциплинам (Точка Б): сними контрольное видео для сравнения с Точкой А и итоговой оценки куратора.`;
+  }
+  if (isCheckpointWeek) {
+    return `Контрольная неделя без новых уроков: запиши специальное видеозадание по навыкам блока (${focusName} и ${secondaryName}) до пятницы.`;
+  }
   if (weekNumber === 1) {
     if (isFocusGap && baseLevel >= 2) {
-      return `Точечно закрываем пробел в навыке «${SKILL_MAP[focusSkill].name}» под твой уровень, сохраняя высокий темп по сильным сторонам.`;
+      return `Открываются 2 урока в понедельник: закрываем базовый пробел в навыке «${SKILL_MAP[focusSkill].name}» и готовим видео Точки А.`;
     }
-    if (baseLevel === 3) {
-      return `Стартуем на уровне Профи: сложная связка с акцентом на «${SKILL_MAP[focusSkill].name}» и стартовая фиксация на видео.`;
-    }
-    if (baseLevel === 2) {
-      return `Уверенный старт (Средний уровень): оттачиваем «${SKILL_MAP[focusSkill].name}» и добавляем чистоту в детали.`;
-    }
-    return `Закладываем базу новичка: фокус на «${SKILL_MAP[focusSkill].name}», постановку стопы и уверенность на каблуках.`;
-  }
-  if (weekNumber === 12) {
-    return `Финальная аттестация цикла: объединяем ${focusName} и ${secondaryName} в цельное сольное видео и подводим итоги 12 недель.`;
+    return `Старт цикла (понедельник, 2 урока): фокус на «${SKILL_MAP[focusSkill].name}» и фиксация Точки А по дисциплинам.`;
   }
   if (phase === 'Фундамент') {
-    return `Укрепляем фокусный навык (${focusName}) и подключаем элементы «${SKILL_MAP[secondarySkill].name}».`;
+    return `В понедельник открываются 2 урока: укрепляем ${focusName} и подключаем ${secondaryName}.`;
   }
   if (phase === 'Развитие и связки') {
-    return `Переходим к связкам под трек: усиливаем ${focusName} и добавляем выразительность в ${secondaryName}.`;
+    return `Учебная неделя блока 2 (2 урока в ПН): связываем ${focusName} и ${secondaryName} под трек.`;
   }
-  return `Сценическая сборка: соединяем ${focusName} с авторской подачей (${secondaryName}) в темпе оригинального трека.`;
+  return `Сценическая сборка (2 урока в ПН): готовим финальную подачу в навыках «${SKILL_MAP[focusSkill].name}» и «${SKILL_MAP[secondarySkill].name}».`;
 }
 
 export function generatePersonalRoute(params: {
-  directionId: DirectionId;
+  directionId: DirectionId | string;
   scores: Record<SkillId, number>;
   selectedLevel?: DifficultyLevel;
   cycleNumber?: number;
@@ -190,6 +199,7 @@ export function generatePersonalRoute(params: {
   currentWeek?: number;
   isPreliminary?: boolean;
   curatorDiagnosticScores?: Record<SkillId, number>;
+  pointBScores?: Record<SkillId, number>;
   curatorOverride?: CuratorRouteOverride;
   config?: RouteEngineConfig;
 }): PersonalRoute {
@@ -199,20 +209,22 @@ export function generatePersonalRoute(params: {
     selectedLevel,
     cycleNumber = 1,
     startedAt = '20 декабря 2026',
-    currentWeek = 1,
+    currentWeek = 2,
     isPreliminary,
     curatorDiagnosticScores,
+    pointBScores,
     curatorOverride,
     config = DEFAULT_ROUTE_ENGINE_CONFIG,
   } = params;
 
+  const normalizedDir = normalizeDirectionId(directionId);
   const avgRaw =
     SKILLS.reduce((acc, s) => acc + (scores[s.id] ?? 0), 0) / SKILLS.length;
   const derivedBaseLevel: DifficultyLevel =
     selectedLevel ?? (avgRaw < 4 ? 1 : avgRaw < 8 ? 2 : 3);
 
   const computedPriorities = calculateSkillPriorities(
-    directionId,
+    normalizedDir,
     scores,
     derivedBaseLevel,
     config
@@ -238,31 +250,36 @@ export function generatePersonalRoute(params: {
     recommendedLevels[skill.id] = overridden ?? autoLevel;
   });
 
+  // Схема 3+1: первые 3 недели каждого блока — по 2 урока в ПН (6 за месяц), 4-я неделя — контрольное задание (0 уроков)
   const weekFocusSequence: [number, number][] = [
-    [0, 1], // W1
-    [1, 2], // W2
-    [2, 0], // W3
-    [0, 3], // W4
-    [1, 4], // W5
-    [3, 0], // W6
-    [2, 5], // W7
-    [4, 1], // W8
-    [0, 2], // W9
-    [5, 4], // W10
-    [1, 3], // W11
-    [0, 4], // W12
+    [0, 1], // W1 (Block 1 Study 1: 2 урока)
+    [1, 2], // W2 (Block 1 Study 2: 2 урока)
+    [2, 0], // W3 (Block 1 Study 3: 2 урока)
+    [0, 2], // W4 (Block 1 Checkpoint: 0 уроков)
+    [1, 3], // W5 (Block 2 Study 1: 2 урока)
+    [3, 4], // W6 (Block 2 Study 2: 2 урока)
+    [4, 1], // W7 (Block 2 Study 3: 2 урока)
+    [1, 4], // W8 (Block 2 Checkpoint: 0 уроков)
+    [0, 5], // W9 (Block 3 Study 1: 2 урока)
+    [5, 2], // W10 (Block 3 Study 2: 2 урока)
+    [2, 4], // W11 (Block 3 Study 3: 2 урока)
+    [0, 4], // W12 (Block 3 Final Point B: 0 уроков)
   ];
 
   const weeks: RouteWeekPlan[] = weekFocusSequence.map(([primaryIdx, secondaryIdx], idx) => {
     const weekNumber = idx + 1;
+    const isCheckpointWeek = weekNumber % 4 === 0;
+    const cal = COHORT_1_CALENDAR[weekNumber];
     const phase = getPhaseForWeek(weekNumber);
     const focusSkillId = prioritySkills[primaryIdx % 6];
-    const secondarySkillId = prioritySkills[secondaryIdx % 6];
+    let secondarySkillId = prioritySkills[secondaryIdx % 6];
+    if (secondarySkillId === focusSkillId) {
+      secondarySkillId = prioritySkills[(primaryIdx + 1) % 6];
+    }
 
     const baseFocusLevel = recommendedLevels[focusSkillId];
     const baseSecondaryLevel = recommendedLevels[secondarySkillId];
 
-    // Постепенный рост сложности к фазам 2 и 3 (особенно для Новичка и компенсируемых пробелов)
     const levelBoost =
       weekNumber >= config.progressionStepAtWeek.phase3Start
         ? 1
@@ -277,24 +294,34 @@ export function generatePersonalRoute(params: {
     );
 
     const primaryLessonId = findLessonBySkillAndLevel(focusSkillId, focusLevel);
-    const secondaryLessonId = findLessonBySkillAndLevel(secondarySkillId, secondaryLevel);
+    let secondaryLessonId = findLessonBySkillAndLevel(secondarySkillId, secondaryLevel);
+    if (secondaryLessonId === primaryLessonId) {
+      const alt = KRISTINA_LESSONS.find((l) => l.id !== primaryLessonId);
+      if (alt) secondaryLessonId = alt.id;
+    }
 
+    const assignedLessonIds = isCheckpointWeek ? [] : [primaryLessonId, secondaryLessonId];
     const primaryLesson = KRISTINA_LESSONS.find((l) => l.id === primaryLessonId);
-    // Ориентир ТЗ — 6 рекомендованных уроков в месяц (нечётные недели: 2 урока, чётные: 1 урок + закрепление)
-    const assignedLessonIds =
-      weekNumber % 2 === 1 && primaryLessonId !== secondaryLessonId
-        ? [primaryLessonId, secondaryLessonId]
-        : [primaryLessonId];
 
-    const criteria = primaryLesson
+    const criteria = isCheckpointWeek
       ? [
-          ...primaryLesson.criteria.slice(0, 3),
-          'Видео-практика отправлена и зачтена куратором',
+          `Снять контрольное видеозадание до пятницы (${cal.date})`,
+          'Сохранить баланс, чистоту линий и музыкальность блока',
+          'Получить разбор куратора и оценку прогресса (Точка А → Точка Б)',
         ]
-      : ['Просмотреть назначенные уроки', 'Сдать практическое видео куратору'];
+      : primaryLesson
+      ? [
+          ...primaryLesson.criteria.slice(0, 2),
+          'Досмотреть оба урока недели и при необходимости отправить практику',
+        ]
+      : ['Изучить 2 урока понедельника', 'Закрепить материал к контрольной неделе'];
 
     return {
       weekNumber,
+      blockNumber: cal.block,
+      isCheckpointWeek,
+      unlockDateLabel: cal.date,
+      checkpointTitle: cal.checkpoint,
       phase,
       focusSkillId,
       secondarySkillId,
@@ -305,12 +332,15 @@ export function generatePersonalRoute(params: {
         secondarySkillId,
         phase,
         derivedBaseLevel,
-        gapCompensatedSkills.includes(focusSkillId)
+        gapCompensatedSkills.includes(focusSkillId),
+        isCheckpointWeek
       ),
       criteria,
       adjustedByCurator: Boolean(curatorOverride && weekNumber >= currentWeek),
     };
   });
+
+  const preliminaryFlag = isPreliminary ?? !curatorOverride;
 
   return {
     cycleNumber,
@@ -318,8 +348,10 @@ export function generatePersonalRoute(params: {
     targetEndDate: cycleNumber === 1 ? '14 марта 2027' : '15 июня 2027',
     currentWeek,
     baseLevel: derivedBaseLevel,
-    isPreliminary: isPreliminary ?? !curatorOverride,
+    isPreliminary: preliminaryFlag,
+    methodologyStatus: preliminaryFlag ? 'preliminary_demo' : 'curator_confirmed',
     curatorDiagnosticScores: curatorDiagnosticScores ?? curatorOverride?.diagnosticScores,
+    pointBScores: pointBScores ?? curatorOverride?.pointBScores,
     gapCompensatedSkills,
     prioritySkills,
     recommendedLevels,
@@ -329,7 +361,7 @@ export function generatePersonalRoute(params: {
   };
 }
 
-/** Базовые уроки Level 1, доступные участнице сразу, пока она ждёт видео-диагностику куратора */
+/** Базовые уроки Level 1, доступные участнице сразу в ожидании видео-диагностики */
 export function getBaseStarterLessons() {
   return KRISTINA_LESSONS.filter((lesson) => lesson.level === 1);
 }

@@ -54,7 +54,7 @@ export const SkillRadar: React.FC<SkillRadarProps> = ({
               key={ring}
               points={pts}
               fill="none"
-              stroke="#E7DFE2"
+              stroke="#EAE3E6"
               strokeWidth="1"
             />
           );
@@ -70,7 +70,7 @@ export const SkillRadar: React.FC<SkillRadarProps> = ({
               y1={cy}
               x2={end.x}
               y2={end.y}
-              stroke="#E7DFE2"
+              stroke="#EAE3E6"
               strokeWidth="1"
             />
           );
@@ -79,8 +79,8 @@ export const SkillRadar: React.FC<SkillRadarProps> = ({
         {/* Start scores polygon */}
         <polygon
           points={toPolygon(startScores)}
-          fill="rgba(17, 17, 17, 0.08)"
-          stroke="#777174"
+          fill="rgba(17, 17, 17, 0.06)"
+          stroke="#6F686C"
           strokeWidth="1.5"
           strokeDasharray="4 3"
         />
@@ -88,8 +88,8 @@ export const SkillRadar: React.FC<SkillRadarProps> = ({
         {/* Current confirmed scores polygon */}
         <polygon
           points={toPolygon(currentScores)}
-          fill="rgba(242, 10, 131, 0.22)"
-          stroke="#F20A83"
+          fill="rgba(233, 30, 120, 0.2)"
+          stroke="#E91E78"
           strokeWidth="2.2"
         />
 
@@ -106,7 +106,7 @@ export const SkillRadar: React.FC<SkillRadarProps> = ({
 
           return (
             <g key={skill.id}>
-              <circle cx={pt.x} cy={pt.y} r="4" fill="#F20A83" stroke="#FFFFFF" strokeWidth="1.5" />
+              <circle cx={pt.x} cy={pt.y} r="4" fill="#E91E78" stroke="#FFFFFF" strokeWidth="1.5" />
               <text
                 x={labelPt.x}
                 y={labelPt.y}
@@ -121,7 +121,7 @@ export const SkillRadar: React.FC<SkillRadarProps> = ({
                 y={labelPt.y + 13}
                 textAnchor={textAnchor}
                 dominantBaseline="middle"
-                className="fill-[#777174] font-mono text-[10px]"
+                className="fill-[#6F686C] font-mono text-[10px]"
               >
                 {currentScores[skill.id] ?? 0}/10
               </text>
@@ -130,14 +130,14 @@ export const SkillRadar: React.FC<SkillRadarProps> = ({
         })}
       </svg>
 
-      <div className="mt-2 flex items-center gap-5 text-xs text-[#777174]">
+      <div className="mt-2 flex items-center gap-5 text-xs text-[#6F686C]">
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-[#777174]" />
-          Старт анкеты
+          <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-[#6F686C]" />
+          Старт (Точка А)
         </span>
         <span className="flex items-center gap-1.5 font-semibold text-[#111111]">
-          <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#F20A83]" />
-          Подтверждённый результат
+          <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#E91E78]" />
+          Факт куратора
         </span>
       </div>
     </div>

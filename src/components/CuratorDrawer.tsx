@@ -24,13 +24,19 @@ import {
   saveMemberAssessmentOnServer,
   setupCuratorPasscode,
 } from '../api/levelApi';
-import { CURATORS_BY_LEVEL, CURATOR_MEMBER_QUEUE_DEMO } from '../data/clubContent';
+import {
+  CURATORS_BY_LEVEL,
+  CURATOR_MEMBER_QUEUE_DEMO,
+  DEMO_LESSON_RETENTION_STATS,
+} from '../data/clubContent';
 import { SKILL_MAP, SKILLS } from '../data/lessons';
 import { DANCER_LEVELS } from '../engine/levelEngine';
 import {
   CuratorMessage,
+  CuratorStructuredFeedback,
   DancerLevelAssessment,
   DifficultyLevel,
+  LessonWatchMetric,
   LevelChangeHistoryEntry,
   LevelChangeSource,
   PersonalRoute,
@@ -48,6 +54,7 @@ interface CuratorDrawerProps {
   levelAssessment: DancerLevelAssessment | null;
   initialScores?: Record<SkillId, number>;
   watchedLessonIds?: string[];
+  lessonWatchMetrics?: Record<string, LessonWatchMetric>;
   messages: CuratorMessage[];
   submissions: PracticeSubmission[];
   onClose: () => void;
@@ -56,12 +63,14 @@ interface CuratorDrawerProps {
     submissionId: string;
     decision: 'approved' | 'revision_needed';
     feedback: string;
+    structuredFeedback?: CuratorStructuredFeedback;
     timecodeNote?: string;
   }) => void;
   onUpdateRoute: (params: {
     priorityOrder: SkillId[];
     levelOverrides: Partial<Record<SkillId, DifficultyLevel>>;
     diagnosticScores?: Record<SkillId, number>;
+    pointBScores?: Record<SkillId, number>;
     note: string;
   }) => void;
   onChangeMemberLevel: (params: {
@@ -83,6 +92,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   levelAssessment,
   initialScores,
   watchedLessonIds = [],
+  lessonWatchMetrics = {},
   messages,
   submissions,
   onClose,
@@ -106,8 +116,19 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
         improvisation: 5,
       }
   );
+  const [pointBScores, setPointBScores] = useState<Record<SkillId, number>>(
+    () =>
+      route?.pointBScores ?? {
+        technique: Math.min(10, (diagnosticScores.technique ?? 5) + 1),
+        musicality: Math.min(10, (diagnosticScores.musicality ?? 5) + 1),
+        plasticity: Math.min(10, (diagnosticScores.plasticity ?? 5) + 1),
+        strength: Math.min(10, (diagnosticScores.strength ?? 5) + 1),
+        expression: Math.min(10, (diagnosticScores.expression ?? 5) + 1),
+        improvisation: Math.min(10, (diagnosticScores.improvisation ?? 5) + 1),
+      }
+  );
+  const [includePointB, setIncludePointB] = useState(Boolean(route?.pointBScores));
 
-  // Curator studio local state
   const [priorityOrder, setPriorityOrder] = useState<SkillId[]>(
     route?.prioritySkills ?? [
       'technique',
@@ -129,11 +150,10 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
     }
   );
   const [overrideNote, setOverrideNote] = useState(
-    'Скорректировали приоритеты после проверки видео: усиливаем технику и музыкальные акценты.'
+    'Скорректировали приоритеты после проверки видео Точки А: усиливаем технику и музыкальные акценты.'
   );
   const [savedNotice, setSavedNotice] = useState(false);
 
-  // Curator/Admin auth & member level override state
   const [curatorStatus, setCuratorStatus] = useState<{
     configured: boolean;
     managedByEnv: boolean;
@@ -155,7 +175,10 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   const [levelStatusMessage, setLevelStatusMessage] = useState<string | null>(null);
   const [levelError, setLevelError] = useState<string | null>(null);
 
-  const [reviewFeedbackMap, setReviewFeedbackMap] = useState<Record<string, string>>({});
+  // Structured review state per submission (FB-03: whatWorked, whatToImprove, nextStep)
+  const [structuredFbMap, setStructuredFbMap] = useState<
+    Record<string, CuratorStructuredFeedback>
+  >({});
 
   useEffect(() => {
     setMode(initialMode);
@@ -169,6 +192,10 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
         setDiagnosticScores(route.curatorDiagnosticScores);
       } else if (initialScores) {
         setDiagnosticScores(initialScores);
+      }
+      if (route.pointBScores) {
+        setPointBScores(route.pointBScores);
+        setIncludePointB(true);
       }
     }
   }, [route, initialScores]);
@@ -211,7 +238,10 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
       priorityOrder,
       levelOverrides,
       diagnosticScores,
-      note: overrideNote.trim() || 'Куратор обновила приоритеты и оценки после видео-диагностики.',
+      pointBScores: includePointB ? pointBScores : undefined,
+      note:
+        overrideNote.trim() ||
+        'Куратор обновила приоритеты и оценки после видео-диагностики.',
     });
     setSavedNotice(true);
     window.setTimeout(() => setSavedNotice(false), 2600);
@@ -219,10 +249,14 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
 
   const curatorsList = Object.values(CURATORS_BY_LEVEL);
   const livePendingDiagnostics = submissions.filter(
-    (s) => s.type === 'diagnostic' && (s.status === 'in_review' || s.status === 'submitted')
+    (s) =>
+      (s.type === 'diagnostic' || s.type === 'point_b') &&
+      (s.status === 'in_review' || s.status === 'submitted')
   ).length;
   const livePendingPractices = submissions.filter(
-    (s) => s.type === 'practice' && (s.status === 'in_review' || s.status === 'submitted')
+    (s) =>
+      (s.type === 'practice' || s.type === 'checkpoint') &&
+      (s.status === 'in_review' || s.status === 'submitted')
   ).length;
   const liveUnreviewedCount = livePendingDiagnostics + livePendingPractices;
   const latestReviewedSub = submissions.find((s) => s.reviewedAt);
@@ -234,20 +268,39 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
       handle: user.username,
       level: levelAssessment?.selected_level ?? route?.baseLevel ?? (1 as DifficultyLevel),
       curatorName: user.curatorName,
-      lastFeedbackAt: latestReviewedSub?.reviewedAt ?? 'Ожидает первого разбора',
+      lastFeedbackAt: latestReviewedSub?.reviewedAt ?? 'Ожидает разбора',
       unreviewedTasks: liveUnreviewedCount,
       diagnosticStatus: route?.isPreliminary
         ? livePendingDiagnostics > 0
-          ? 'Ожидает проверки'
+          ? 'Ожидает Точку А'
           : 'Не отправлена'
-        : 'Подтверждена',
+        : route?.pointBScores
+        ? 'Точка А + Б'
+        : 'Точка А подтверждена',
     },
     ...CURATOR_MEMBER_QUEUE_DEMO,
   ];
 
+  // Merge live lessonWatchMetrics into cohort retention table (DATA-03)
+  const retentionRows = DEMO_LESSON_RETENTION_STATS.map((row) => {
+    const live = lessonWatchMetrics[row.lessonId];
+    const manualMarked = watchedLessonIds.includes(row.lessonId) ? 1 : 0;
+    const avgPct = live
+      ? Math.round((row.avgWatchPercent * row.uniqueViewers + live.maxWatchPercent) / (row.uniqueViewers + 1))
+      : row.avgWatchPercent;
+    return {
+      ...row,
+      uniqueViewers: row.uniqueViewers + (live ? 1 : 0),
+      starts: row.starts + (live?.openedCount ?? 0),
+      avgWatchPercent: avgPct,
+      completedOver80: row.completedOver80 + (live && live.maxWatchPercent >= 80 ? 1 : 0),
+      manualMarks: row.manualMarks + manualMarked,
+    };
+  });
+
   const handleExportCsv = () => {
     const lines: string[] = [
-      'Блок;Куратор;Группа;Участниц;Лимит (1 набор);Лимит (масштаб);Активных;Поступило проверок;Проверено;Ждут диагностики;Ждут практики;Ср. время ответа (ч);Просрочки SLA',
+      'Блок;Куратор;Группа;Участниц;Лимит;Активных;Поступило;Проверено;Ср. ответ (ч);Просрочки SLA',
       ...curatorsList.map((c) =>
         [
           'Куратор',
@@ -255,18 +308,28 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
           c.groupLabel,
           c.assignedMembers,
           c.capacity,
-          c.scaleCapacity,
           c.activeMembers,
           c.incomingChecks,
           c.reviewedChecks,
-          c.pendingDiagnostics,
-          c.pendingPractices,
           c.avgFeedbackHours,
           c.overdueCount,
         ].join(';')
       ),
       '',
-      'Блок;Участница;Telegram;Уровень;Куратор;Последняя обратная связь;Непроверенных заданий;Статус диагностики',
+      'Блок;Урок;Уникальные зрители;Запуски;Ср. досмотр (%);Досмотры >=80%;Ручные отметки',
+      ...retentionRows.map((r) =>
+        [
+          'Досматриваемость',
+          r.title,
+          r.uniqueViewers,
+          r.starts,
+          r.avgWatchPercent,
+          r.completedOver80,
+          r.manualMarks,
+        ].join(';')
+      ),
+      '',
+      'Блок;Участница;Telegram;Уровень;Куратор;Последняя ОС;Непроверенных;Точка А/Б',
       ...memberQueueRows.map((m) =>
         [
           'Участница',
@@ -287,7 +350,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'hhc-curator-stats.csv';
+    link.download = 'hhc-analytics-report.csv';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -327,7 +390,6 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
     const actorRole = authInfo.role || 'curator';
 
     try {
-      // Гарантируем, что исходная анкета участницы уже сохранена на сервере
       try {
         await saveMemberAssessmentOnServer({
           telegramId: user.telegramId,
@@ -343,7 +405,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
           selected_level: levelAssessment.selected_level,
         });
       } catch {
-        // Если запись уже есть или временная сетевая ошибка — переходим к PATCH
+        // Proceed to PATCH
       }
 
       const patched = await patchMemberLevelOnServer({
@@ -365,7 +427,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
         serverHistory: patched.record.level_history,
       });
       setLevelStatusMessage(
-        `Уровень обновлён до «${DANCER_LEVELS[targetMemberLevel].name}». Запись добавлена в историю, прогресс сохранён.`
+        `Уровень обновлён до «${DANCER_LEVELS[targetMemberLevel].name}». Прогресс сохранён.`
       );
     } catch (err) {
       setLevelError(
@@ -378,40 +440,39 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#111111]/65 backdrop-blur-xs sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#111111]/60 backdrop-blur-xs sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Сопровождение куратора"
     >
-      <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] bg-[#F7F3F2] shadow-club-floating sm:rounded-[28px]">
+      <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] bg-[#FAF8F6] shadow-club-floating sm:rounded-[28px]">
         {/* Header */}
-        <div className="border-b border-[#E7DFE2] bg-white px-5 py-4">
+        <div className="border-b border-[#EAE3E6] bg-white px-5 py-4">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold text-[#777174]">
-                Сопровождение · {user.curatorHandle}
-                {user.curatorGroupLabel ? ` · ${user.curatorGroupLabel}` : ''}
+              <p className="text-[11px] font-semibold text-[#6F686C]">
+                {user.tariffLabel} · {user.curatorHandle}
               </p>
-              <h2 className="font-display text-lg uppercase text-[#111111]">
+              <h2 className="font-display text-2xl uppercase text-[#111111]">
                 Куратор {user.curatorName}
               </h2>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F7F3F2] text-[#111111] hover:bg-[#E7DFE2]"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FAF8F6] text-[#111111] hover:bg-[#EAE3E6]"
               aria-label="Закрыть окно куратора"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="mt-3 grid grid-cols-3 gap-1 rounded-2xl bg-[#F7F3F2] p-1">
+          <div className="mt-3 grid grid-cols-3 gap-1 rounded-2xl bg-[#FAF8F6] p-1">
             <button
               type="button"
               onClick={() => setMode('chat')}
-              className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition-colors ${
-                mode === 'chat' ? 'bg-[#111111] text-white' : 'text-[#777174] hover:text-[#111111]'
+              className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition-colors ${
+                mode === 'chat' ? 'bg-[#111111] text-white' : 'text-[#6F686C] hover:text-[#111111]'
               }`}
             >
               <MessageCircle className="h-3.5 w-3.5 shrink-0" />
@@ -420,10 +481,10 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
             <button
               type="button"
               onClick={() => setMode('studio')}
-              className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition-colors ${
+              className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition-colors ${
                 mode === 'studio'
-                  ? 'bg-[#F20A83] text-white'
-                  : 'text-[#777174] hover:text-[#111111]'
+                  ? 'bg-[#E91E78] text-white'
+                  : 'text-[#6F686C] hover:text-[#111111]'
               }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
@@ -432,33 +493,29 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
             <button
               type="button"
               onClick={() => setMode('stats')}
-              className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition-colors ${
-                mode === 'stats'
-                  ? 'bg-[#111111] text-white'
-                  : 'text-[#777174] hover:text-[#111111]'
+              className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition-colors ${
+                mode === 'stats' ? 'bg-[#111111] text-white' : 'text-[#6F686C] hover:text-[#111111]'
               }`}
             >
               <BarChart3 className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">Статистика</span>
+              <span className="truncate">Аналитика</span>
             </button>
           </div>
         </div>
 
-        {/* Body */}
+        {/* CHAT TAB */}
         {mode === 'chat' && (
           <>
             <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E7DFE2] bg-white px-4 py-3 text-xs">
-                <span className="text-[#777174]">
-                  Основной чат мини-группы проходит в Telegram
-                </span>
+              <div className="hhc-card flex items-center justify-between gap-3 px-4 py-3 text-xs">
+                <span className="text-[#6F686C]">Основной чат мини-группы в Telegram</span>
                 <a
                   href={user.curatorChatLink}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 font-bold text-[#F20A83] whitespace-nowrap hover:underline"
+                  className="inline-flex items-center gap-1 font-bold text-[#E91E78] whitespace-nowrap hover:underline"
                 >
-                  <span>Открыть в TG</span>
+                  <span>Открыть TG</span>
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               </div>
@@ -471,16 +528,16 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                     className={`flex flex-col ${isMember ? 'items-end' : 'items-start'}`}
                   >
                     <div
-                      className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                      className={`max-w-[85%] rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed ${
                         isMember
                           ? 'bg-[#111111] text-white'
-                          : 'border border-[#E7DFE2] bg-white text-[#111111]'
+                          : 'border border-[#EAE3E6] bg-white text-[#111111]'
                       }`}
                     >
                       <p className="text-[11px] font-bold opacity-65">{msg.senderName}</p>
                       <p className="mt-1">{msg.text}</p>
                     </div>
-                    <span className="mt-1 px-1 text-[11px] text-[#777174]">{msg.timestamp}</span>
+                    <span className="mt-1 px-1 text-[10.5px] text-[#6F686C]">{msg.timestamp}</span>
                   </div>
                 );
               })}
@@ -493,19 +550,19 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                 onSendMessage(draft);
                 setDraft('');
               }}
-              className="flex items-center gap-2 border-t border-[#E7DFE2] bg-white p-4"
+              className="flex items-center gap-2 border-t border-[#EAE3E6] bg-white p-4"
             >
               <input
                 type="text"
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder="Написать вопрос куратору..."
-                className="min-h-[46px] flex-1 rounded-full border border-[#E7DFE2] bg-[#F7F3F2] px-4 text-sm text-[#111111] focus:border-[#F20A83] focus:outline-none"
+                className="min-h-[44px] flex-1 rounded-full border border-[#EAE3E6] bg-[#FAF8F6] px-4 text-xs sm:text-sm text-[#111111] focus:border-[#E91E78] focus:outline-none"
               />
               <button
                 type="submit"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F20A83] text-white transition-colors hover:bg-[#d80774]"
-                aria-label="Отправить сообщение куратору"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#E91E78] text-white hover:bg-[#c91666]"
+                aria-label="Отправить сообщение"
               >
                 <Send className="h-4 w-4" />
               </button>
@@ -513,66 +570,46 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
           </>
         )}
 
+        {/* STUDIO TAB (Structured FB-03 review + Point A/B scores + Level control) */}
         {mode === 'studio' && (
-          <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
-            <div className="rounded-2xl bg-[#111111] p-4 text-xs text-white/85">
-              <p className="font-bold text-[#F4A6C8]">Панель куратора и администратора</p>
-              <p className="mt-1 leading-relaxed">
-                Проверка отправленных видео, корректировка приоритетов 12-недельного маршрута и
-                авторизованное изменение танцевального уровня участницы с сохранением истории.
-              </p>
-            </div>
-
-            {/* Section 0: Authenticated Curator/Admin Dancer Level Management */}
+          <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
             {levelAssessment && (
-              <div className="rounded-2xl border border-[#E7DFE2] bg-white p-4">
+              <div className="hhc-card p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Award className="h-4 w-4 text-[#F20A83]" />
-                    <h3 className="text-sm font-bold text-[#111111]">
-                      Изменение уровня участницы
+                    <Award className="h-4 w-4 text-[#E91E78]" />
+                    <h3 className="text-sm font-extrabold text-[#111111]">
+                      Уровень участницы (защищено сервером)
                     </h3>
                   </div>
-                  <span className="font-mono text-xs font-bold text-[#F20A83]">
-                    Текущий: Ур. {levelAssessment.selected_level} (
-                    {DANCER_LEVELS[levelAssessment.selected_level].label})
+                  <span className="font-mono text-xs font-bold text-[#E91E78]">
+                    Ур. {levelAssessment.selected_level} ({DANCER_LEVELS[levelAssessment.selected_level].label})
                   </span>
                 </div>
-
-                <p className="mt-1 text-xs text-[#777174]">
-                  Авторасчёт анкеты: Ур. {levelAssessment.calculated_level} (
-                  {DANCER_LEVELS[levelAssessment.calculated_level].label}, ср. балл{' '}
-                  {levelAssessment.average_skill_score.toFixed(2)}) — не перезаписывается.
-                </p>
 
                 {!authInfo.authenticated ? (
                   <form
                     onSubmit={handleCuratorAuthSubmit}
-                    className="mt-3 space-y-2.5 rounded-xl border border-[#E7DFE2] bg-[#F7F3F2] p-3.5"
+                    className="mt-3 space-y-2.5 rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] p-3.5"
                   >
                     <div className="flex items-center gap-2 text-xs font-bold text-[#111111]">
-                      <Lock className="h-3.5 w-3.5 text-[#F20A83]" />
+                      <Lock className="h-3.5 w-3.5 text-[#E91E78]" />
                       <span>
                         {curatorStatus && !curatorStatus.configured
-                          ? 'Первичная настройка кода куратора / администратора'
-                          : 'Авторизация куратора или администратора'}
+                          ? 'Задать код куратора / администратора'
+                          : 'Вход куратора или администратора'}
                       </span>
                     </div>
-                    <p className="text-[11px] leading-relaxed text-[#777174]">
-                      {curatorStatus && !curatorStatus.configured
-                        ? 'Задайте секретный код доступа (от 6 символов) — он захешируется на сервере через scrypt для защиты смены уровней.'
-                        : 'Введите код доступа куратора/администратора (проверяется на сервере).'}
-                    </p>
 
                     {curatorStatus?.configured && (
                       <div className="grid grid-cols-2 gap-1.5">
                         <button
                           type="button"
                           onClick={() => setLoginRole('curator')}
-                          className={`min-h-[36px] rounded-lg text-xs font-bold ${
+                          className={`min-h-[34px] rounded-lg text-xs font-bold ${
                             loginRole === 'curator'
                               ? 'bg-[#111111] text-white'
-                              : 'border border-[#E7DFE2] bg-white text-[#777174]'
+                              : 'border border-[#EAE3E6] bg-white text-[#6F686C]'
                           }`}
                         >
                           Куратор
@@ -580,10 +617,10 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                         <button
                           type="button"
                           onClick={() => setLoginRole('admin')}
-                          className={`min-h-[36px] rounded-lg text-xs font-bold ${
+                          className={`min-h-[34px] rounded-lg text-xs font-bold ${
                             loginRole === 'admin'
                               ? 'bg-[#111111] text-white'
-                              : 'border border-[#E7DFE2] bg-white text-[#777174]'
+                              : 'border border-[#EAE3E6] bg-white text-[#6F686C]'
                           }`}
                         >
                           Администратор
@@ -596,32 +633,25 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                         type="password"
                         value={passcodeInput}
                         onChange={(e) => setPasscodeInput(e.target.value)}
-                        placeholder={
-                          curatorStatus && !curatorStatus.configured
-                            ? 'Новый код доступа (мин. 6 симв.)'
-                            : 'Код доступа куратора'
-                        }
-                        className="min-h-[40px] flex-1 rounded-xl border border-[#E7DFE2] bg-white px-3 text-xs text-[#111111] focus:border-[#F20A83] focus:outline-none"
+                        placeholder="Код доступа (мин. 6 симв.)"
+                        className="min-h-[40px] flex-1 rounded-xl border border-[#EAE3E6] bg-white px-3 text-xs text-[#111111]"
                       />
                       <button
                         type="submit"
                         disabled={authBusy || passcodeInput.trim().length < 6}
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#111111] px-4 text-xs font-bold text-white hover:bg-[#F20A83] disabled:opacity-40"
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#111111] px-4 text-xs font-bold text-white hover:bg-[#E91E78] disabled:opacity-40"
                       >
                         <KeyRound className="h-3.5 w-3.5" />
-                        <span>
-                          {curatorStatus && !curatorStatus.configured ? 'Сохранить' : 'Войти'}
-                        </span>
+                        <span>Войти</span>
                       </button>
                     </div>
-                    {authError && <p className="text-xs font-bold text-[#F04432]">{authError}</p>}
+                    {authError && <p className="text-xs font-bold text-[#D94343]">{authError}</p>}
                   </form>
                 ) : (
-                  <div className="mt-3 space-y-3 rounded-xl border border-[#E7DFE2] bg-[#F7F3F2] p-3.5">
+                  <div className="mt-3 space-y-3 rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] p-3.5">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-[#3D8B68]">
-                        Авторизовано: {authInfo.displayName} (
-                        {authInfo.role === 'admin' ? 'Администратор' : 'Куратор'})
+                      <span className="font-bold text-[#2F855A]">
+                        {authInfo.displayName} ({authInfo.role})
                       </span>
                       <button
                         type="button"
@@ -629,7 +659,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                           clearCuratorSession();
                           setAuthInfo(getCuratorAuthInfo());
                         }}
-                        className="text-[11px] font-semibold text-[#777174] underline hover:text-[#111111]"
+                        className="text-[11px] font-semibold text-[#6F686C] underline"
                       >
                         Выйти
                       </button>
@@ -641,37 +671,13 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                           key={lvl}
                           type="button"
                           onClick={() => setTargetMemberLevel(lvl)}
-                          className={`rounded-xl border px-2.5 py-2 text-center text-xs font-bold transition-colors ${
+                          className={`rounded-xl border px-2 py-2 text-center text-xs font-bold ${
                             targetMemberLevel === lvl
-                              ? 'border-[#F20A83] bg-[#F20A83] text-white'
-                              : 'border-[#E7DFE2] bg-white text-[#111111] hover:border-[#111111]/40'
+                              ? 'border-[#E91E78] bg-[#E91E78] text-white'
+                              : 'border-[#EAE3E6] bg-white text-[#111111]'
                           }`}
                         >
-                          <span className="block font-mono text-[10px] opacity-80">УР. {lvl}</span>
-                          <span>{DANCER_LEVELS[lvl].label}</span>
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                      {(
-                        [
-                          { id: 'video_diagnostic', label: 'Видео-диагностика' },
-                          { id: 'curator_recommendation', label: 'Рекомендация куратора' },
-                          { id: 'admin_manual', label: 'Ручное (админ)' },
-                        ] as { id: LevelChangeSource; label: string }[]
-                      ).map((src) => (
-                        <button
-                          key={src.id}
-                          type="button"
-                          onClick={() => setLevelChangeSource(src.id)}
-                          className={`min-h-[36px] rounded-lg border px-2 text-[11px] font-bold transition-colors ${
-                            levelChangeSource === src.id
-                              ? 'border-[#111111] bg-[#111111] text-white'
-                              : 'border-[#E7DFE2] bg-white text-[#777174]'
-                          }`}
-                        >
-                          {src.label}
+                          Ур. {lvl} · {DANCER_LEVELS[lvl].label}
                         </button>
                       ))}
                     </div>
@@ -680,103 +686,131 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                       type="text"
                       value={levelChangeReason}
                       onChange={(e) => setLevelChangeReason(e.target.value)}
-                      placeholder="Причина изменения уровня (сохранится в истории)..."
-                      className="min-h-[40px] w-full rounded-xl border border-[#E7DFE2] bg-white px-3 text-xs text-[#111111] focus:border-[#F20A83] focus:outline-none"
+                      placeholder="Причина изменения..."
+                      className="min-h-[38px] w-full rounded-xl border border-[#EAE3E6] bg-white px-3 text-xs"
                     />
-
-                    {levelError && <p className="text-xs font-bold text-[#F04432]">{levelError}</p>}
+                    {levelError && <p className="text-xs font-bold text-[#D94343]">{levelError}</p>}
                     {levelStatusMessage && (
-                      <p className="text-xs font-bold text-[#3D8B68]">{levelStatusMessage}</p>
+                      <p className="text-xs font-bold text-[#2F855A]">{levelStatusMessage}</p>
                     )}
 
                     <button
                       type="button"
                       disabled={levelBusy}
-                      onClick={handleApplyMemberLevelChange}
-                      className="flex min-h-[44px] w-full items-center justify-center rounded-full bg-[#F20A83] px-4 text-xs font-extrabold tracking-wide text-white uppercase hover:bg-[#d80774] disabled:opacity-50"
+                      onClick={() => {
+                        setLevelChangeSource('video_diagnostic');
+                        handleApplyMemberLevelChange();
+                      }}
+                      className="min-h-[42px] w-full rounded-full bg-[#E91E78] text-xs font-extrabold text-white uppercase"
                     >
-                      {levelBusy
-                        ? 'Обновляем уровень...'
-                        : `Присвоить уровень «${DANCER_LEVELS[targetMemberLevel].name}»`}
+                      {levelBusy ? 'Сохраняем...' : 'Применить уровень'}
                     </button>
                   </div>
                 )}
               </div>
             )}
 
-            {/* Section 1: Pending video checks */}
-            <div className="rounded-2xl border border-[#E7DFE2] bg-white p-4">
-              <h3 className="text-sm font-bold text-[#111111]">
-                Видео на проверке и доработке ({pendingSubmissions.length})
+            {/* Structured Queue Reviews (FB-03) */}
+            <div className="hhc-card p-4">
+              <h3 className="text-sm font-extrabold text-[#111111]">
+                Очередь видео (Точка А/Б, ДЗ и контроль · {pendingSubmissions.length})
               </h3>
 
               {pendingSubmissions.length === 0 ? (
-                <p className="mt-2 text-xs text-[#777174]">
-                  Сейчас нет видео в очереди на проверку. Отправь любое видео из урока или
-                  диагностики, чтобы протестировать обратную связь куратора.
+                <p className="mt-2 text-xs text-[#6F686C]">
+                  Нет видео в очереди. Отправь видео в разделе «Мой путь» или из урока.
                 </p>
               ) : (
                 <div className="mt-3 space-y-4">
                   {pendingSubmissions.map((sub) => {
                     const status = getStatusLabel(sub.status);
-                    const draftFb =
-                      reviewFeedbackMap[sub.id] ??
-                      'Отличная работа! Чистая ось и уверенный темп, можно двигаться дальше.';
+                    const fb = structuredFbMap[sub.id] ?? {
+                      whatWorked: 'Хорошее удержание корпуса и контакт с камерой.',
+                      whatToImprove: 'Додерживать паузу и дотягивать стопу на развороте.',
+                      nextStep: 'Переходи к следующим урокам понедельника.',
+                    };
+                    const setFbField = (field: keyof CuratorStructuredFeedback, val: string) =>
+                      setStructuredFbMap((prev) => ({
+                        ...prev,
+                        [sub.id]: { ...fb, [field]: val },
+                      }));
+                    const combinedFeedback = `${fb.whatWorked} Улучшить: ${fb.whatToImprove} Следующий шаг: ${fb.nextStep}`;
+                    const canSend =
+                      fb.whatWorked.trim().length > 0 &&
+                      fb.whatToImprove.trim().length > 0 &&
+                      fb.nextStep.trim().length > 0;
+
                     return (
                       <div
                         key={sub.id}
-                        className="rounded-xl border border-[#E7DFE2] bg-[#F7F3F2] p-3.5 space-y-2.5"
+                        className="rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] p-3.5 space-y-2.5"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                           <span className="font-bold text-[#111111]">
-                            {sub.videoTitle} (Попытка #{sub.attemptNumber})
+                            {sub.videoTitle} (#{sub.attemptNumber})
                           </span>
                           <span className={`font-bold ${status.colorClass}`}>{status.text}</span>
                         </div>
-                        <p className="text-xs text-[#777174]">
-                          Комментарий участницы: «{sub.memberComment}»
-                        </p>
-                        <textarea
-                          rows={2}
-                          value={draftFb}
-                          onChange={(e) =>
-                            setReviewFeedbackMap((prev) => ({
-                              ...prev,
-                              [sub.id]: e.target.value,
-                            }))
-                          }
-                          className="w-full rounded-xl border border-[#E7DFE2] bg-white p-2.5 text-xs text-[#111111] focus:border-[#F20A83] focus:outline-none"
-                        />
+                        <p className="text-xs text-[#6F686C]">«{sub.memberComment}»</p>
+
+                        <div className="space-y-2 text-xs">
+                          <input
+                            type="text"
+                            value={fb.whatWorked}
+                            onChange={(e) => setFbField('whatWorked', e.target.value)}
+                            placeholder="Что получилось (обязательно)"
+                            className="min-h-[36px] w-full rounded-lg border border-[#EAE3E6] bg-white px-3"
+                          />
+                          <input
+                            type="text"
+                            value={fb.whatToImprove}
+                            onChange={(e) => setFbField('whatToImprove', e.target.value)}
+                            placeholder="Что улучшить (обязательно)"
+                            className="min-h-[36px] w-full rounded-lg border border-[#EAE3E6] bg-white px-3"
+                          />
+                          <input
+                            type="text"
+                            value={fb.nextStep}
+                            onChange={(e) => setFbField('nextStep', e.target.value)}
+                            placeholder="Следующий шаг (обязательно)"
+                            className="min-h-[36px] w-full rounded-lg border border-[#EAE3E6] bg-white px-3"
+                          />
+                        </div>
+
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                           <button
                             type="button"
+                            disabled={!canSend}
                             onClick={() =>
                               onReviewSubmission({
                                 submissionId: sub.id,
                                 decision: 'approved',
-                                feedback: draftFb,
-                                timecodeNote: 'Чистое исполнение ключевого акцента и уверенный взгляд',
+                                feedback: combinedFeedback,
+                                structuredFeedback: fb,
+                                timecodeNote: 'Чистое исполнение акцента',
                               })
                             }
-                            className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-full bg-[#3D8B68] px-4 text-xs font-bold text-white hover:opacity-95"
+                            className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-full bg-[#2F855A] px-4 text-xs font-bold text-white disabled:opacity-40"
                           >
                             <CheckCircle2 className="h-4 w-4" />
-                            <span>Зачесть (+1 к навыку)</span>
+                            <span>Зачесть</span>
                           </button>
                           <button
                             type="button"
+                            disabled={!canSend}
                             onClick={() =>
                               onReviewSubmission({
                                 submissionId: sub.id,
                                 decision: 'revision_needed',
-                                feedback: draftFb,
-                                timecodeNote: 'Додержи паузу на 00:24 и дотяни колено на шаге',
+                                feedback: combinedFeedback,
+                                structuredFeedback: fb,
+                                timecodeNote: 'Нужно дотянуть паузу на 00:24',
                               })
                             }
-                            className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-full border border-[#F04432] bg-white px-4 text-xs font-bold text-[#F04432] hover:bg-[#F04432] hover:text-white"
+                            className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-full border border-[#D94343] bg-white px-4 text-xs font-bold text-[#D94343] disabled:opacity-40"
                           >
                             <RefreshCw className="h-3.5 w-3.5" />
-                            <span>На повторную попытку</span>
+                            <span>На доработку</span>
                           </button>
                         </div>
                       </div>
@@ -786,67 +820,92 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
               )}
             </div>
 
-            {/* Section 2: Curator factual diagnostic scores + Route priority & difficulty override */}
+            {/* Point A & Point B Factual Evaluation + Route Priorities */}
             {route && (
-              <div className="rounded-2xl border border-[#E7DFE2] bg-white p-4">
-                <h3 className="text-sm font-bold text-[#111111]">
-                  Диагностика по видео: фактические навыки и маршрут
-                </h3>
-                <p className="mt-1 text-xs text-[#777174]">
-                  Куратор выставляет фактическую оценку по видео отдельно от самооценки и при
-                  необходимости меняет порядок навыков и сложность.
-                </p>
-
-                {/* Factual scores by curator */}
-                <div className="mt-3.5 space-y-2 rounded-xl border border-[#E7DFE2] bg-[#FAF2F5] p-3">
-                  <p className="text-[11px] font-bold tracking-wider text-[#F20A83] uppercase">
-                    Фактическая оценка куратора (отдельно от самооценки)
+              <div className="hhc-card p-4 space-y-4">
+                <div>
+                  <h3 className="text-sm font-extrabold text-[#111111]">
+                    Оценка Точки А {includePointB ? 'и Точки Б' : ''} + корректировка маршрута
+                  </h3>
+                  <p className="mt-1 text-xs text-[#6F686C]">
+                    Фактические оценки куратора сохраняются отдельно от стартовой самооценки.
                   </p>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                </div>
+
+                {/* Point A scores */}
+                <div className="rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10.5px] font-bold text-[#E91E78] uppercase">
+                      Точка А (факт куратора)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIncludePointB((v) => !v)}
+                      className="text-[11px] font-bold text-[#111111] underline"
+                    >
+                      {includePointB ? 'Скрыть Точку Б' : '+ Оценить Точку Б'}
+                    </button>
+                  </div>
+
+                  <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {SKILLS.map((sk) => {
-                      const selfScore = initialScores?.[sk.id];
-                      const factScore = diagnosticScores[sk.id] ?? 5;
+                      const valA = diagnosticScores[sk.id] ?? 5;
+                      const valB = pointBScores[sk.id] ?? valA;
                       return (
                         <div
                           key={sk.id}
-                          className="flex items-center justify-between gap-2 rounded-xl border border-[#E7DFE2] bg-white px-3 py-2 text-xs"
+                          className="flex items-center justify-between gap-2 rounded-xl border border-[#EAE3E6] bg-white px-3 py-2 text-xs"
                         >
-                          <div className="min-w-0">
-                            <p className="truncate font-bold text-[#111111]">{sk.shortName}</p>
-                            <p className="text-[10px] text-[#777174]">
-                              Самооценка: {selfScore !== undefined ? `${selfScore}/10` : '—'}
-                            </p>
-                          </div>
+                          <span className="truncate font-bold text-[#111111]">{sk.shortName}</span>
                           <div className="flex items-center gap-1.5 shrink-0">
                             <button
                               type="button"
                               onClick={() =>
-                                setDiagnosticScores((prev) => ({
-                                  ...prev,
-                                  [sk.id]: Math.max(0, (prev[sk.id] ?? 5) - 1),
+                                setDiagnosticScores((p) => ({
+                                  ...p,
+                                  [sk.id]: Math.max(0, (p[sk.id] ?? 5) - 1),
                                 }))
                               }
-                              className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#E7DFE2] bg-[#F7F3F2] font-bold text-[#111111]"
-                              aria-label={`Уменьшить оценку ${sk.shortName}`}
+                              className="h-6 w-6 rounded bg-[#FAF8F6] font-bold"
                             >
                               −
                             </button>
-                            <span className="w-8 text-center font-mono text-xs font-extrabold text-[#F20A83] tabular-nums">
-                              {factScore}
+                            <span className="w-6 text-center font-mono font-extrabold text-[#111111]">
+                              {valA}
                             </span>
                             <button
                               type="button"
                               onClick={() =>
-                                setDiagnosticScores((prev) => ({
-                                  ...prev,
-                                  [sk.id]: Math.min(10, (prev[sk.id] ?? 5) + 1),
+                                setDiagnosticScores((p) => ({
+                                  ...p,
+                                  [sk.id]: Math.min(10, (p[sk.id] ?? 5) + 1),
                                 }))
                               }
-                              className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#E7DFE2] bg-[#F7F3F2] font-bold text-[#111111]"
-                              aria-label={`Увеличить оценку ${sk.shortName}`}
+                              className="h-6 w-6 rounded bg-[#FAF8F6] font-bold"
                             >
                               +
                             </button>
+
+                            {includePointB && (
+                              <>
+                                <span className="text-[#EAE3E6]">|</span>
+                                <span className="font-mono text-[10px] font-bold text-[#E91E78]">
+                                  Б:
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPointBScores((p) => ({
+                                      ...p,
+                                      [sk.id]: Math.min(10, (p[sk.id] ?? 5) + 1),
+                                    }))
+                                  }
+                                  className="h-6 rounded bg-[#FCD6E7] px-1.5 font-mono font-extrabold text-[#111111]"
+                                >
+                                  {valB}
+                                </button>
+                              </>
+                            )}
                           </div>
                         </div>
                       );
@@ -854,23 +913,22 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                   </div>
                 </div>
 
-                <div className="mt-4 space-y-2">
+                {/* Priority reorder */}
+                <div className="space-y-1.5">
                   {priorityOrder.map((skillId, idx) => (
                     <div
                       key={skillId}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-[#E7DFE2] bg-[#F7F3F2] px-3 py-2"
+                      className="flex items-center justify-between gap-2 rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] px-3 py-2"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="font-mono text-xs font-bold text-[#F20A83]">
-                          0{idx + 1}
-                        </span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-mono text-xs font-bold text-[#E91E78]">0{idx + 1}</span>
                         <span className="truncate text-xs font-bold text-[#111111]">
                           {SKILL_MAP[skillId].name}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
-                        <div className="flex items-center rounded-lg bg-white p-0.5 border border-[#E7DFE2]">
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center rounded-lg border border-[#EAE3E6] bg-white p-0.5">
                           {([1, 2, 3] as DifficultyLevel[]).map((lvl) => (
                             <button
                               key={lvl}
@@ -878,12 +936,11 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                               onClick={() =>
                                 setLevelOverrides((prev) => ({ ...prev, [skillId]: lvl }))
                               }
-                              className={`h-7 w-7 rounded-md text-[11px] font-bold transition-colors ${
+                              className={`h-6 w-6 rounded text-[11px] font-bold ${
                                 levelOverrides[skillId] === lvl
                                   ? 'bg-[#111111] text-white'
-                                  : 'text-[#777174] hover:text-[#111111]'
+                                  : 'text-[#6F686C]'
                               }`}
-                              aria-label={`Уровень ${lvl} для ${SKILL_MAP[skillId].name}`}
                             >
                               {lvl}
                             </button>
@@ -893,8 +950,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                           type="button"
                           onClick={() => movePriority(idx, -1)}
                           disabled={idx === 0}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[#111111] disabled:opacity-30"
-                          aria-label="Повысить приоритет"
+                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-white disabled:opacity-30"
                         >
                           <ArrowUp className="h-3.5 w-3.5" />
                         </button>
@@ -902,8 +958,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                           type="button"
                           onClick={() => movePriority(idx, 1)}
                           disabled={idx === priorityOrder.length - 1}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[#111111] disabled:opacity-30"
-                          aria-label="Понизить приоритет"
+                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-white disabled:opacity-30"
                         >
                           <ArrowDown className="h-3.5 w-3.5" />
                         </button>
@@ -916,125 +971,156 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                   rows={2}
                   value={overrideNote}
                   onChange={(e) => setOverrideNote(e.target.value)}
-                  className="mt-3 w-full rounded-xl border border-[#E7DFE2] bg-[#F7F3F2] p-3 text-xs text-[#111111] focus:border-[#F20A83] focus:outline-none"
+                  className="w-full rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] p-3 text-xs text-[#111111]"
                 />
 
                 <button
                   type="button"
                   onClick={handleSaveRouteAdjustment}
-                  className="mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#F20A83] px-5 text-xs font-extrabold tracking-wide text-white uppercase transition-colors hover:bg-[#d80774]"
+                  className="min-h-[46px] w-full rounded-full bg-[#E91E78] px-5 text-xs font-extrabold text-white uppercase hover:bg-[#c91666]"
                 >
-                  <span>
-                    {savedNotice
-                      ? 'Маршрут успешно пересчитан!'
-                      : 'Применить корректировку маршрута'}
-                  </span>
+                  {savedNotice
+                    ? 'Маршрут подтверждён и обновлён!'
+                    : 'Подтвердить маршрут и оценки'}
                 </button>
               </div>
             )}
           </div>
         )}
 
+        {/* STATS & RETENTION ANALYTICS TAB (Override 6 + DATA-01..04) */}
         {mode === 'stats' && (
           <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#111111] p-4 text-white">
               <div>
-                <p className="text-[11px] font-bold tracking-wider text-[#F4A6C8] uppercase">
-                  Администрирование и отчётность · Набор #1
+                <p className="font-mono text-[10.5px] font-bold text-[#FCD6E7] uppercase">
+                  Аналитика, досматриваемость и SLA · Набор #1
                 </p>
                 <p className="mt-1 text-xs text-white/80">
-                  Сводка активности по клубу, нагрузка кураторов (лимит 50 на 1-м наборе / 30 при
-                  масштабировании) и выгрузка в Excel/CSV.
+                  Активность, раздельный учёт фактического досмотра и ручных отметок, работа кураторов.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={handleExportCsv}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#F20A83] px-4 text-xs font-extrabold text-white uppercase hover:bg-[#d80774]"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#E91E78] px-4 text-xs font-extrabold text-white uppercase"
               >
                 <Download className="h-3.5 w-3.5" />
-                <span>Выгрузить CSV (Excel)</span>
+                <span>CSV (Excel)</span>
               </button>
             </div>
 
-            {/* Club KPIs */}
+            {/* KPIs */}
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              <div className="rounded-2xl border border-[#E7DFE2] bg-white p-3.5">
-                <p className="text-[10.5px] font-semibold text-[#777174]">Участниц / Активных</p>
-                <p className="font-display mt-1 text-2xl text-[#111111] tabular-nums">150 / 138</p>
-              </div>
-              <div className="rounded-2xl border border-[#E7DFE2] bg-white p-3.5">
-                <p className="text-[10.5px] font-semibold text-[#777174]">Анкет и маршрутов</p>
-                <p className="font-display mt-1 text-2xl text-[#111111] tabular-nums">144 / 144</p>
-              </div>
-              <div className="rounded-2xl border border-[#E7DFE2] bg-white p-3.5">
-                <p className="text-[10.5px] font-semibold text-[#777174]">Просмотры уроков</p>
-                <p className="font-display mt-1 text-2xl text-[#F20A83] tabular-nums">
-                  {612 + watchedLessonIds.length}
+              <div className="hhc-card p-3">
+                <p className="text-[10.5px] font-semibold text-[#6F686C]">Участниц / Активных</p>
+                <p className="font-display-upright mt-1 text-2xl text-[#111111] tabular-nums">
+                  150 / 138
                 </p>
               </div>
-              <div className="rounded-2xl border border-[#E7DFE2] bg-white p-3.5">
-                <p className="text-[10.5px] font-semibold text-[#777174]">Очередь проверок</p>
-                <p className="font-display mt-1 text-2xl text-[#111111] tabular-nums">
+              <div className="hhc-card p-3">
+                <p className="text-[10.5px] font-semibold text-[#6F686C]">Ср. досмотр видео</p>
+                <p className="font-display-upright mt-1 text-2xl text-[#E91E78] tabular-nums">
+                  82%
+                </p>
+              </div>
+              <div className="hhc-card p-3">
+                <p className="text-[10.5px] font-semibold text-[#6F686C]">Ручных отметок</p>
+                <p className="font-display-upright mt-1 text-2xl text-[#111111] tabular-nums">
+                  {383 + watchedLessonIds.length}
+                </p>
+              </div>
+              <div className="hhc-card p-3">
+                <p className="text-[10.5px] font-semibold text-[#6F686C]">В очереди проверок</p>
+                <p className="font-display-upright mt-1 text-2xl text-[#111111] tabular-nums">
                   {13 + liveUnreviewedCount}
                 </p>
               </div>
             </div>
 
-            {/* Curator SLA & Workload */}
-            <div className="rounded-2xl border border-[#E7DFE2] bg-white p-4">
-              <h3 className="text-sm font-bold text-[#111111]">
-                Работа кураторов по группам уровня (SLA {curatorsList[0]?.slaHours ?? 24} ч)
+            {/* Video Watch-Through / Досматриваемость Table (DATA-03) */}
+            <div className="hhc-card p-4">
+              <h3 className="text-sm font-extrabold text-[#111111]">
+                Досматриваемость уроков (раздельно от ручных отметок)
               </h3>
-              <div className="mt-3 space-y-3">
+              <div className="mt-3 space-y-2.5">
+                {retentionRows.map((row) => (
+                  <div
+                    key={row.lessonId}
+                    className="rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] p-3 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-[#111111]">{row.title}</span>
+                      <span className="font-mono font-extrabold text-[#E91E78] tabular-nums">
+                        Ср. досмотр: {row.avgWatchPercent}%
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#EAE3E6]">
+                      <div
+                        className="h-full rounded-full bg-[#E91E78]"
+                        style={{ width: `${row.avgWatchPercent}%` }}
+                      />
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#6F686C] tabular-nums">
+                      <span>Зрителей: {row.uniqueViewers}</span>
+                      <span>Запусков: {row.starts}</span>
+                      <span>Досмотров ≥80%: {row.completedOver80}</span>
+                      <span>Ручных отметок: {row.manualMarks}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Curator SLA */}
+            <div className="hhc-card p-4">
+              <h3 className="text-sm font-extrabold text-[#111111]">
+                Кураторы и SLA ({curatorsList[0]?.slaHours ?? 24} ч)
+              </h3>
+              <div className="mt-3 space-y-2.5">
                 {curatorsList.map((cur) => {
                   const isCurrentCurator = cur.name === user.curatorName;
-                  const pendingDiag = cur.pendingDiagnostics + (isCurrentCurator ? livePendingDiagnostics : 0);
-                  const pendingPrac = cur.pendingPractices + (isCurrentCurator ? livePendingPractices : 0);
+                  const pendingDiag =
+                    cur.pendingDiagnostics + (isCurrentCurator ? livePendingDiagnostics : 0);
+                  const pendingPrac =
+                    cur.pendingPractices + (isCurrentCurator ? livePendingPractices : 0);
                   return (
                     <div
                       key={cur.id}
-                      className="rounded-xl border border-[#E7DFE2] bg-[#F7F3F2] p-3.5 text-xs"
+                      className="rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] p-3 text-xs"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <p className="font-bold text-[#111111]">
-                            {cur.name}{' '}
-                            <span className="font-normal text-[#777174]">({cur.handle})</span>
-                          </p>
-                          <p className="text-[11px] font-semibold text-[#F20A83]">
-                            {cur.groupLabel}
+                            {cur.name} · <span className="text-[#E91E78]">{cur.groupLabel}</span>
                           </p>
                         </div>
-                        <span className="rounded-full bg-white px-2.5 py-1 font-mono text-[11px] font-bold text-[#111111] tabular-nums">
-                          {cur.assignedMembers}/{cur.capacity} чел. (активных {cur.activeMembers})
+                        <span className="font-mono text-[11px] font-bold text-[#111111] tabular-nums">
+                          {cur.assignedMembers}/{cur.capacity} чел.
                         </span>
                       </div>
-
-                      <div className="mt-2.5 grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
+                      <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
                         <div className="rounded-lg bg-white px-2.5 py-1.5">
-                          <span className="text-[#777174]">Поступило / Проверено:</span>
-                          <p className="font-mono font-bold text-[#111111] tabular-nums">
-                            {cur.incomingChecks} / {cur.reviewedChecks}
+                          <span className="text-[#6F686C]">Проверено:</span>
+                          <p className="font-mono font-bold">
+                            {cur.reviewedChecks}/{cur.incomingChecks}
                           </p>
                         </div>
                         <div className="rounded-lg bg-white px-2.5 py-1.5">
-                          <span className="text-[#777174]">Ждут диагн. / практ.:</span>
-                          <p className="font-mono font-bold text-[#F20A83] tabular-nums">
+                          <span className="text-[#6F686C]">Ждут А/Б и ДЗ:</span>
+                          <p className="font-mono font-bold text-[#E91E78]">
                             {pendingDiag} / {pendingPrac}
                           </p>
                         </div>
                         <div className="rounded-lg bg-white px-2.5 py-1.5">
-                          <span className="text-[#777174]">Ср. время ответа:</span>
-                          <p className="font-mono font-bold text-[#111111] tabular-nums">
-                            {cur.avgFeedbackHours} ч
-                          </p>
+                          <span className="text-[#6F686C]">Ср. ответ:</span>
+                          <p className="font-mono font-bold">{cur.avgFeedbackHours} ч</p>
                         </div>
                         <div className="rounded-lg bg-white px-2.5 py-1.5">
-                          <span className="text-[#777174]">Просрочки SLA:</span>
+                          <span className="text-[#6F686C]">Просрочки SLA:</span>
                           <p
-                            className={`font-mono font-bold tabular-nums ${
-                              cur.overdueCount > 0 ? 'text-[#F04432]' : 'text-[#3D8B68]'
+                            className={`font-mono font-bold ${
+                              cur.overdueCount > 0 ? 'text-[#D94343]' : 'text-[#2F855A]'
                             }`}
                           >
                             {cur.overdueCount}
@@ -1047,36 +1133,36 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
               </div>
             </div>
 
-            {/* Per-member feedback & unreviewed tasks */}
-            <div className="rounded-2xl border border-[#E7DFE2] bg-white p-4">
-              <h3 className="text-sm font-bold text-[#111111]">
-                Контроль по участницам: последняя ОС и непроверенные задания
+            {/* Member Queue */}
+            <div className="hhc-card p-4">
+              <h3 className="text-sm font-extrabold text-[#111111]">
+                Охват сопровождения по участницам
               </h3>
               <div className="mt-3 space-y-2">
                 {memberQueueRows.map((row) => (
                   <div
                     key={row.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E7DFE2] bg-[#F7F3F2] px-3 py-2.5 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] px-3 py-2 text-xs"
                   >
                     <div>
                       <p className="font-bold text-[#111111]">
                         {row.memberName}{' '}
-                        <span className="font-normal text-[#777174]">
-                          {row.handle} · Ур. {row.level} ({row.curatorName})
+                        <span className="font-normal text-[#6F686C]">
+                          {row.handle} · Ур. {row.level}
                         </span>
                       </p>
-                      <p className="text-[11px] text-[#777174]">
-                        Последняя ОС: {row.lastFeedbackAt} · Диагностика: {row.diagnosticStatus}
+                      <p className="text-[11px] text-[#6F686C]">
+                        ОС: {row.lastFeedbackAt} · {row.diagnosticStatus}
                       </p>
                     </div>
                     <span
-                      className={`rounded-full px-2.5 py-1 font-mono text-[11px] font-bold tabular-nums ${
+                      className={`rounded-full px-2.5 py-1 font-mono text-[10.5px] font-bold ${
                         row.unreviewedTasks > 0
-                          ? 'bg-[#F20A83]/15 text-[#F20A83]'
-                          : 'bg-[#3D8B68]/15 text-[#3D8B68]'
+                          ? 'bg-[#E91E78]/15 text-[#E91E78]'
+                          : 'bg-[#2F855A]/15 text-[#2F855A]'
                       }`}
                     >
-                      Непроверенных: {row.unreviewedTasks}
+                      Ждут: {row.unreviewedTasks}
                     </span>
                   </div>
                 ))}

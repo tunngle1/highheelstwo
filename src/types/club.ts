@@ -9,6 +9,14 @@ export type SkillId =
 export type DifficultyLevel = 1 | 2 | 3;
 
 export type DirectionId =
+  | 'artist'
+  | 'freestyler'
+  | 'teacher'
+  | 'choreographer'
+  | 'soul_dance'
+  | 'organizer';
+
+export type LegacyDirectionId =
   | 'heels_base'
   | 'stage_choreo'
   | 'sensual_flow'
@@ -23,7 +31,7 @@ export type SubmissionStatus =
   | 'revision_needed'
   | 'approved';
 
-export type TabId = 'home' | 'explore' | 'schedule' | 'community' | 'profile';
+export type TabId = 'home' | 'route' | 'lessons' | 'club' | 'profile';
 
 export interface SkillMeta {
   id: SkillId;
@@ -37,6 +45,7 @@ export interface DirectionOption {
   id: DirectionId;
   title: string;
   subtitle: string;
+  image: string;
   targetProfile: Record<SkillId, number>;
   primarySkills: SkillId[];
 }
@@ -64,6 +73,28 @@ export interface Lesson {
   chapters: LessonChapter[];
   visualTheme: 'noir' | 'hot_pink' | 'blush' | 'crimson' | 'lilac' | 'editorial_bw';
   issueCode: string;
+}
+
+export interface ChoreoRoutineItem {
+  id: string;
+  kind: 'choreo' | 'routine';
+  title: string;
+  subtitle: string;
+  durationMinutes: number;
+  levelLabel: string;
+  image: string;
+  teacher: string;
+  bpm: string;
+  description: string;
+  lessonId?: string;
+}
+
+export interface LessonWatchMetric {
+  lessonId: string;
+  openedCount: number;
+  maxWatchPercent: number;
+  totalWatchSeconds: number;
+  lastWatchedAt: string;
 }
 
 export type LevelChangeSource =
@@ -119,6 +150,10 @@ export interface OnboardingData {
 
 export interface RouteWeekPlan {
   weekNumber: number; // 1..12
+  blockNumber: 1 | 2 | 3;
+  isCheckpointWeek: boolean;
+  unlockDateLabel: string;
+  checkpointTitle?: string;
   phase: 'Фундамент' | 'Развитие и связки' | 'Сцена и реализация';
   focusSkillId: SkillId;
   secondarySkillId: SkillId;
@@ -135,6 +170,7 @@ export interface CuratorRouteOverride {
   priorityOrder: SkillId[];
   levelOverrides: Partial<Record<SkillId, DifficultyLevel>>;
   diagnosticScores?: Record<SkillId, number>;
+  pointBScores?: Record<SkillId, number>;
 }
 
 export interface PersonalRoute {
@@ -144,7 +180,9 @@ export interface PersonalRoute {
   currentWeek: number;
   baseLevel: DifficultyLevel;
   isPreliminary?: boolean;
+  methodologyStatus: 'preliminary_demo' | 'curator_confirmed';
   curatorDiagnosticScores?: Record<SkillId, number>;
+  pointBScores?: Record<SkillId, number>;
   gapCompensatedSkills: SkillId[];
   prioritySkills: SkillId[];
   recommendedLevels: Record<SkillId, DifficultyLevel>;
@@ -153,9 +191,16 @@ export interface PersonalRoute {
   algorithmVersion: string;
 }
 
+export interface CuratorStructuredFeedback {
+  whatWorked: string;
+  whatToImprove: string;
+  nextStep: string;
+}
+
 export interface PracticeSubmission {
   id: string;
-  type: 'diagnostic' | 'practice';
+  type: 'diagnostic' | 'practice' | 'checkpoint' | 'point_b';
+  disciplineId?: SkillId;
   lessonId?: string;
   weekNumber?: number;
   attemptNumber: number;
@@ -168,6 +213,7 @@ export interface PracticeSubmission {
   status: SubmissionStatus;
   curatorName?: string;
   curatorFeedback?: string;
+  curatorStructuredFeedback?: CuratorStructuredFeedback;
   curatorTimecodes?: { time: string; note: string }[];
   reviewedAt?: string;
   skillGainDelta?: Partial<Record<SkillId, number>>;
@@ -193,6 +239,7 @@ export interface ClubEvent {
   dateLabel: string;
   dayShort: string;
   dayNumber: string;
+  monthShort?: string;
   time: string;
   format: string;
   spotsTotal: number;
@@ -294,6 +341,7 @@ export interface TelegramUserProfile {
   cohortNumber: number; // e.g., 42 из 150
   cohortTotal: number; // 150
   launchDateLabel: string; // 20 декабря 2026
+  tariffLabel: string; // Единый стартовый тариф
   subscriptionStatus: SubscriptionStatus;
   subscriptionValidUntil: string;
   curatorName: string;
@@ -310,6 +358,7 @@ export interface MemberState {
   route: PersonalRoute | null;
   confirmedScores: Record<SkillId, number>;
   watchedLessonIds: string[];
+  lessonWatchMetrics: Record<string, LessonWatchMetric>;
   savedLessonIds: string[];
   savedMoodboardIds: string[];
   bookedEventIds: string[];

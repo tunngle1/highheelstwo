@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Lock } from 'lucide-react';
 import { evaluateLevelOnServer, saveMemberAssessmentOnServer } from '../api/levelApi';
 import {
+  DIRECTION_12W_GOALS,
   DIRECTIONS,
   getGoalsForDirections,
   GOAL_12_WEEKS_TEMPLATES,
@@ -55,39 +56,39 @@ export const TelegramEntryScreen: React.FC<TelegramEntryProps> = ({
 
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-[#120F10] sm:p-6">
-      <div className="relative flex min-h-[100dvh] w-full max-w-[430px] flex-col justify-between overflow-hidden bg-[#090708] text-white sm:min-h-[820px] sm:rounded-[36px] sm:border sm:border-white/10 sm:shadow-club-floating">
+      <div className="relative flex min-h-[100dvh] w-full max-w-[430px] flex-col justify-between overflow-hidden bg-[#111111] text-white sm:min-h-[820px] sm:rounded-[36px] sm:border sm:border-white/10 sm:shadow-club-floating">
         {/* Full-bleed B&W Sunglasses Editorial Photo */}
         <img
           src="/assets/onboarding/welcome_sunglasses.jpg"
           alt="High Heels Club Editorial"
-          className="pointer-events-none absolute top-0 right-0 h-[76%] w-full object-cover object-top opacity-95"
+          className="pointer-events-none absolute top-0 right-0 h-[76%] w-full object-cover object-top grayscale contrast-125 opacity-90"
         />
         <div
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              'linear-gradient(180deg, rgba(9,7,8,0.28) 0%, rgba(9,7,8,0.18) 38%, rgba(9,7,8,0.88) 68%, #090708 100%)',
+              'linear-gradient(180deg, rgba(17,17,17,0.28) 0%, rgba(17,17,17,0.18) 38%, rgba(17,17,17,0.88) 68%, #111111 100%)',
           }}
         />
 
-        {/* Top header with stacked logo + pink Y2K star */}
+        {/* Top header */}
         <div className="relative z-10 flex items-start justify-between px-6 pt-safe sm:pt-7">
-          <div className="font-display text-[22px] leading-[0.88] uppercase text-white">
+          <div className="font-display text-[26px] leading-[0.86] uppercase text-white">
             HIGH
             <br />
             HEELS
             <br />
             CLUB
           </div>
-          <SketchStar className="h-14 w-14 -mt-1 -mr-1" />
+          <SketchStar className="h-12 w-12 -mt-1 -mr-1" />
         </div>
 
         {/* Bottom editorial headline & Telegram entry actions */}
         <div className="relative z-10 px-6 pb-8 pt-24">
-          <p className="text-[11px] font-bold tracking-[0.12em] text-[#F4A6C8] uppercase">
+          <p className="font-mono text-[10.5px] font-bold tracking-[0.12em] text-[#FCD6E7] uppercase">
             1-Й ЗАКРЫТЫЙ НАБОР · 150 УЧАСТНИЦ · 20.12.2026
           </p>
-          <h1 className="font-display mt-2 text-[60px] leading-[0.86] uppercase text-white">
+          <h1 className="font-display mt-2 text-[62px] leading-[0.86] uppercase text-white">
             OWN YOUR
             <br />
             POWER.
@@ -107,7 +108,7 @@ export const TelegramEntryScreen: React.FC<TelegramEntryProps> = ({
               <button
                 type="button"
                 onClick={() => setShowNewForm(true)}
-                className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#D62868] px-6 text-[15px] font-extrabold text-white shadow-[0_8px_24px_rgba(214,40,104,0.4)] transition-transform hover:bg-[#b81f57] active:scale-[0.98]"
+                className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#E91E78] px-6 text-[15px] font-extrabold text-white shadow-[0_8px_24px_rgba(233,30,120,0.4)] transition-transform hover:bg-[#c91666] active:scale-[0.98]"
               >
                 <span>Войти в клуб</span>
                 <ArrowRight className="h-4 w-4" />
@@ -286,8 +287,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [step]);
-  const [selectedDirections, setSelectedDirections] = useState<DirectionId[]>(['stage_choreo']);
-  const directionId: DirectionId = selectedDirections[0] ?? 'stage_choreo';
+  const [selectedDirections, setSelectedDirections] = useState<DirectionId[]>(['artist']);
+  const directionId: DirectionId = selectedDirections[0] ?? 'artist';
   const availableGoals = useMemo(
     () => getGoalsForDirections(selectedDirections),
     [selectedDirections]
@@ -297,7 +298,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     [directionId]
   );
   const [selectedGoals, setSelectedGoals] = useState<string[]>(() =>
-    getGoalsForDirections(['stage_choreo']).slice(0, 2)
+    getGoalsForDirections(['artist']).slice(0, 2)
   );
 
   useEffect(() => {
@@ -305,7 +306,11 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       const valid = prev.filter((g) => availableGoals.includes(g));
       return valid.length > 0 ? valid : availableGoals.slice(0, 2);
     });
-  }, [availableGoals]);
+    const roleDefault12w = DIRECTION_12W_GOALS[directionId]?.[0]?.title;
+    if (roleDefault12w) {
+      setGoal12Weeks(roleDefault12w);
+    }
+  }, [availableGoals, directionId]);
 
   const handleToggleDirection = (id: DirectionId) => {
     hapticSelection();
@@ -673,10 +678,11 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     );
   }
 
-  // STEP 5: «ТВОЯ ЦЕЛЬ НА 12 НЕДЕЛЬ» (5/7) — Вертикальный каскад Hot Pink + редактор цели
+  // STEP 5: «ТВОЯ ЦЕЛЬ НА 12 НЕДЕЛЬ» (5/7)
   if (step === 5) {
     return (
       <Goal12WeeksOrganicStep
+        directionId={directionId}
         activeLevel={activeLevel}
         goal12Weeks={goal12Weeks}
         stepIndexLabel="5/7"

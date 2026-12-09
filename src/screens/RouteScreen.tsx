@@ -1,25 +1,31 @@
 import React, { useState } from 'react';
 import {
+  ArrowRight,
+  CalendarClock,
   Check,
   CheckCircle2,
   ChevronRight,
   Film,
+  Lock,
+  Play,
   Send,
   SlidersHorizontal,
   Upload,
 } from 'lucide-react';
 import { getStatusLabel } from '../components/LessonDetailModal';
-import { LESSON_MAP, SKILL_MAP } from '../data/lessons';
+import { DISCIPLINE_DIAGNOSTIC_TASKS, LESSON_MAP, SKILL_MAP } from '../data/lessons';
 import { DANCER_LEVELS } from '../engine/levelEngine';
 import { getBaseStarterLessons } from '../engine/routeEngine';
-import { MemberState } from '../types/club';
+import { MemberState, SkillId } from '../types/club';
 
 interface RouteScreenProps {
   state: MemberState;
   onOpenLesson: (lessonId: string) => void;
   onSelectCurrentWeek: (week: number) => void;
   onSubmitDiagnostic: (params: {
-    type: 'diagnostic';
+    type: 'diagnostic' | 'checkpoint' | 'point_b';
+    disciplineId?: SkillId;
+    weekNumber?: number;
     videoTitle: string;
     videoSourceType: 'file' | 'link' | 'demo';
     videoUrl?: string;
@@ -37,9 +43,11 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   onOpenCuratorStudio,
   onStartOnboarding,
 }) => {
-  const { route, onboarding, submissions, watchedLessonIds } = state;
+  const { user, route, onboarding, submissions, watchedLessonIds, confirmedScores } = state;
   const [selectedWeek, setSelectedWeek] = useState<number>(route?.currentWeek ?? 1);
   const [showDiagForm, setShowDiagForm] = useState(false);
+  const [diagMode, setDiagMode] = useState<'diagnostic' | 'point_b' | 'checkpoint'>('diagnostic');
+  const [selectedDiscipline, setSelectedDiscipline] = useState<SkillId>('technique');
   const [diagFileName, setDiagFileName] = useState('');
   const [diagPreviewUrl, setDiagPreviewUrl] = useState<string | undefined>(undefined);
   const [diagLink, setDiagLink] = useState('');
@@ -49,44 +57,45 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
 
   if (!route || !onboarding) {
     return (
-      <div className="space-y-6 pb-8">
+      <div className="space-y-5 pb-8">
         <div>
-          <p className="text-xs font-semibold text-[#6E6A6D]">
-            Личный 12-недельный путь · 6 уроков в месяц
+          <p className="font-mono text-[10.5px] font-bold tracking-wider text-[#E91E78] uppercase">
+            СХЕМА 3+1 · 2 УРОКА В ПОНЕДЕЛЬНИК · НЕДЕЛЯ 4 — КОНТРОЛЬ
           </p>
-          <h1 className="font-display mt-1 text-2xl uppercase text-[#100F11] sm:text-3xl">
-            ПЕРСОНАЛЬНЫЙ МАРШРУТ
+          <h1 className="font-display mt-1 text-3xl uppercase text-[#111111] sm:text-4xl">
+            МОЙ ПУТЬ
           </h1>
         </div>
 
-        <section className="editorial-paper-grid rounded-[24px] border border-[#100F11]/12 bg-[#F2B6CC]/55 p-5 sm:p-6">
-          <p className="font-mono text-[11px] font-bold tracking-wider text-[#D62868] uppercase">
+        <section className="pink-tape p-5 sm:p-6">
+          <p className="font-mono text-[10.5px] font-bold tracking-wider text-[#111111]/75 uppercase">
             ШАГ 1 · ЛИЧНЫЙ ВЕКТОР
           </p>
-          <h2 className="font-display mt-1.5 text-xl uppercase text-[#100F11] sm:text-2xl">
+          <h2 className="font-display mt-1.5 text-2xl uppercase text-[#111111] sm:text-3xl">
             МАРШРУТ ЕЩЁ НЕ СФОРМИРОВАН
           </h2>
-          <p className="mt-2 max-w-xl text-xs leading-relaxed text-[#100F11]/80 sm:text-sm">
-            Выбери, кем хочешь стать в танце, отметь цели и оцени 6 навыков — алгоритм соберёт
-            программу на 12 недель, а куратор уточнит её после диагностики.
+          <p className="mt-2 max-w-xl text-xs font-medium leading-relaxed text-[#111111]/85 sm:text-sm">
+            Выбери роль в танце, отметь цели и оцени 6 навыков — мы соберём предварительный
+            план по схеме «3 учебные недели + 1 контрольная», а куратор уточнит его после видео Точки А.
           </p>
           {onStartOnboarding && (
             <button
               type="button"
               onClick={onStartOnboarding}
-              className="mt-4 inline-flex min-h-[46px] items-center justify-center rounded-full bg-[#100F11] px-6 text-xs font-extrabold tracking-wide text-white uppercase transition-colors hover:bg-[#D62868]"
+              className="mt-4 inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-[#111111] px-6 text-xs font-extrabold tracking-wide text-white uppercase transition-colors hover:bg-[#E91E78]"
             >
-              Определить личный вектор →
+              <span>Определить личный вектор</span>
+              <ArrowRight className="h-4 w-4" />
             </button>
           )}
         </section>
 
-        <section className="rounded-[20px] border border-[#E6E1E3] bg-white p-5">
-          <p className="text-sm font-bold text-[#100F11]">
-            Стартовый пул базовых уроков (открыт уже сейчас)
+        <section className="hhc-card p-5">
+          <p className="text-sm font-extrabold text-[#111111]">
+            Стартовый пул базовых уроков (открыт сразу)
           </p>
-          <p className="mt-1 text-xs text-[#6E6A6D]">
-            Пока ты формируешь маршрут, можно сразу начать с базовых классов Level 1:
+          <p className="mt-1 text-xs text-[#6F686C]">
+            Пока ты формируешь маршрут и ждёшь диагностику куратора, базовые классы уже доступны:
           </p>
           <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {baseStarterLessons.map((lesson) => (
@@ -94,17 +103,17 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                 key={lesson.id}
                 type="button"
                 onClick={() => onOpenLesson(lesson.id)}
-                className="flex items-center justify-between gap-2 rounded-xl border border-[#E6E1E3] bg-[#F7F5F4] px-3.5 py-2.5 text-left transition-colors hover:border-[#D62868]"
+                className="flex items-center justify-between gap-2 rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] px-3.5 py-2.5 text-left transition-colors hover:border-[#E91E78]"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-bold text-[#100F11]">
+                  <p className="truncate text-xs font-bold text-[#111111]">
                     {lesson.issueCode} · {lesson.title}
                   </p>
-                  <p className="text-[11px] text-[#6E6A6D]">
+                  <p className="text-[11px] text-[#6F686C]">
                     {SKILL_MAP[lesson.skillId].shortName} · {lesson.durationMinutes} мин
                   </p>
                 </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-[#D62868]" />
+                <ChevronRight className="h-4 w-4 shrink-0 text-[#E91E78]" />
               </button>
             ))}
           </div>
@@ -114,19 +123,51 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   }
 
   const weekPlan = route.weeks.find((w) => w.weekNumber === selectedWeek) ?? route.weeks[0];
+  const isFutureWeek = weekPlan.weekNumber > route.currentWeek;
+
   const diagnosticSubmissions = submissions.filter((s) => s.type === 'diagnostic');
   const latestDiag = diagnosticSubmissions[0];
   const diagStatus = getStatusLabel(latestDiag?.status ?? 'not_submitted');
+  const pointBSub = submissions.find((s) => s.type === 'point_b');
+  const checkpointSub = submissions.find(
+    (s) => s.type === 'checkpoint' && s.weekNumber === weekPlan.weekNumber
+  );
   const isPreliminaryRoute = route.isPreliminary ?? latestDiag?.status !== 'approved';
+
+  const currentWeekPlan =
+    route.weeks.find((w) => w.weekNumber === route.currentWeek) ?? route.weeks[0];
+  const nextLesson =
+    !currentWeekPlan.isCheckpointWeek && currentWeekPlan.assignedLessonIds[0]
+      ? LESSON_MAP[currentWeekPlan.assignedLessonIds[0]]
+      : null;
+
+  const progressPct = Math.round((route.currentWeek / 12) * 100);
+
+  const openVideoForm = (mode: 'diagnostic' | 'point_b' | 'checkpoint') => {
+    setDiagMode(mode);
+    setShowDiagForm(true);
+  };
 
   const handleDiagSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const taskMeta = DISCIPLINE_DIAGNOSTIC_TASKS.find((t) => t.skillId === selectedDiscipline);
+    const defaultTitle =
+      diagMode === 'point_b'
+        ? `Точка Б · ${taskMeta?.title ?? 'Финальная диагностика'}`
+        : diagMode === 'checkpoint'
+        ? `Контрольное задание · Неделя ${weekPlan.weekNumber}`
+        : `Точка А · ${taskMeta?.title ?? 'Стартовая диагностика'}`;
+
     onSubmitDiagnostic({
-      type: 'diagnostic',
-      videoTitle: diagFileName || (diagLink ? 'Стартовая диагностика (ссылка)' : 'Стартовое видео-диагностика'),
+      type: diagMode,
+      disciplineId: selectedDiscipline,
+      weekNumber: diagMode === 'checkpoint' ? weekPlan.weekNumber : undefined,
+      videoTitle: diagFileName || (diagLink ? `${defaultTitle} (ссылка)` : defaultTitle),
       videoSourceType: diagFileName ? 'file' : diagLink ? 'link' : 'demo',
       videoUrl: diagPreviewUrl || diagLink || undefined,
-      memberComment: diagComment.trim() || 'Отправляю стартовое видео для диагностики и настройки маршрута.',
+      memberComment:
+        diagComment.trim() ||
+        `Отправляю видео по дисциплине «${SKILL_MAP[selectedDiscipline].shortName}» для проверки куратором.`,
     });
     setShowDiagForm(false);
     setDiagFileName('');
@@ -135,178 +176,327 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
     setDiagComment('');
   };
 
+  const timelineSteps = [
+    {
+      title: 'Диагностика (Точка А)',
+      sub: latestDiag ? diagStatus.text : 'Отправь спецзадание по дисциплинам',
+      done: latestDiag?.status === 'approved',
+      active: !latestDiag || latestDiag.status === 'in_review' || latestDiag.status === 'revision_needed',
+    },
+    {
+      title: 'Недели 1–3 · Уроки в понедельник',
+      sub: 'Открывается по 2 урока каждый понедельник (6 в блок)',
+      done: route.currentWeek > 3,
+      active: route.currentWeek <= 3,
+    },
+    {
+      title: 'Неделя 4 · Контрольное задание',
+      sub: 'Контрольная точка блока без новых уроков',
+      done: route.currentWeek > 4,
+      active: route.currentWeek % 4 === 0 && route.currentWeek < 12,
+    },
+    {
+      title: 'Обратная связь и корректировка',
+      sub: route.curatorOverride
+        ? `Маршрут подтверждён · ${route.curatorOverride.curatorName}`
+        : 'Куратор уточняет приоритеты после Точки А',
+      done: Boolean(route.curatorOverride),
+      active: false,
+    },
+    {
+      title: 'Финальная диагностика (Точка Б)',
+      sub: pointBSub ? getStatusLabel(pointBSub.status).text : 'Сравнение с Точкой А на неделе 12',
+      done: pointBSub?.status === 'approved',
+      active: route.currentWeek === 12,
+    },
+  ];
+
   return (
-    <div className="space-y-6 pb-8">
-      {/* Screen Heading */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-semibold text-[#777174]">
-            Цикл #{route.cycleNumber} · Ориентир: 6 уроков / мес (18 за 12 нед.) ·{' '}
-            {route.startedAt} — {route.targetEndDate}
-          </p>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-2xl uppercase text-[#111111] sm:text-4xl">
-              ПЕРСОНАЛЬНЫЙ МАРШРУТ
-            </h1>
-            <span
-              className={`rounded-full px-3 py-1 text-[11px] font-bold ${
-                isPreliminaryRoute
-                  ? 'bg-[#F4A6C8]/35 text-[#111111]'
-                  : 'bg-[#3D8B68]/15 text-[#3D8B68]'
-              }`}
+    <div className="space-y-5 pb-8">
+      {/* 1. COMPACT B&W HEADER WITH PINK TAPE TITLE */}
+      <section className="overflow-hidden rounded-[24px] bg-[#111111] text-white shadow-club-floating">
+        <div className="relative h-36 sm:h-44">
+          <img
+            src="/assets/onboarding/legs_bw.jpg"
+            alt="Твой маршрут"
+            className="h-full w-full object-cover object-center grayscale contrast-125 opacity-65"
+          />
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(17,17,17,0.2) 0%, rgba(17,17,17,0.88) 100%)',
+            }}
+          />
+
+          <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 sm:p-6">
+            <div>
+              <span className="inline-block rounded-lg bg-[#E91E78] px-3 py-1 font-display text-lg leading-none uppercase text-white">
+                ТВОЙ МАРШРУТ
+              </span>
+              <p className="mt-2 font-mono text-[10.5px] font-bold text-[#FCD6E7] uppercase">
+                ЦЕЛЬ 01 · УР. {route.baseLevel} ({DANCER_LEVELS[route.baseLevel].label})
+              </p>
+              <h1 className="mt-0.5 text-sm font-extrabold leading-snug text-white sm:text-base line-clamp-2">
+                {onboarding.goal12Weeks}
+              </h1>
+            </div>
+
+            <button
+              type="button"
+              onClick={onOpenCuratorStudio}
+              className="hidden shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-2 text-[11px] font-bold text-white backdrop-blur-xs hover:bg-[#E91E78] sm:inline-flex"
             >
-              {isPreliminaryRoute
-                ? 'Предварительный (по самооценке)'
-                : 'Подтверждён куратором по видео'}
-            </span>
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>Куратор (демо)</span>
+            </button>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onOpenCuratorStudio}
-          className="inline-flex min-h-[44px] items-center justify-center gap-2 self-start rounded-full border border-[#111111] bg-white px-4 text-xs font-bold text-[#111111] whitespace-nowrap transition-colors hover:bg-[#111111] hover:text-white"
-        >
-          <SlidersHorizontal className="h-3.5 w-3.5" />
-          <span>Корректировка куратора (демо)</span>
-        </button>
-      </div>
 
-      {/* Active Dancer Level & Gap Compensation Summary */}
-      {onboarding.levelAssessment && (
-        <section className="rounded-[20px] bg-[#111111] p-5 text-white shadow-club-card">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-bold tracking-[0.12em] text-[#F4A6C8] uppercase">
-                БАЗОВЫЙ УРОВЕНЬ МАРШРУТА · ШКАЛА {DANCER_LEVELS[route.baseLevel].rangeLabel}
-              </p>
-              <h2 className="font-display mt-1 text-2xl uppercase">
-                УРОВЕНЬ {route.baseLevel} — {DANCER_LEVELS[route.baseLevel].name}
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-white/75">
-                {DANCER_LEVELS[route.baseLevel].description}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-right">
-              <p className="text-[10px] font-semibold text-white/65 uppercase">Ср. балл анкеты</p>
-              <p className="font-display text-2xl text-[#F20A83] tabular-nums">
-                {onboarding.levelAssessment.average_skill_score.toFixed(2)}
-                <span className="text-xs text-white/60">/10</span>
-              </p>
-              {onboarding.levelAssessment.level_was_changed && (
-                <p className="mt-0.5 text-[10px] text-[#F4A6C8]">
-                  Авторасчёт: {DANCER_LEVELS[onboarding.levelAssessment.calculated_level].label}
-                </p>
-              )}
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-4 py-3 text-xs sm:px-6">
+          <span
+            className={`font-bold ${
+              isPreliminaryRoute ? 'text-[#FCD6E7]' : 'text-[#48BB78]'
+            }`}
+          >
+            {isPreliminaryRoute
+              ? 'Предварительный маршрут (до проверки Точки А)'
+              : 'Подтверждён куратором по видео'}
+          </span>
+          <span className="font-mono text-[11px] text-white/70">
+            {user?.tariffLabel}
+          </span>
+        </div>
+      </section>
+
+      {/* 2. PROGRESS BAR & NEXT STEP CARD (Mockup Pattern) */}
+      <section className="hhc-card p-4 sm:p-5 space-y-4">
+        <div>
+          <div className="flex items-center justify-between text-xs font-bold">
+            <span className="text-[#111111]">Прогресс по маршруту</span>
+            <span className="font-mono text-[#E91E78] tabular-nums">
+              Неделя {route.currentWeek} из 12 · Блок {currentWeekPlan.blockNumber}/3
+            </span>
           </div>
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#EAE3E6]">
+            <div
+              className="h-full rounded-full bg-[#E91E78] transition-all duration-300"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+        </div>
 
-          {route.gapCompensatedSkills.length > 0 && (
-            <div className="mt-3.5 rounded-xl border border-[#F20A83]/40 bg-[#F20A83]/12 px-3.5 py-2.5 text-xs text-white/90">
-              <span className="font-bold text-[#F4A6C8]">Компенсация пробелов в маршруте: </span>
-              <span>
-                повышен приоритет и добавлены закрывающие уроки для навыков —{' '}
-                {route.gapCompensatedSkills
-                  .map(
-                    (id) =>
-                      `${SKILL_MAP[id].name} (Ур. ${route.recommendedLevels[id]})`
-                  )
-                  .join(', ')}
-                .
-              </span>
+        {/* Highlighted Next Step */}
+        <div className="rounded-2xl border border-[#EAE3E6] bg-[#FAF8F6] p-3.5">
+          <p className="font-mono text-[10px] font-bold tracking-wider text-[#E91E78] uppercase">
+            СЛЕДУЮЩИЙ ШАГ
+          </p>
+          {nextLesson ? (
+            <button
+              type="button"
+              onClick={() => onOpenLesson(nextLesson.id)}
+              className="mt-2 flex w-full items-center justify-between gap-3 text-left group"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#111111] text-white transition-colors group-hover:bg-[#E91E78]">
+                  <Play className="ml-0.5 h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-extrabold text-[#111111]">
+                    Урок: {nextLesson.title}
+                  </p>
+                  <p className="text-xs text-[#6F686C]">
+                    {nextLesson.durationMinutes} мин · открыт {currentWeekPlan.unlockDateLabel}
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="h-4 w-4 shrink-0 text-[#111111] group-hover:text-[#E91E78]" />
+            </button>
+          ) : (
+            <div className="mt-2 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold text-[#111111]">
+                  {currentWeekPlan.checkpointTitle || 'Контрольное задание недели'}
+                </p>
+                <p className="text-xs text-[#6F686C]">
+                  Сдача до пятницы ({currentWeekPlan.unlockDateLabel})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  openVideoForm(currentWeekPlan.weekNumber === 12 ? 'point_b' : 'checkpoint')
+                }
+                className="shrink-0 rounded-full bg-[#111111] px-4 py-2 text-xs font-bold text-white hover:bg-[#E91E78]"
+              >
+                Сдать →
+              </button>
             </div>
           )}
-        </section>
-      )}
+        </div>
 
-      {/* Diagnostic video card */}
-      <section className="rounded-[20px] border border-[#E7DFE2] bg-white p-5">
+        {/* Vertical Timeline Stepper (from the mockups) */}
+        <div className="space-y-3 pt-1">
+          {timelineSteps.map((st, idx) => (
+            <div key={st.title} className="relative flex items-start gap-3">
+              {idx < timelineSteps.length - 1 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-6 bottom-[-14px] left-[9px] w-px bg-[#EAE3E6]"
+                />
+              )}
+              <span
+                className={`relative z-10 mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                  st.done
+                    ? 'border-[#E91E78] bg-[#E91E78] text-white'
+                    : st.active
+                    ? 'border-[#E91E78] bg-[#FCD6E7] text-[#E91E78]'
+                    : 'border-[#EAE3E6] bg-white text-transparent'
+                }`}
+              >
+                {st.done ? <Check className="h-3 w-3" strokeWidth={3} /> : <span className="h-1.5 w-1.5 rounded-full bg-current" />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-extrabold text-[#111111]">{st.title}</p>
+                <p className="text-[11px] text-[#6F686C]">{st.sub}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 3. DISCIPLINE VIDEO DIAGNOSTIC: POINT A -> POINT B */}
+      <section className="hhc-card p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Film className="h-4 w-4 text-[#F20A83]" />
-            <h2 className="text-sm font-bold text-[#111111]">Стартовая видео-диагностика</h2>
+            <Film className="h-4 w-4 text-[#E91E78]" />
+            <h2 className="text-sm font-extrabold text-[#111111]">
+              Диагностика по дисциплинам · Точка А → Точка Б
+            </h2>
           </div>
           <span className={`text-xs font-bold ${diagStatus.colorClass}`}>{diagStatus.text}</span>
         </div>
 
-        {isPreliminaryRoute && (
-          <div className="mt-3 rounded-2xl border border-[#F20A83]/25 bg-[#FAF2F5] p-3.5 text-xs">
+        <p className="text-xs leading-relaxed text-[#6F686C]">
+          Куратор оценивает Точку А по специальному видеозаданию, проверяет и корректирует маршрут, а
+          в конце блока/цикла оценивает Точку Б.
+        </p>
+
+        {/* Special video discipline tasks */}
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {DISCIPLINE_DIAGNOSTIC_TASKS.map((task) => {
+            const active = selectedDiscipline === task.skillId;
+            return (
+              <button
+                key={task.skillId}
+                type="button"
+                onClick={() => setSelectedDiscipline(task.skillId)}
+                className={`rounded-2xl border p-3 text-left transition-colors ${
+                  active
+                    ? 'border-[#E91E78] bg-[#FCD6E7]/40'
+                    : 'border-[#EAE3E6] bg-[#FAF8F6] hover:border-[#111111]/25'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-[#111111]">{task.title}</span>
+                  <span className="font-mono text-[10px] font-bold text-[#E91E78]">
+                    {task.duration}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] leading-snug text-[#6F686C]">{task.prompt}</p>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Point A & Point B action buttons */}
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => openVideoForm('diagnostic')}
+            className="min-h-[42px] flex-1 rounded-full bg-[#111111] px-4 text-xs font-extrabold text-white uppercase transition-colors hover:bg-[#E91E78]"
+          >
+            {latestDiag ? 'Отправить дубль Точки А' : 'Сдать видео Точки А'}
+          </button>
+          <button
+            type="button"
+            onClick={() => openVideoForm('point_b')}
+            className="min-h-[42px] flex-1 rounded-full border border-[#111111] bg-white px-4 text-xs font-extrabold text-[#111111] uppercase transition-colors hover:bg-[#111111] hover:text-white"
+          >
+            {pointBSub ? 'Обновить видео Точки Б' : 'Сдать финал Точки Б'}
+          </button>
+        </div>
+
+        {/* Point A vs Point B curator evaluation summary */}
+        {route.curatorDiagnosticScores && (
+          <div className="rounded-2xl border border-[#EAE3E6] bg-[#FAF8F6] p-3.5 text-xs">
             <p className="font-bold text-[#111111]">
-              Стартовый пул базовых уроков (доступно пока ждёшь диагностику)
+              Оценка куратора: Точка А {route.pointBScores ? '→ Точка Б' : '(стартовый замер)'}
             </p>
-            <p className="mt-0.5 text-[#777174]">
-              Куратор посмотрит видео и скорректирует план, а базовые уроки Level 1 открыты уже
-              сейчас:
+            <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
+              {(Object.keys(SKILL_MAP) as SkillId[]).map((skId) => {
+                const ptA = route.curatorDiagnosticScores?.[skId] ?? confirmedScores[skId] ?? 0;
+                const ptB = route.pointBScores?.[skId];
+                return (
+                  <div key={skId} className="rounded-xl bg-white p-2 text-center border border-[#EAE3E6]">
+                    <p className="truncate text-[10px] font-semibold text-[#6F686C]">
+                      {SKILL_MAP[skId].shortName}
+                    </p>
+                    <p className="mt-0.5 font-mono text-xs font-extrabold text-[#111111] tabular-nums">
+                      {ptA}
+                      {ptB !== undefined && <span className="text-[#E91E78]"> → {ptB}</span>}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Starter Base Pool while awaiting Point A */}
+        {isPreliminaryRoute && (
+          <div className="rounded-2xl border border-[#E91E78]/25 bg-[#FCD6E7]/30 p-3.5 text-xs">
+            <p className="font-bold text-[#111111]">
+              Базовые уроки открыты уже сейчас (в ожидании диагностики Точки А):
             </p>
-            <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {baseStarterLessons.map((lesson) => (
+            <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {baseStarterLessons.slice(0, 4).map((lesson) => (
                 <button
                   key={lesson.id}
                   type="button"
                   onClick={() => onOpenLesson(lesson.id)}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-[#E7DFE2] bg-white px-3 py-2 text-left transition-colors hover:border-[#F20A83]"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-[#EAE3E6] bg-white px-3 py-2 text-left hover:border-[#E91E78]"
                 >
-                  <div className="min-w-0">
-                    <p className="truncate text-[11px] font-bold text-[#111111]">
-                      {lesson.issueCode} · {lesson.title}
-                    </p>
-                    <p className="text-[10px] text-[#777174]">
-                      {SKILL_MAP[lesson.skillId].shortName} · {lesson.durationMinutes} мин
-                    </p>
-                  </div>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-[#F20A83]" />
+                  <span className="truncate text-[11px] font-bold text-[#111111]">
+                    {lesson.issueCode} · {lesson.title}
+                  </span>
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#E91E78]" />
                 </button>
               ))}
             </div>
           </div>
         )}
 
-        {latestDiag ? (
-          <div className="mt-3 space-y-2.5 text-xs">
-            <p className="text-[#777174]">
-              {latestDiag.videoTitle} · Отправлено: {latestDiag.submittedAt}
-            </p>
-            {latestDiag.curatorFeedback && (
-              <div className="rounded-xl bg-[#F7F3F2] p-3.5">
-                <p className="font-bold text-[#111111]">
-                  Заключение куратора ({latestDiag.curatorName}):
-                </p>
-                <p className="mt-1 leading-relaxed text-[#777174]">{latestDiag.curatorFeedback}</p>
-              </div>
-            )}
-            {latestDiag.status === 'revision_needed' && (
-              <button
-                type="button"
-                onClick={() => setShowDiagForm(true)}
-                className="min-h-[42px] rounded-full bg-[#F20A83] px-5 text-xs font-bold text-white uppercase"
-              >
-                Отправить повторную диагностику
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="mt-2.5">
-            <p className="text-xs leading-relaxed text-[#777174]">
-              Ты выбрала отправить стартовое видео позже. Загрузи 1–1,5 минуты танца, когда будешь
-              готова — куратор оценит фактические навыки и при необходимости скорректирует маршрут.
-            </p>
-            {!showDiagForm && (
-              <button
-                type="button"
-                onClick={() => setShowDiagForm(true)}
-                className="mt-3 min-h-[44px] rounded-full bg-[#F20A83] px-5 text-xs font-extrabold tracking-wide text-white uppercase hover:bg-[#d80774]"
-              >
-                Загрузить стартовое видео
-              </button>
-            )}
-          </div>
-        )}
-
+        {/* Inline submission form for Diagnostic / Checkpoint / Point B */}
         {showDiagForm && (
-          <form onSubmit={handleDiagSubmit} className="mt-4 space-y-3 rounded-2xl bg-[#F7F3F2] p-4">
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#777174]/40 bg-white px-4 py-4 text-center hover:border-[#F20A83]">
-              <Upload className="h-5 w-5 text-[#F20A83]" />
+          <form onSubmit={handleDiagSubmit} className="space-y-3 rounded-2xl border border-[#EAE3E6] bg-[#FAF8F6] p-4">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-extrabold text-[#111111]">
+                {diagMode === 'point_b'
+                  ? 'Финальная диагностика · Точка Б'
+                  : diagMode === 'checkpoint'
+                  ? `Контрольное задание · Неделя ${weekPlan.weekNumber}`
+                  : 'Стартовая диагностика · Точка А'}
+              </p>
+              <span className="font-mono text-[10px] font-bold text-[#E91E78]">
+                {SKILL_MAP[selectedDiscipline].shortName}
+              </span>
+            </div>
+
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#111111]/30 bg-white px-4 py-3.5 text-center hover:border-[#E91E78]">
+              <Upload className="h-4 w-4 text-[#E91E78]" />
               <span className="mt-1 text-xs font-bold text-[#111111]">
-                {diagFileName || 'Выбрать видеофайл (MP4 / MOV)'}
+                {diagFileName || 'Выбрать видеофайл (до 90–120 сек)'}
               </span>
               <input
                 type="file"
@@ -320,24 +510,25 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                 className="hidden"
               />
             </label>
+
             <input
               type="url"
               value={diagLink}
               onChange={(e) => setDiagLink(e.target.value)}
               placeholder="Или ссылка на видео (Telegram / облако)"
-              className="min-h-[44px] w-full rounded-xl border border-[#E7DFE2] bg-white px-3.5 text-xs text-[#111111]"
+              className="min-h-[42px] w-full rounded-xl border border-[#EAE3E6] bg-white px-3.5 text-xs text-[#111111]"
             />
             <textarea
               rows={2}
               value={diagComment}
               onChange={(e) => setDiagComment(e.target.value)}
               placeholder="Комментарий куратору..."
-              className="w-full rounded-xl border border-[#E7DFE2] bg-white p-3 text-xs text-[#111111]"
+              className="w-full rounded-xl border border-[#EAE3E6] bg-white p-3 text-xs text-[#111111]"
             />
             <div className="flex items-center gap-2">
               <button
                 type="submit"
-                className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full bg-[#111111] text-xs font-bold text-white uppercase hover:bg-[#F20A83]"
+                className="flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-full bg-[#E91E78] text-xs font-bold text-white uppercase hover:bg-[#c91666]"
               >
                 <Send className="h-3.5 w-3.5" />
                 <span>Отправить куратору</span>
@@ -345,7 +536,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
               <button
                 type="button"
                 onClick={() => setShowDiagForm(false)}
-                className="min-h-[44px] rounded-full border border-[#E7DFE2] bg-white px-4 text-xs font-bold text-[#777174]"
+                className="min-h-[42px] rounded-full border border-[#EAE3E6] bg-white px-4 text-xs font-bold text-[#6F686C]"
               >
                 Отмена
               </button>
@@ -354,57 +545,21 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
         )}
       </section>
 
-      {/* Priority skills ranking & difficulty levels */}
-      <section className="rounded-[20px] border border-[#E7DFE2] bg-white p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-[#111111]">
-            Приоритетные навыки и подобранный уровень сложности
-          </h2>
-          {route.curatorOverride && (
-            <span className="text-xs font-bold text-[#F20A83]">
-              Скорректировано куратором · {route.curatorOverride.updatedAt}
-            </span>
-          )}
-        </div>
-
-        {route.curatorOverride && (
-          <p className="mt-2 text-xs leading-relaxed text-[#777174]">
-            Комментарий куратора ({route.curatorOverride.curatorName}): «
-            {route.curatorOverride.note}»
-          </p>
-        )}
-
-        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-          {route.prioritySkills.map((skillId, idx) => {
-            const skill = SKILL_MAP[skillId];
-            const lvl = route.recommendedLevels[skillId];
-            const isTop3 = idx < 3;
-            return (
-              <div
-                key={skillId}
-                className={`rounded-2xl border p-3.5 ${
-                  isTop3 ? 'border-[#111111] bg-[#111111] text-white' : 'border-[#E7DFE2] bg-[#F7F3F2] text-[#111111]'
-                }`}
-              >
-                <div className="flex items-center justify-between text-[11px] font-mono">
-                  <span className={isTop3 ? 'text-[#F4A6C8]' : 'text-[#777174]'}>
-                    Приоритет 0{idx + 1}
-                  </span>
-                  <span className="font-bold">Ур. {lvl}</span>
-                </div>
-                <p className="mt-1.5 text-sm font-bold">{skill.name}</p>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* 12-Week Horizontal Selector */}
+      {/* 4. 12-WEEK 3+1 CALENDAR SCHEDULE (2 lessons every Monday x 3 weeks + Week 4 Checkpoint) */}
       <section>
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-[#111111]">Программа на 12 недель</h2>
-          <span className="text-xs text-[#777174]">
-            Активная неделя: <strong className="text-[#111111]">{route.currentWeek}</strong>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2 className="font-display text-[22px] uppercase text-[#111111]">
+              КАЛЕНДАРЬ 3+1 НА 12 НЕДЕЛЬ
+            </h2>
+            <p className="text-[11px] text-[#6F686C]">
+              1–3 нед.: по 2 урока в понедельник · 4-я нед.: контрольное задание
+            </p>
+          </div>
+          <span className="font-mono text-xs font-bold text-[#E91E78]">
+            {route.methodologyStatus === 'curator_confirmed'
+              ? 'Подтверждено куратором'
+              : 'Предварительный расчёт'}
           </span>
         </div>
 
@@ -412,61 +567,109 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
           {route.weeks.map((week) => {
             const isSelected = week.weekNumber === selectedWeek;
             const isCurrent = week.weekNumber === route.currentWeek;
-            const isPast = week.weekNumber < route.currentWeek;
+            const locked = week.weekNumber > route.currentWeek;
             return (
               <button
                 key={week.weekNumber}
                 type="button"
                 onClick={() => setSelectedWeek(week.weekNumber)}
-                className={`flex min-h-[60px] min-w-[66px] shrink-0 flex-col items-center justify-center rounded-2xl border px-3 transition-colors ${
+                className={`flex min-h-[64px] min-w-[76px] shrink-0 flex-col items-center justify-center rounded-2xl border px-2.5 py-1.5 transition-colors ${
                   isSelected
-                    ? 'border-[#F20A83] bg-[#F20A83] text-white'
+                    ? 'border-[#E91E78] bg-[#E91E78] text-white'
                     : isCurrent
                     ? 'border-[#111111] bg-[#111111] text-white'
-                    : isPast
-                    ? 'border-[#E7DFE2] bg-white text-[#111111]'
-                    : 'border-[#E7DFE2] bg-white/70 text-[#777174] hover:border-[#111111]/40'
+                    : week.isCheckpointWeek
+                    ? 'border-[#E91E78]/40 bg-[#FCD6E7]/45 text-[#111111]'
+                    : locked
+                    ? 'border-[#EAE3E6] bg-white/60 text-[#6F686C]'
+                    : 'border-[#EAE3E6] bg-white text-[#111111]'
                 }`}
               >
-                <span className="text-[10px] font-semibold opacity-80">НЕД</span>
-                <span className="font-display text-base tabular-nums">{week.weekNumber}</span>
+                <span className="text-[9.5px] font-bold uppercase opacity-85">
+                  {week.isCheckpointWeek ? 'КОНТРОЛЬ' : `НЕД ${week.weekNumber}`}
+                </span>
+                <span className="font-display text-lg leading-none mt-0.5 tabular-nums">
+                  {week.isCheckpointWeek ? `W${week.weekNumber}` : week.unlockDateLabel.replace('Пн ', '')}
+                </span>
               </button>
             );
           })}
         </div>
 
         {/* Selected Week Detailed Card */}
-        <div className="mt-4 rounded-[24px] border border-[#E7DFE2] bg-white p-5 shadow-club-card sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="hhc-card mt-3 p-4 shadow-club-card sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <p className="text-xs font-bold text-[#F20A83]">
-                Неделя {weekPlan.weekNumber} из 12 · Фаза «{weekPlan.phase}»
+              <p className="font-mono text-[11px] font-bold text-[#E91E78] uppercase">
+                Блок {weekPlan.blockNumber} · Неделя {weekPlan.weekNumber} · {weekPlan.unlockDateLabel}
               </p>
-              <h3 className="font-display mt-1 text-xl uppercase text-[#111111]">
-                {SKILL_MAP[weekPlan.focusSkillId].name} +{' '}
-                {SKILL_MAP[weekPlan.secondarySkillId].shortName}
+              <h3 className="font-display mt-1 text-2xl uppercase text-[#111111]">
+                {weekPlan.isCheckpointWeek
+                  ? weekPlan.checkpointTitle
+                  : `${SKILL_MAP[weekPlan.focusSkillId].name} + ${SKILL_MAP[weekPlan.secondarySkillId].shortName}`}
               </h3>
             </div>
             {weekPlan.weekNumber !== route.currentWeek && (
               <button
                 type="button"
                 onClick={() => onSelectCurrentWeek(weekPlan.weekNumber)}
-                className="min-h-[38px] rounded-full border border-[#E7DFE2] px-3.5 text-xs font-semibold text-[#777174] hover:border-[#111111] hover:text-[#111111]"
+                className="min-h-[36px] rounded-full border border-[#EAE3E6] px-3 text-[11px] font-bold text-[#6F686C] hover:border-[#111111] hover:text-[#111111]"
               >
-                Сделать текущей неделей
+                Открыть неделю (демо)
               </button>
             )}
           </div>
 
-          <p className="mt-2.5 text-sm leading-relaxed text-[#777174]">{weekPlan.weeklyMission}</p>
+          <p className="mt-2 text-xs leading-relaxed text-[#6F686C] sm:text-sm">
+            {weekPlan.weeklyMission}
+          </p>
 
-          {/* Assigned lessons for this week */}
-          <div className="mt-5">
-            <p className="text-xs font-bold tracking-wider text-[#777174] uppercase">
-              Назначенные уроки недели ({weekPlan.assignedLessonIds.length})
-            </p>
-            <div className="mt-3 space-y-2.5">
-              {weekPlan.assignedLessonIds.map((lessonId) => {
+          {isFutureWeek ? (
+            <div className="mt-4 flex items-center gap-3 rounded-2xl border border-[#EAE3E6] bg-[#FAF8F6] p-4 text-xs text-[#6F686C]">
+              <Lock className="h-5 w-5 shrink-0 text-[#E91E78]" />
+              <div>
+                <p className="font-bold text-[#111111]">
+                  Материалы откроются по календарю ({weekPlan.unlockDateLabel})
+                </p>
+                <p className="mt-0.5">
+                  Будущие недели видны заранее, чтобы видеть маршрут целиком, но открываются по понедельникам.
+                </p>
+              </div>
+            </div>
+          ) : weekPlan.isCheckpointWeek ? (
+            <div className="mt-4 rounded-2xl bg-[#FCD6E7]/55 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[11px] font-bold text-[#111111] uppercase">
+                  Контрольная неделя · Новые уроки не выдаются
+                </span>
+                {checkpointSub && (
+                  <span className={`text-xs font-bold ${getStatusLabel(checkpointSub.status).colorClass}`}>
+                    {getStatusLabel(checkpointSub.status).text}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-[#111111]/85">
+                Закрепи 6 уроков блока и запиши контрольное видео до пятницы ({weekPlan.unlockDateLabel}).
+              </p>
+              <button
+                type="button"
+                onClick={() => openVideoForm(weekPlan.weekNumber === 12 ? 'point_b' : 'checkpoint')}
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#111111] px-5 text-xs font-extrabold text-white uppercase hover:bg-[#E91E78]"
+              >
+                <CalendarClock className="h-4 w-4" />
+                <span>
+                  {weekPlan.weekNumber === 12
+                    ? 'Сдать финальное видео Точки Б →'
+                    : 'Отправить контрольное видео →'}
+                </span>
+              </button>
+            </div>
+          ) : (
+            <div className="mt-4 space-y-2.5">
+              <p className="text-[11px] font-bold tracking-wider text-[#6F686C] uppercase">
+                Открыто в понедельник ({weekPlan.unlockDateLabel}) · {weekPlan.assignedLessonIds.length} урока
+              </p>
+              {weekPlan.assignedLessonIds.map((lessonId, idx) => {
                 const lesson = LESSON_MAP[lessonId];
                 if (!lesson) return null;
                 const watched = watchedLessonIds.includes(lesson.id);
@@ -477,64 +680,53 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
 
                 return (
                   <button
-                    key={lesson.id}
+                    key={`${lesson.id}-${idx}`}
                     type="button"
                     onClick={() => onOpenLesson(lesson.id)}
-                    className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#E7DFE2] bg-[#F7F3F2] p-4 text-left transition-colors hover:border-[#F20A83]"
+                    className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#EAE3E6] bg-[#FAF8F6] p-3.5 text-left transition-colors hover:border-[#E91E78]"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs text-[#777174]">
-                        {lesson.issueCode} · {lesson.levelLabel} · {lesson.durationMinutes} мин
+                      <p className="font-mono text-[10.5px] font-bold text-[#E91E78]">
+                        УРОК 0{idx + 1} · {lesson.issueCode} · {lesson.durationMinutes} мин
                       </p>
-                      <p className="mt-0.5 text-sm font-bold text-[#111111]">{lesson.title}</p>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                        <span
-                          className={
-                            watched ? 'font-semibold text-[#3D8B68]' : 'text-[#777174]'
-                          }
-                        >
-                          {watched ? '✓ Урок просмотрен' : 'Не просмотрен'}
+                      <p className="mt-0.5 text-sm font-extrabold text-[#111111]">{lesson.title}</p>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2.5 text-[11px]">
+                        <span className={watched ? 'font-bold text-[#2F855A]' : 'text-[#6F686C]'}>
+                          {watched ? '✓ Отмечен просмотренным' : 'К изучению'}
                         </span>
-                        <span aria-hidden="true" className="text-[#E7DFE2]">
-                          ·
-                        </span>
+                        <span className="text-[#EAE3E6]">·</span>
                         <span className={`font-semibold ${st.colorClass}`}>{st.text}</span>
                       </div>
                     </div>
-                    <ChevronRight className="h-5 w-5 shrink-0 text-[#777174]" />
+                    <ChevronRight className="h-5 w-5 shrink-0 text-[#6F686C]" />
                   </button>
                 );
               })}
             </div>
-          </div>
+          )}
 
-          {/* Criteria checklist */}
-          <div className="mt-5 border-t border-[#E7DFE2] pt-4">
-            <p className="text-xs font-bold tracking-wider text-[#777174] uppercase">
-              Критерии выполнения недели
+          {/* Weekly criteria */}
+          <div className="mt-4 border-t border-[#EAE3E6] pt-3.5">
+            <p className="text-[11px] font-bold tracking-wider text-[#6F686C] uppercase">
+              Критерии недели
             </p>
-            <ul className="mt-2.5 space-y-2">
-              {weekPlan.criteria.map((c, i) => {
-                const weekApproved = weekPlan.assignedLessonIds.some((lid) =>
-                  submissions.some(
-                    (s) => s.lessonId === lid && s.status === 'approved'
-                  )
-                );
-                return (
-                  <li key={`${c}-${i}`} className="flex items-start gap-2.5 text-xs text-[#111111]">
-                    {weekApproved ? (
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#3D8B68]" />
-                    ) : (
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#777174]" />
-                    )}
-                    <span>{c}</span>
-                  </li>
-                );
-              })}
+            <ul className="mt-2 space-y-1.5">
+              {weekPlan.criteria.map((c, i) => (
+                <li key={`${c}-${i}`} className="flex items-start gap-2 text-xs text-[#111111]">
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E91E78]" />
+                  <span>{c}</span>
+                </li>
+              ))}
             </ul>
           </div>
         </div>
       </section>
+
+      {/* Transparent modular methodology notice (Override 4) */}
+      <p className="text-center text-[11px] leading-relaxed text-[#6F686C]">
+        Предварительные акценты маршрута носят ориентировочный характер и уточняются куратором по
+        видео Точки А.
+      </p>
     </div>
   );
 };

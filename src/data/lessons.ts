@@ -1,4 +1,12 @@
-import { DirectionId, DirectionOption, Lesson, SkillId, SkillMeta } from '../types/club';
+import type {
+  ChoreoRoutineItem,
+  DirectionId,
+  DirectionOption,
+  LegacyDirectionId,
+  Lesson,
+  SkillId,
+  SkillMeta,
+} from '../types/club.ts';
 
 export const SKILLS: SkillMeta[] = [
   {
@@ -6,21 +14,21 @@ export const SKILLS: SkillMeta[] = [
     name: 'Техника и хореография',
     shortName: 'Техника',
     description: 'Постановка стопы, баланс на каблуках, чистые линии ног и контроль оси.',
-    accentHex: '#F20A83',
+    accentHex: '#E91E78',
   },
   {
     id: 'musicality',
     name: 'Музыкальность',
     shortName: 'Музыка',
     description: 'Работа с битом, синкопами, текстурами трека, паузами и вокальными акцентами.',
-    accentHex: '#F04432',
+    accentHex: '#111111',
   },
   {
     id: 'plasticity',
     name: 'Пластика и гибкость',
     shortName: 'Пластика',
     description: 'Изоляции корпуса, волны, амплитуда движений, мягкость кистей и партер.',
-    accentHex: '#F4A6C8',
+    accentHex: '#E91E78',
   },
   {
     id: 'strength',
@@ -34,14 +42,14 @@ export const SKILLS: SkillMeta[] = [
     name: 'Эмоции и харизма',
     shortName: 'Харизма',
     description: 'Взгляд в камеру, уверенность, смена настроения и сценическая харизма.',
-    accentHex: '#C7B5D9',
+    accentHex: '#E91E78',
   },
   {
     id: 'improvisation',
     name: 'Импровизация',
     shortName: 'Фристайл',
     description: 'Свободное движение под незнакомый трек без зажимов и страха ошибки.',
-    accentHex: '#F20A83',
+    accentHex: '#111111',
   },
 ];
 
@@ -50,26 +58,33 @@ export const SKILL_MAP: Record<SkillId, SkillMeta> = SKILLS.reduce((acc, s) => {
   return acc;
 }, {} as Record<SkillId, SkillMeta>);
 
+export function normalizeDirectionId(raw?: string | null): DirectionId {
+  const map: Record<LegacyDirectionId, DirectionId> = {
+    stage_choreo: 'artist',
+    freestyle_freedom: 'freestyler',
+    sensual_flow: 'soul_dance',
+    heels_base: 'soul_dance',
+  };
+  if (!raw) return 'artist';
+  if (raw in map) return map[raw as LegacyDirectionId];
+  const valid: DirectionId[] = [
+    'artist',
+    'freestyler',
+    'teacher',
+    'choreographer',
+    'soul_dance',
+    'organizer',
+  ];
+  return valid.includes(raw as DirectionId) ? (raw as DirectionId) : 'artist';
+}
+
 export const DIRECTIONS: DirectionOption[] = [
   {
-    id: 'heels_base',
-    title: 'Уверенная база',
-    subtitle: 'Сильная опора, чистый шаг и комфорт на каблуках с нуля без боли и зажимов.',
-    primarySkills: ['technique', 'strength', 'plasticity'],
-    targetProfile: {
-      technique: 9,
-      strength: 8,
-      plasticity: 7,
-      musicality: 7,
-      expression: 7,
-      improvisation: 5,
-    },
-  },
-  {
-    id: 'stage_choreo',
-    title: 'Артист и сцена',
-    subtitle: 'Хореография, уверенный взгляд в камеру и съёмка сольных видео.',
-    primarySkills: ['musicality', 'expression', 'technique'],
+    id: 'artist',
+    title: 'Артист',
+    subtitle: 'Выступать, создавать шоу, работать на камеру и развивать сценичность.',
+    image: '/assets/onboarding/dir_technique.jpg',
+    primarySkills: ['technique', 'expression', 'musicality'],
     targetProfile: {
       technique: 9,
       musicality: 9,
@@ -80,23 +95,10 @@ export const DIRECTIONS: DirectionOption[] = [
     },
   },
   {
-    id: 'sensual_flow',
-    title: 'Чувственная пластика',
-    subtitle: 'Мягкие волны, партер, женственность и глубокая музыкальность.',
-    primarySkills: ['plasticity', 'expression', 'musicality'],
-    targetProfile: {
-      plasticity: 9,
-      expression: 9,
-      musicality: 8,
-      technique: 8,
-      strength: 7,
-      improvisation: 7,
-    },
-  },
-  {
-    id: 'freestyle_freedom',
+    id: 'freestyler',
     title: 'Фристайлер',
-    subtitle: 'Свободная импровизация под любой трек, снятие зажимов и свой авторский стиль.',
+    subtitle: 'Свободно двигаться, импровизировать и искать свой авторский стиль.',
+    image: '/assets/onboarding/dir_expression.jpg',
     primarySkills: ['improvisation', 'musicality', 'expression'],
     targetProfile: {
       improvisation: 9,
@@ -107,42 +109,330 @@ export const DIRECTIONS: DirectionOption[] = [
       strength: 7,
     },
   },
+  {
+    id: 'teacher',
+    title: 'Педагог',
+    subtitle: 'Развиваться в педагогике, вести классы и эталонно показывать базу.',
+    image: '/assets/onboarding/dir_strength.jpg',
+    primarySkills: ['technique', 'musicality', 'plasticity'],
+    targetProfile: {
+      technique: 9,
+      musicality: 8,
+      plasticity: 8,
+      strength: 8,
+      expression: 8,
+      improvisation: 7,
+    },
+  },
+  {
+    id: 'choreographer',
+    title: 'Хореограф',
+    subtitle: 'Создавать законченные постановки, строить рисунок и динамику номера.',
+    image: '/assets/club/card_classes.jpg',
+    primarySkills: ['musicality', 'technique', 'expression'],
+    targetProfile: {
+      technique: 9,
+      musicality: 9,
+      expression: 9,
+      plasticity: 8,
+      strength: 7,
+      improvisation: 8,
+    },
+  },
+  {
+    id: 'soul_dance',
+    title: 'Танцы для души',
+    subtitle: 'Уверенно держаться на каблуках, раскрыть пластику и убрать зажимы.',
+    image: '/assets/onboarding/dir_plasticity.jpg',
+    primarySkills: ['plasticity', 'expression', 'technique'],
+    targetProfile: {
+      plasticity: 9,
+      expression: 9,
+      technique: 8,
+      musicality: 8,
+      strength: 7,
+      improvisation: 7,
+    },
+  },
+  {
+    id: 'organizer',
+    title: 'Организатор / своё дело',
+    subtitle: 'Запускать танцевальные проекты, съёмки и события в индустрии.',
+    image: '/assets/onboarding/dancer_back_bw.jpg',
+    primarySkills: ['expression', 'musicality', 'technique'],
+    targetProfile: {
+      expression: 9,
+      musicality: 8,
+      technique: 8,
+      plasticity: 7,
+      strength: 7,
+      improvisation: 8,
+    },
+  },
 ];
 
 export const DIRECTION_GOALS: Record<DirectionId, string[]> = {
-  heels_base: [
-    'Чувствовать уверенный баланс на каблуках 9–11 см',
-    'Поставить чистый шаг без завала стопы и боли в коленях',
-    'Укрепить корпус, голеностоп и опору для устойчивости',
-    'Убрать зажимы и скованность в начале пути',
-    'Освоить базовые элементы для перехода к связкам',
+  artist: [
+    'Подготовиться к кастингам и сольным съёмкам',
+    'Удерживать уверенный взгляд в камеру и подачу',
+    'Исполнять хореографию чисто одним дублем',
+    'Усилить баланс и скорость работы на шпильке 10 см',
+    'Перестать теряться при оценке со стороны',
   ],
-  stage_choreo: [
-    'Снять красивое сольное видео на камеру',
-    'Точнее попадать в музыкальные акценты и паузы',
-    'Удерживать уверенный взгляд и сценическую подачу',
-    'Собирать чистые хореографические связки в темпе трека',
-    'Перестать теряться при съёмке и оценке со стороны',
+  freestyler: [
+    'Научиться непрерывно импровизировать 60 сек под незнакомый трек',
+    'Собрать личный словарь из 8+ авторских движений',
+    'Уверенно выходить в круг и на баттлы',
+    'Слышать синкопы, вокал и скрытые слои аранжировки',
+    'Убрать зажимы и страх оценки во фристайле',
   ],
-  sensual_flow: [
+  teacher: [
+    'Выстроить понятную структуру класса на 60 минут',
+    'Повысить чистоту демонстрации базовых элементов',
+    'Научиться раскладывать сложные связки для учеников',
+    'Укрепить стопу и голеностоп для регулярных нагрузок',
+    'Собрать учебные комбинации под разные уровни',
+  ],
+  choreographer: [
+    'Создать и записать собственную законченную постановку',
+    'Научиться строить контраст скоростей и динамики',
+    'Освоить переходы между уровнями и партером',
+    'Подготовить постановку для съёмки или сцены',
+    'Найти свой узнаваемый хореографический почерк',
+  ],
+  soul_dance: [
+    'Чувствовать уверенный баланс на каблуках без боли в стопах',
     'Сделать движения мягкими, плавными и женственными',
-    'Освоить красивые волны корпусом, работу кистей и партер',
-    'Научиться чувственно проживать музыку и паузы',
-    'Раскрыть пластику и гибкость без резких зажимов',
-    'Почувствовать лёгкость и уверенность в своём теле',
+    'Перестать избегать съёмки себя на видео',
+    'Уверенно выучить и станцевать связку на 32 счёта',
+    'Получать удовольствие от движения в теле без критики',
   ],
-  freestyle_freedom: [
-    'Научиться свободно импровизировать под любимые треки',
-    'Перестать зажиматься и бояться оценки в фристайле',
-    'Слышать текстуры, синкопы и переходы незнакомого трека',
-    'Создавать авторские связки на лету без заучивания',
-    'Танцевать свободно дома и в зале без страха ошибки',
+  organizer: [
+    'Подготовить концепцию танцевального события или съёмки',
+    'Раскрыть лидерскую подачу и уверенность перед командой',
+    'Поддерживать форму и музыкальность для практики',
+    'Наладить регулярный тренировочный ритм без выгорания',
   ],
 };
 
+export const DIRECTION_12W_GOALS: Record<DirectionId, { title: string; criterion: string }[]> = {
+  artist: [
+    {
+      title: 'Подготовить качественное танцевальное видео для кастинга',
+      criterion: 'Готовое видео до 60 сек: чистое исполнение, попадание в музыку и работа на камеру.',
+    },
+    {
+      title: 'Освоить и чисто исполнить законченную хореографию',
+      criterion: 'Связка на 32 счёта станцована одним дублем без потери текста и чистоты.',
+    },
+    {
+      title: 'Научиться уверенно работать перед камерой',
+      criterion: 'Три дубля подряд с удержанием взгляда и энергии, без зажимов.',
+    },
+  ],
+  freestyler: [
+    {
+      title: 'Научиться непрерывно импровизировать 60 секунд под незнакомый трек',
+      criterion: 'Минута импрова без остановок и без повторения одних и тех же ходов.',
+    },
+    {
+      title: 'Подготовить три уверенных выхода для баттла',
+      criterion: 'Три выхода по 30 секунд с внятным началом, развитием и финалом.',
+    },
+    {
+      title: 'Развить собственный набор инструментов импровизации',
+      criterion: 'Личный список из 8 рабочих ходов, каждый показан на видео.',
+    },
+  ],
+  teacher: [
+    {
+      title: 'Разработать и провести занятие с понятной структурой',
+      criterion: 'План занятия на 60 минут и запись проведённого фрагмента.',
+    },
+    {
+      title: 'Создать учебную комбинацию и научиться объяснять её',
+      criterion: 'Комбинация на 16 счётов плюс видео объяснения по частям.',
+    },
+    {
+      title: 'Улучшить качество демонстрации движений',
+      criterion: 'Пять базовых движений показаны эталонно, с двух ракурсов.',
+    },
+  ],
+  choreographer: [
+    {
+      title: 'Создать и записать собственную законченную постановку',
+      criterion: 'Постановка на 1 минуту записана целиком, видна логика развития и смена уровней.',
+    },
+    {
+      title: 'Научиться строить выразительную хореографическую композицию',
+      criterion: 'Три разных варианта одной темы с разной динамикой и рисунком.',
+    },
+    {
+      title: 'Подготовить постановку для выступления или съёмки',
+      criterion: 'Готовая постановка с разводкой по площадке и отснятым прогоном.',
+    },
+  ],
+  soul_dance: [
+    {
+      title: 'Уверенно исполнить и записать одну законченную хореографию',
+      criterion: 'Связка на 32 счёта записана целиком, без остановок и без ухода взгляда в пол.',
+    },
+    {
+      title: 'Научиться свободнее двигаться и импровизировать',
+      criterion: 'Минута свободного движения под незнакомый трек без зажимов.',
+    },
+    {
+      title: 'Перестать избегать съёмки своего танца и подготовить итоговое видео',
+      criterion: 'Итоговое видео снято и ты готова его показать куратору и себе.',
+    },
+  ],
+  organizer: [
+    {
+      title: 'Подготовить концепцию собственного танцевального мероприятия',
+      criterion: 'Концепция на одну страницу: формат, аудитория, программа и роли.',
+    },
+    {
+      title: 'Разработать программу танцевального проекта',
+      criterion: 'Программа проекта по неделям с этапами подготовки и датами.',
+    },
+    {
+      title: 'Подготовить и провести небольшое танцевальное событие',
+      criterion: 'Событие проведено, есть отснятый материал и обратная связь участников.',
+    },
+  ],
+};
+
+export const DISCIPLINE_DIAGNOSTIC_TASKS: {
+  skillId: SkillId;
+  title: string;
+  duration: string;
+  prompt: string;
+}[] = [
+  {
+    skillId: 'technique',
+    title: 'Спецзадание · Техника и ось',
+    duration: '60 сек',
+    prompt: '2 проходки на камеру, 2 поворота на полупальцах и фиксация финальной позы на каблуках.',
+  },
+  {
+    skillId: 'musicality',
+    title: 'Спецзадание · Музыкальность',
+    duration: '45 сек',
+    prompt: 'Связка под R&B-трек с выделением сильной доли, синкопы и 2 контрастных пауз.',
+  },
+  {
+    skillId: 'plasticity',
+    title: 'Спецзадание · Пластика и волны',
+    duration: '45 сек',
+    prompt: 'Серия изоляций корпуса, 2 волны и переход в нижний уровень с мягким выходом.',
+  },
+  {
+    skillId: 'expression',
+    title: 'Спецзадание · Подача и камера',
+    duration: '60 сек',
+    prompt: 'Цельное сольное исполнение на камеру: контакт взглядом, смена ракурсов и финал.',
+  },
+];
+
+export const CHOREO_AND_ROUTINES: ChoreoRoutineItem[] = [
+  {
+    id: 'cr-1',
+    kind: 'choreo',
+    title: 'Femme Fatale Choreo',
+    subtitle: 'Авторская связка Кристины на 4 восьмёрки с акцентом на взгляд и острые точки',
+    durationMinutes: 32,
+    levelLabel: 'Все уровни',
+    image: '/assets/club/card_classes.jpg',
+    teacher: 'Кристина Кулакова',
+    bpm: '96 BPM',
+    description:
+      'Отдельная хореография первого набора без привязки к прошлой библиотеке: пошаговый разбор счёта, ракурсов и финальной подачи.',
+    lessonId: 'exp-2',
+  },
+  {
+    id: 'cr-2',
+    kind: 'routine',
+    title: 'Рутина · Стопа и шпилька 10 см',
+    subtitle: '12-минутный разогрев и укрепление голеностопа перед любой практикой',
+    durationMinutes: 12,
+    levelLabel: 'База',
+    image: '/assets/onboarding/dir_strength.jpg',
+    teacher: 'Кристина Кулакова',
+    bpm: '90 BPM',
+    description:
+      'Техническая рутина на каждый день: стабилизация голеностопа, вытяжение подъёма и профилактика завала стопы.',
+    lessonId: 'str-1',
+  },
+  {
+    id: 'cr-3',
+    kind: 'choreo',
+    title: 'All Eyes On Me · Backstage',
+    subtitle: 'Сценическая хореография на динамике и контрасте скоростей',
+    durationMinutes: 38,
+    levelLabel: 'Уверенный',
+    image: '/assets/onboarding/pink_heels_stage.jpg',
+    teacher: 'Кристина Кулакова',
+    bpm: '104 BPM',
+    description:
+      'Работа с широкой амплитудой, проходкой на зрителя и чёткими стопами в темпе оригинального трека.',
+    lessonId: 'tech-2',
+  },
+  {
+    id: 'cr-4',
+    kind: 'routine',
+    title: 'Рутина · Волны и изоляции',
+    subtitle: 'Комплекс на текучесть спины, грудной клетки и мягкость кистей',
+    durationMinutes: 15,
+    levelLabel: 'База',
+    image: '/assets/onboarding/dir_plasticity.jpg',
+    teacher: 'Кристина Кулакова',
+    bpm: '84 BPM',
+    description:
+      'Короткая пластическая рутина для разогрева корпуса перед съёмкой хореографии или фристайла.',
+    lessonId: 'plas-1',
+  },
+];
+
+export function getLessonCoverImage(lesson: Lesson): string {
+  const bySkill: Record<SkillId, string[]> = {
+    technique: [
+      '/assets/onboarding/dir_technique.jpg',
+      '/assets/onboarding/pink_heels_stage.jpg',
+      '/assets/club/card_classes.jpg',
+    ],
+    musicality: [
+      '/assets/club/card_explore.jpg',
+      '/assets/onboarding/legs_bw.jpg',
+      '/assets/club/hero_dancer.jpg',
+    ],
+    plasticity: [
+      '/assets/onboarding/dir_plasticity.jpg',
+      '/assets/onboarding/dancer_back_bw.jpg',
+      '/assets/club/card_community.jpg',
+    ],
+    strength: [
+      '/assets/onboarding/dir_strength.jpg',
+      '/assets/onboarding/gloss_heel_dark.jpg',
+      '/assets/club/upnext_heels.jpg',
+    ],
+    expression: [
+      '/assets/onboarding/dir_expression.jpg',
+      '/assets/onboarding/welcome_sunglasses.jpg',
+      '/assets/onboarding/ready_dancer_bw.jpg',
+    ],
+    improvisation: [
+      '/assets/onboarding/polaroid_dancer.jpg',
+      '/assets/onboarding/disco_ball.jpg',
+      '/assets/club/banner_star.jpg',
+    ],
+  };
+  const arr = bySkill[lesson.skillId];
+  return arr[(lesson.level - 1) % arr.length];
+}
+
 export function getGoalsForDirections(directionIds: DirectionId[]): string[] {
   const validIds = directionIds.filter((id) => Boolean(DIRECTION_GOALS[id]));
-  if (validIds.length === 0) return DIRECTION_GOALS.stage_choreo;
+  if (validIds.length === 0) return DIRECTION_GOALS.artist;
   if (validIds.length === 1) return DIRECTION_GOALS[validIds[0]];
 
   const seen = new Set<string>();
@@ -162,16 +452,16 @@ export function getGoalsForDirections(directionIds: DirectionId[]): string[] {
 }
 
 export const ONBOARDING_GOALS: string[] = [
-  ...DIRECTION_GOALS.stage_choreo,
-  'Чувствовать уверенный баланс на каблуках 9–11 см',
+  ...DIRECTION_GOALS.artist,
   'Сделать движения мягкими, плавными и женственными',
+  'Научиться непрерывно импровизировать 60 сек под незнакомый трек',
 ];
 
 export const GOAL_12_WEEKS_TEMPLATES: string[] = [
-  'Уверенно танцевать хореографию на каблуках 10 см и записать сольное видео без зажимов',
-  'Подтянуть базовую технику, баланс и укрепить голеностоп для сложных связок',
-  'Раскрыть пластику и сценическую подачу, свободно двигаться в партере и перед камерой',
-  'Выйти на свободный фристайл 2 минуты с чистой музыкальностью и контролем тела',
+  DIRECTION_12W_GOALS.artist[0].title,
+  DIRECTION_12W_GOALS.freestyler[0].title,
+  DIRECTION_12W_GOALS.soul_dance[0].title,
+  DIRECTION_12W_GOALS.choreographer[0].title,
 ];
 
 export const KRISTINA_LESSONS: Lesson[] = [
