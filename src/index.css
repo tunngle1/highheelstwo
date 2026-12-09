@@ -84,6 +84,22 @@ body {
   border-radius: 16px;
 }
 
+/* Розовая «изолента» с рваными краями, как в референсах */
+.hhc-tape {
+  background-color: #F7AFCF;
+  clip-path: polygon(
+    0% 6%, 3% 0%, 22% 3%, 48% 0%, 76% 2.5%, 97% 0%, 100% 5%,
+    99% 28%, 100% 52%, 98.8% 76%, 100% 96%,
+    96% 100%, 71% 97.5%, 44% 100%, 18% 97%, 2% 100%,
+    0% 94%, 1.2% 70%, 0% 46%, 1% 22%
+  );
+}
+
+.hhc-ticker {
+  background-color: #E91E78;
+  color: #FFFFFF;
+}
+
 .hhc-card {
   background-color: #FFFFFF;
   border: 1px solid #EAE3E6;

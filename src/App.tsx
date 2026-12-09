@@ -197,8 +197,9 @@ export default function App() {
             <button
               type="button"
               onClick={() => handleNavigate('home')}
-              className="flex items-center text-left transition-opacity hover:opacity-80 active:scale-[0.98]"
+              className="flex items-center gap-1.5 text-left transition-opacity hover:opacity-80 active:scale-[0.98]"
             >
+              <Sparkles className="h-4 w-4 shrink-0 fill-current text-[#111111]" strokeWidth={1.5} />
               <span className="font-display truncate text-[20px] leading-none tracking-[-0.01em] uppercase text-[#111111] sm:text-[22px]">
                 HIGH HEELS CLUB
               </span>
@@ -254,7 +255,7 @@ export default function App() {
                 photoUrl={state.user.photoUrl}
                 firstName={state.user.firstName}
                 fallbackMode="initial"
-                className="h-8 w-8 ring-1 ring-[#111111]/10"
+                className="h-8 w-8 ring-2 ring-[#E91E78]"
               />
             </button>
 
@@ -422,7 +423,7 @@ export default function App() {
                   className="flex min-h-[46px] w-full items-center gap-3 rounded-xl bg-[#FCD6E7]/65 px-3.5 text-sm font-bold text-[#111111] hover:bg-[#FCD6E7]"
                 >
                   <Sparkles className="h-4 w-4 text-[#E91E78]" />
-                  <span>Определить вектор (онбординг)</span>
+                  <span>Настроить программу (анкета)</span>
                 </button>
                 <button
                   type="button"
