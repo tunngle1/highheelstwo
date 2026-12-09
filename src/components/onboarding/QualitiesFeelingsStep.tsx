@@ -38,6 +38,10 @@ export const QualitiesFeelingsStep: React.FC<QualitiesFeelingsStepProps> = ({
   onNext,
   onCancel,
 }) => {
+  const hasQuality = selectedQualities.length > 0 || customQuality.trim().length > 0;
+  const hasFeeling = selectedFeelings.length > 0 || customFeeling.trim().length > 0;
+  const canProceed = hasQuality && hasFeeling;
+
   return (
     <OrganicScreenShell tone="light">
       <OrganicStepHeader
@@ -155,11 +159,12 @@ export const QualitiesFeelingsStep: React.FC<QualitiesFeelingsStepProps> = ({
       <div className="relative z-20 px-5 pt-2 pb-6 pb-safe">
         <motion.button
           type="button"
+          disabled={!canProceed}
           onClick={onNext}
-          whileTap={{ scale: 0.98 }}
-          className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#111111] px-6 text-sm font-extrabold text-white transition-colors hover:bg-[#E91E78]"
+          whileTap={canProceed ? { scale: 0.98 } : undefined}
+          className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#111111] px-6 text-sm font-extrabold text-white transition-colors hover:bg-[#E91E78] disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <span>Продолжить</span>
+          <span>{canProceed ? 'Продолжить' : 'Выбери качества и ощущения'}</span>
           <ArrowRight className="h-4 w-4" />
         </motion.button>
       </div>

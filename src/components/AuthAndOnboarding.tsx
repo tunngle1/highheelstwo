@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Lock } from 'lucide-react';
 import { evaluateLevelOnServer, saveMemberAssessmentOnServer } from '../api/levelApi';
 import {
-  DIRECTION_12W_GOALS,
   DIRECTIONS,
   getGoalsForDirections,
   GOAL_12_WEEKS_TEMPLATES,
@@ -288,7 +287,7 @@ interface OnboardingDraft {
 }
 
 function getDraftStorageKey(tgId: string): string {
-  return `hhc_onboarding_draft_v1_${tgId}`;
+  return `hhc_onboarding_draft_v2_${tgId}`;
 }
 
 function loadDraft(tgId: string): OnboardingDraft | null {
@@ -332,7 +331,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   }, [step]);
 
   const [selectedDirections, setSelectedDirections] = useState<DirectionId[]>(
-    () => initialDraft?.selectedDirections ?? ['artist']
+    () => initialDraft?.selectedDirections ?? []
   );
   const directionId: DirectionId = selectedDirections[0] ?? 'artist';
   const availableGoals = useMemo(
@@ -340,24 +339,27 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     [selectedDirections]
   );
   const directionTitle = useMemo(
-    () => DIRECTIONS.find((d) => d.id === directionId)?.title ?? '',
-    [directionId]
+    () =>
+      selectedDirections.length > 0
+        ? DIRECTIONS.find((d) => d.id === directionId)?.title ?? ''
+        : '',
+    [directionId, selectedDirections.length]
   );
   const [selectedGoals, setSelectedGoals] = useState<string[]>(
-    () => initialDraft?.selectedGoals ?? getGoalsForDirections(['artist']).slice(0, 2)
+    () => initialDraft?.selectedGoals ?? []
   );
   const [customGoalText, setCustomGoalText] = useState<string>(
     () => initialDraft?.customGoalText ?? ''
   );
 
   const [selectedQualities, setSelectedQualities] = useState<string[]>(
-    () => initialDraft?.selectedQualities ?? ['Пластика и текучесть', 'Сценическая подача']
+    () => initialDraft?.selectedQualities ?? []
   );
   const [customQuality, setCustomQuality] = useState<string>(
     () => initialDraft?.customQuality ?? ''
   );
   const [selectedFeelings, setSelectedFeelings] = useState<string[]>(
-    () => initialDraft?.selectedFeelings ?? ['Уверенность перед камерой']
+    () => initialDraft?.selectedFeelings ?? []
   );
   const [customFeeling, setCustomFeeling] = useState<string>(
     () => initialDraft?.customFeeling ?? ''
@@ -367,19 +369,12 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     () => initialDraft?.customPathNote ?? ''
   );
   const [goal12Weeks, setGoal12Weeks] = useState<string>(
-    () => initialDraft?.goal12Weeks ?? GOAL_12_WEEKS_TEMPLATES[0]
+    () => initialDraft?.goal12Weeks ?? ''
   );
 
   useEffect(() => {
-    setSelectedGoals((prev) => {
-      const valid = prev.filter((g) => availableGoals.includes(g));
-      return valid.length > 0 ? valid : availableGoals.slice(0, 2);
-    });
-    const roleDefault12w = DIRECTION_12W_GOALS[directionId]?.[0]?.title;
-    if (roleDefault12w && !initialDraft?.goal12Weeks) {
-      setGoal12Weeks(roleDefault12w);
-    }
-  }, [availableGoals, directionId, initialDraft?.goal12Weeks]);
+    setSelectedGoals((prev) => prev.filter((g) => availableGoals.includes(g)));
+  }, [availableGoals]);
 
   const handleToggleDirection = (id: DirectionId) => {
     hapticSelection();

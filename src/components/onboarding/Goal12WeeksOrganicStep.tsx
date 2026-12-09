@@ -212,11 +212,12 @@ export const Goal12WeeksOrganicStep: React.FC<Goal12WeeksOrganicStepProps> = ({
       <div className="relative z-20 px-5 pt-2 pb-6 pb-safe">
         <motion.button
           type="button"
+          disabled={goal12Weeks.trim().length === 0}
           onClick={onNext}
-          whileTap={{ scale: 0.98 }}
-          className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#111111] px-6 text-sm font-extrabold text-white transition-colors hover:bg-[#E91E78]"
+          whileTap={goal12Weeks.trim().length > 0 ? { scale: 0.98 } : undefined}
+          className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#111111] px-6 text-sm font-extrabold text-white transition-colors hover:bg-[#E91E78] disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <span>Продолжить</span>
+          <span>{goal12Weeks.trim().length > 0 ? 'Продолжить' : 'Выбери или напиши цель'}</span>
           <ArrowRight className="h-4 w-4" />
         </motion.button>
       </div>
