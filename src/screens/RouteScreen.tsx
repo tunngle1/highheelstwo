@@ -13,8 +13,7 @@ import {
 } from 'lucide-react';
 import { SparkleCluster, SparkleGlint, StickerPill } from '../components/EditorialAccents';
 import { getStatusLabel } from '../components/LessonDetailModal';
-import { DISCIPLINE_DIAGNOSTIC_TASKS, LESSON_MAP, SKILL_MAP } from '../data/lessons';
-import { DANCER_LEVELS } from '../engine/levelEngine';
+import { DIRECTIONS, LESSON_MAP, SKILL_MAP } from '../data/lessons';
 import { getBaseStarterLessons } from '../engine/routeEngine';
 import { MemberState, SkillId } from '../types/club';
 import { validateVideoFileDuration } from '../utils/videoValidation';
@@ -44,10 +43,11 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   onStartOnboarding,
 }) => {
   const { route, onboarding, submissions, watchedLessonIds, confirmedScores } = state;
-  const [selectedWeek, setSelectedWeek] = useState<number>(route?.currentWeek ?? 1);
+  const [selectedWeek, setSelectedWeek] = useState<number>(
+    Math.min(4, Math.max(1, route?.currentWeek ?? 1))
+  );
   const [showDiagForm, setShowDiagForm] = useState(false);
   const [diagMode, setDiagMode] = useState<'diagnostic' | 'point_b' | 'checkpoint'>('diagnostic');
-  const [selectedDiscipline, setSelectedDiscipline] = useState<SkillId>('technique');
   const [diagFileName, setDiagFileName] = useState('');
   const [diagDurationLabel, setDiagDurationLabel] = useState<string | undefined>(undefined);
   const [diagVideoError, setDiagVideoError] = useState<string | null>(null);
@@ -81,8 +81,9 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
             ПРОГРАММА ЕЩЁ НЕ СОБРАНА
           </h2>
           <p className="mt-2 max-w-xl text-xs font-semibold leading-relaxed text-[#111111]/85 sm:text-sm">
-            Выбери направление в танце, отметь цели и оцени 6 навыков — мы соберём план на 12
-            недель по схеме «3 учебные + 1 контрольная», а куратор уточнит его после видео Точки А.
+            Выбери направление в танце, отметь цели и оцени 6 навыков — мы соберём персональный
+            маршрут на месяц (по 2 урока в понедельник + контрольная неделя), а куратор уточнит
+            его после видео Точки А.
           </p>
           {onStartOnboarding && (
             <button
@@ -142,14 +143,27 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   );
   const isPreliminaryRoute = route.isPreliminary ?? latestDiag?.status !== 'approved';
 
+  const currentWeekNum = Math.min(4, Math.max(1, route.currentWeek));
   const currentWeekPlan =
-    route.weeks.find((w) => w.weekNumber === route.currentWeek) ?? route.weeks[0];
+    route.weeks.find((w) => w.weekNumber === currentWeekNum) ?? route.weeks[0];
   const nextLesson =
     !currentWeekPlan.isCheckpointWeek && currentWeekPlan.assignedLessonIds[0]
       ? LESSON_MAP[currentWeekPlan.assignedLessonIds[0]]
       : null;
 
-  const progressPct = Math.round((route.currentWeek / 12) * 100);
+  const progressPct = Math.round((currentWeekNum / 4) * 100);
+
+  const primaryDirTitle =
+    DIRECTIONS.find((d) => d.id === onboarding.directionId)?.title ?? 'Направление';
+  const secondaryDirTitle = onboarding.secondaryDirectionId
+    ? DIRECTIONS.find((d) => d.id === onboarding.secondaryDirectionId)?.title
+    : null;
+  const strongSkillNames = (route.strongestSkills ?? [])
+    .slice(0, 2)
+    .map((id) => SKILL_MAP[id].name.toLowerCase());
+  const focusSkillNames = route.prioritySkills
+    .slice(0, 2)
+    .map((id) => SKILL_MAP[id].name.toLowerCase());
 
   const openVideoForm = (mode: 'diagnostic' | 'point_b' | 'checkpoint') => {
     setDiagMode(mode);
@@ -158,17 +172,15 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
 
   const handleDiagSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const taskMeta = DISCIPLINE_DIAGNOSTIC_TASKS.find((t) => t.skillId === selectedDiscipline);
     const defaultTitle =
       diagMode === 'point_b'
-        ? `Точка Б · ${taskMeta?.title ?? 'Финальная диагностика'}`
+        ? 'Точка Б · Контрольное видео месяца'
         : diagMode === 'checkpoint'
         ? `Контрольное задание · Неделя ${weekPlan.weekNumber}`
-        : `Точка А · ${taskMeta?.title ?? 'Стартовая диагностика'}`;
+        : 'Точка А · Стартовое видео танца';
 
     onSubmitDiagnostic({
       type: diagMode,
-      disciplineId: selectedDiscipline,
       weekNumber: diagMode === 'checkpoint' ? weekPlan.weekNumber : undefined,
       videoTitle: diagFileName || (diagLink ? `${defaultTitle} (ссылка)` : defaultTitle),
       videoSourceType: diagFileName ? 'file' : diagLink ? 'link' : 'demo',
@@ -176,7 +188,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
       durationLabel: diagDurationLabel,
       memberComment:
         diagComment.trim() ||
-        `Отправляю видео по дисциплине «${SKILL_MAP[selectedDiscipline].shortName}» для проверки куратором.`,
+        'Отправляю актуальное видео танца для проверки куратором.',
     });
     setShowDiagForm(false);
     setDiagFileName('');
@@ -190,35 +202,29 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   const timelineSteps = [
     {
       title: 'Диагностика (Точка А)',
-      sub: latestDiag ? diagStatus.text : 'Отправь спецзадание по дисциплинам',
+      sub: latestDiag ? diagStatus.text : 'Отправь актуальное видео танца с недавней тренировки',
       done: latestDiag?.status === 'approved',
       active: !latestDiag || latestDiag.status === 'in_review' || latestDiag.status === 'revision_needed',
     },
     {
-      title: 'Недели 1–3 · Уроки в понедельник',
-      sub: 'Открывается по 2 урока каждый понедельник (6 в блок)',
-      done: route.currentWeek > 3,
-      active: route.currentWeek <= 3,
-    },
-    {
-      title: 'Неделя 4 · Контрольное задание',
-      sub: 'Контрольная точка блока без новых уроков',
-      done: route.currentWeek > 4,
-      active: route.currentWeek % 4 === 0 && route.currentWeek < 12,
+      title: 'Недели 1–3 · По 2 урока в понедельник',
+      sub: '6 уникальных дисциплин месяца в свободном порядке внутри недели',
+      done: currentWeekNum > 3,
+      active: currentWeekNum <= 3,
     },
     {
       title: 'Обратная связь и корректировка',
       sub: route.curatorOverride
-        ? `Программа подтверждена · ${route.curatorOverride.curatorName}`
-        : 'Куратор уточняет акценты после Точки А',
+        ? `Маршрут подтверждён · ${route.curatorOverride.curatorName}`
+        : 'Куратор уточняет приоритеты и сложность после Точки А',
       done: Boolean(route.curatorOverride),
       active: false,
     },
     {
-      title: 'Финальная диагностика (Точка Б)',
-      sub: pointBSub ? getStatusLabel(pointBSub.status).text : 'Сравнение с Точкой А на неделе 12',
+      title: 'Неделя 4 · Смотрим твой прогресс (Точка Б)',
+      sub: pointBSub ? getStatusLabel(pointBSub.status).text : 'Сравнение с Точкой А и результат месяца',
       done: pointBSub?.status === 'approved',
-      active: route.currentWeek === 12,
+      active: currentWeekNum === 4,
     },
   ];
 
@@ -258,15 +264,16 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
         </div>
       </section>
 
-      {/* 2. GOAL, PROGRESS BAR, NEXT STEP & TIMELINE STEPPER */}
+      {/* 2. GOAL, STRENGTHS/FOCUS, PROGRESS BAR & TIMELINE STEPPER */}
       <section className="space-y-4 rounded-[18px] border border-[#E2DADD] bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-bold tracking-[0.04em] text-[#6F686C] uppercase">
-              Цель · Уровень {route.baseLevel} ({DANCER_LEVELS[route.baseLevel].label})
+              Направление · {primaryDirTitle}
+              {secondaryDirTitle ? ` + ${secondaryDirTitle}` : ''}
             </p>
             <h1 className="mt-1 text-base font-extrabold leading-snug text-[#111111] sm:text-lg">
-              {onboarding.goal12Weeks}
+              {onboarding.primaryGoal || onboarding.goal12Weeks}
             </h1>
           </div>
           {isPreliminaryRoute ? (
@@ -280,11 +287,28 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
           )}
         </div>
 
+        {(strongSkillNames.length > 0 || focusSkillNames.length > 0) && (
+          <div className="grid grid-cols-1 gap-2 rounded-[14px] bg-[#FAF8F6] p-3 text-xs sm:grid-cols-2">
+            <div>
+              <p className="text-[10.5px] font-bold text-[#6F686C] uppercase">
+                Сильные стороны по анкете
+              </p>
+              <p className="mt-0.5 font-bold text-[#111111]">{strongSkillNames.join(' · ')}</p>
+            </div>
+            <div>
+              <p className="text-[10.5px] font-bold text-[#E91E78] uppercase">
+                На чём сфокусируемся
+              </p>
+              <p className="mt-0.5 font-bold text-[#111111]">{focusSkillNames.join(' · ')}</p>
+            </div>
+          </div>
+        )}
+
         <div>
           <div className="flex items-center justify-between text-xs font-bold">
-            <span className="text-[#111111]">Прогресс по программе</span>
+            <span className="text-[#111111]">Прогресс месяца</span>
             <span className="text-[#E91E78] tabular-nums">
-              Неделя {route.currentWeek} из 12 · Блок {currentWeekPlan.blockNumber}/3
+              Неделя {currentWeekNum} из 4
             </span>
           </div>
           <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#EAE3E6]">
@@ -398,36 +422,10 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
         </div>
 
         <p className="text-xs leading-relaxed text-[#6F686C]">
-          Куратор оценивает Точку А по специальному видеозаданию, проверяет и корректирует
-          программу, а в конце блока/цикла оценивает Точку Б.
+          Поделись актуальным видео своего танца с недавней тренировки (своё или чужое хорео;
+          импровизация — по желанию). Куратор оценит Точку А и при необходимости скорректирует
+          маршрут, а в конце месяца сравнит прогресс по Точке Б.
         </p>
-
-        {/* Special video discipline tasks */}
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {DISCIPLINE_DIAGNOSTIC_TASKS.map((task) => {
-            const active = selectedDiscipline === task.skillId;
-            return (
-              <button
-                key={task.skillId}
-                type="button"
-                onClick={() => setSelectedDiscipline(task.skillId)}
-                className={`rounded-[16px] border p-3 text-left transition-colors ${
-                  active
-                    ? 'border-[#E91E78]/45 bg-[#FCD6E7]/55'
-                    : 'border-[#E2DADD] bg-[#FAF8F6] hover:border-[#111111]/25'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-extrabold text-[#111111]">{task.title}</span>
-                  <span className="text-[11px] font-bold text-[#E91E78] tabular-nums">
-                    {task.duration}
-                  </span>
-                </div>
-                <p className="mt-1 text-[11px] leading-snug text-[#6F686C]">{task.prompt}</p>
-              </button>
-            );
-          })}
-        </div>
 
         {/* Point A & Point B action buttons */}
         <div className="flex flex-wrap gap-2">
@@ -533,9 +531,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                   ? `Контрольное задание · Неделя ${weekPlan.weekNumber}`
                   : 'Стартовая диагностика · Точка А'}
               </p>
-              <span className="text-[11px] font-bold text-[#E91E78]">
-                {SKILL_MAP[selectedDiscipline].shortName}
-              </span>
+              <span className="text-[11px] font-bold text-[#E91E78]">До 120 сек</span>
             </div>
 
             <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#111111]/30 bg-white px-4 py-3.5 text-center transition-colors hover:border-[#E91E78]">
@@ -608,35 +604,35 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
         )}
       </section>
 
-      {/* 4. 12-WEEK 3+1 CALENDAR SCHEDULE */}
+      {/* 4. 4-WEEK MONTHLY SCHEDULE */}
       <section>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <h2 className="font-display text-[24px] leading-none uppercase text-[#111111]">
-              КАЛЕНДАРЬ НА 12 НЕДЕЛЬ
+              ПЛАН НА МЕСЯЦ
             </h2>
             <p className="mt-1 text-[11px] text-[#6F686C]">
-              1–3 нед.: по 2 урока в понедельник · 4-я нед.: контрольное задание
+              1–3 нед.: по 2 урока в понедельник (6 дисциплин) · 4-я нед.: смотрим прогресс
             </p>
           </div>
           <span className="text-xs font-bold text-[#E91E78]">
             {route.methodologyStatus === 'curator_confirmed'
               ? 'Подтверждено куратором'
-              : 'Предварительный расчёт'}
+              : 'Предварительный маршрут'}
           </span>
         </div>
 
-        <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1">
+        <div className="mt-3 grid grid-cols-4 gap-2">
           {route.weeks.map((week) => {
             const isSelected = week.weekNumber === selectedWeek;
-            const isCurrent = week.weekNumber === route.currentWeek;
-            const locked = week.weekNumber > route.currentWeek;
+            const isCurrent = week.weekNumber === currentWeekNum;
+            const locked = week.weekNumber > currentWeekNum;
             return (
               <button
                 key={week.weekNumber}
                 type="button"
                 onClick={() => setSelectedWeek(week.weekNumber)}
-                className={`flex min-h-[62px] min-w-[74px] shrink-0 flex-col items-center justify-center rounded-[16px] border px-2.5 py-1.5 transition-colors ${
+                className={`flex min-h-[62px] flex-col items-center justify-center rounded-[16px] border px-2 py-1.5 transition-colors ${
                   isSelected
                     ? 'border-[#E91E78] bg-[#E91E78] text-white'
                     : isCurrent
@@ -652,7 +648,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                   {week.isCheckpointWeek ? 'КОНТРОЛЬ' : `НЕД ${week.weekNumber}`}
                 </span>
                 <span className="font-display mt-0.5 text-lg leading-none tabular-nums">
-                  {week.isCheckpointWeek ? `W${week.weekNumber}` : week.unlockDateLabel.replace('Пн ', '')}
+                  {week.isCheckpointWeek ? 'W4' : week.unlockDateLabel.replace('Пн ', '')}
                 </span>
               </button>
             );
@@ -663,7 +659,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
         <div className="mt-3 rounded-[18px] border border-[#E2DADD] bg-white p-4 sm:p-5">
           <div>
             <p className="text-[11px] font-bold text-[#E91E78] uppercase">
-              Блок {weekPlan.blockNumber} · Неделя {weekPlan.weekNumber} · {weekPlan.unlockDateLabel}
+              Неделя {weekPlan.weekNumber} из 4 · {weekPlan.unlockDateLabel}
             </p>
             <h3 className="font-display mt-1 text-2xl uppercase text-[#111111]">
               {weekPlan.isCheckpointWeek

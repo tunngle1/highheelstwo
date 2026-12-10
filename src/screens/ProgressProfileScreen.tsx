@@ -9,7 +9,6 @@ import {
   RefreshCw,
   Sparkles,
 } from 'lucide-react';
-import { patchMemberLevelOnServer } from '../api/levelApi';
 import { SparkleGlint, StickerPill } from '../components/EditorialAccents';
 import { getStatusLabel } from '../components/LessonDetailModal';
 import { SkillRadar } from '../components/SkillRadar';
@@ -18,9 +17,9 @@ import {
   DANCE_STATUS_OPTIONS,
   DIRECTIONS,
   LESSON_MAP,
+  normalizeDanceStatus,
   SKILLS,
 } from '../data/lessons';
-import { DANCER_LEVELS } from '../engine/levelEngine';
 import {
   DancerLevelAssessment,
   DifficultyLevel,
@@ -76,12 +75,9 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
   state,
   onOpenLesson,
   onOpenCurator,
-  onChangeMemberLevel,
   onStartOnboarding,
 }) => {
   const [openPanel, setOpenPanel] = useState<ProfilePanel | null>(null);
-  const [showCycleLevelPicker, setShowCycleLevelPicker] = useState(false);
-  const [cycleLevelBusy, setCycleLevelBusy] = useState(false);
 
   const togglePanel = (panel: ProfilePanel) =>
     setOpenPanel((prev) => (prev === panel ? null : panel));
@@ -91,7 +87,6 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
     onboarding,
     route,
     confirmedScores,
-    levelHistory,
     watchedLessonIds,
     lessonWatchMetrics,
     submissions,
@@ -163,46 +158,17 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
     );
   }
 
-  const assessment = onboarding.levelAssessment;
-  const directionTitle =
+  const primaryDirTitle =
     DIRECTIONS.find((d) => d.id === onboarding.directionId)?.title ?? 'Направление';
+  const secondaryDirTitle = onboarding.secondaryDirectionId
+    ? DIRECTIONS.find((d) => d.id === onboarding.secondaryDirectionId)?.title
+    : null;
+  const directionTitle = secondaryDirTitle
+    ? `${primaryDirTitle} + ${secondaryDirTitle}`
+    : primaryDirTitle;
+  const normalizedStatus = normalizeDanceStatus(onboarding.danceStatus);
   const statusLabel =
-    DANCE_STATUS_OPTIONS.find((s) => s.id === onboarding.danceStatus)?.label ?? 'Участница';
-
-  const handlePostCycleLevelUpdate = async (newLevel: DifficultyLevel) => {
-    setCycleLevelBusy(true);
-    const reason = `Переход на уровень «${DANCER_LEVELS[newLevel].label}» по итогам 12-недельного цикла`;
-    try {
-      const patched = await patchMemberLevelOnServer({
-        telegramId: user.telegramId,
-        displayName: user.firstName,
-        new_level: newLevel,
-        source: 'cycle_completed',
-        reason,
-        useCuratorToken: false,
-      });
-      onChangeMemberLevel({
-        newLevel,
-        source: 'cycle_completed',
-        reason,
-        changedBy: user.firstName,
-        changedByRole: 'member',
-        serverAssessment: patched.record.assessment,
-        serverHistory: patched.record.level_history,
-      });
-    } catch {
-      onChangeMemberLevel({
-        newLevel,
-        source: 'cycle_completed',
-        reason,
-        changedBy: user.firstName,
-        changedByRole: 'member',
-      });
-    } finally {
-      setCycleLevelBusy(false);
-      setShowCycleLevelPicker(false);
-    }
-  };
+    DANCE_STATUS_OPTIONS.find((s) => s.id === normalizedStatus)?.label ?? 'Участница';
 
   const avgStart =
     SKILLS.reduce((acc, s) => acc + (onboarding.initialScores[s.id] ?? 0), 0) / SKILLS.length;
@@ -222,9 +188,6 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
               fallbackMode="image"
               className="h-16 w-16 ring-2 ring-[#E91E78]"
             />
-            <span className="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-full border-[1.5px] border-[#111111] bg-[#FCD6E7] text-[9.5px] font-extrabold text-[#111111] ring-2 ring-white tabular-nums">
-              У{assessment.selected_level}
-            </span>
           </div>
 
           <div className="min-w-0 flex-1">
@@ -390,31 +353,30 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
                   </p>
                 </div>
                 <div className="rounded-xl border border-[#EAE3E6] bg-white p-3">
-                  <span className="text-[11px] text-[#6F686C]">Цель на 12 недель</span>
-                  <p className="mt-0.5 font-bold text-[#111111]">{onboarding.goal12Weeks}</p>
+                  <span className="text-[11px] text-[#6F686C]">Основная цель</span>
+                  <p className="mt-0.5 font-bold text-[#111111]">
+                    {onboarding.primaryGoal || onboarding.goal12Weeks}
+                  </p>
                 </div>
               </div>
 
               {onboarding.selectedGoals.length > 0 && (
                 <div>
-                  <span className="font-bold text-[#6F686C]">Достижения: </span>
+                  <span className="font-bold text-[#6F686C]">Выбранные цели: </span>
                   <span className="text-[#111111]">{onboarding.selectedGoals.join(' · ')}</span>
                 </div>
               )}
 
-              {((onboarding.selectedQualities?.length ?? 0) > 0 ||
-                (onboarding.selectedFeelings?.length ?? 0) > 0) && (
+              {(onboarding.selectedQualities?.length ?? 0) > 0 && (
                 <div className="flex flex-wrap gap-1.5">
-                  {[...(onboarding.selectedQualities ?? []), ...(onboarding.selectedFeelings ?? [])].map(
-                    (tag) => (
-                      <span
-                        key={tag}
-                        className="rounded-full bg-[#FCD6E7]/75 px-2.5 py-0.5 text-[11px] font-bold text-[#111111]"
-                      >
-                        {tag}
-                      </span>
-                    )
-                  )}
+                  {(onboarding.selectedQualities ?? []).map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded-full bg-[#FCD6E7]/75 px-2.5 py-0.5 text-[11px] font-bold text-[#111111]"
+                    >
+                      {tag}
+                    </span>
+                  ))}
                 </div>
               )}
 
@@ -486,60 +448,6 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
 
           {openPanel === 'history' && (
             <div className="space-y-4 border-t border-[#EAE3E6] bg-[#FAF8F6]/70 px-4 py-4 text-xs">
-              {completedCycles.length > 0 && (
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-[#111111]">Уровень сложности</span>
-                  <button
-                    type="button"
-                    onClick={() => setShowCycleLevelPicker((v) => !v)}
-                    className="font-bold text-[#E91E78]"
-                  >
-                    {showCycleLevelPicker ? 'Скрыть' : 'Сменить уровень'}
-                  </button>
-                </div>
-              )}
-
-              {showCycleLevelPicker && (
-                <div className="grid grid-cols-3 gap-2">
-                  {([1, 2, 3] as DifficultyLevel[]).map((lvl) => (
-                    <button
-                      key={lvl}
-                      type="button"
-                      disabled={cycleLevelBusy}
-                      onClick={() => handlePostCycleLevelUpdate(lvl)}
-                      className={`min-h-[38px] rounded-xl text-[11px] font-bold ${
-                        assessment.selected_level === lvl
-                          ? 'bg-[#111111] text-white'
-                          : 'border border-[#EAE3E6] bg-white text-[#111111]'
-                      }`}
-                    >
-                      Ур. {lvl} · {DANCER_LEVELS[lvl].label}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {levelHistory.length > 0 && (
-                <div className="space-y-2">
-                  {levelHistory.map((entry) => (
-                    <div
-                      key={entry.id}
-                      className="rounded-xl border border-[#EAE3E6] bg-white p-3"
-                    >
-                      <div className="flex justify-between font-bold text-[#111111]">
-                        <span>
-                          Ур. {entry.previous_level} → Ур. {entry.new_level}
-                        </span>
-                        <span className="text-[#E91E78]">{SOURCE_LABELS[entry.source]}</span>
-                      </div>
-                      <p className="mt-0.5 text-[#6F686C]">
-                        {entry.reason} · {formatIsoRu(entry.changed_at)}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              )}
-
               {submissions.length > 0 ? (
                 <div className="space-y-2">
                   {submissions.map((sub) => {

@@ -294,7 +294,7 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
                 {lesson.issueCode}
               </StickerPill>
               <span className="text-[11px] font-bold text-[#6F686C] uppercase">
-                {skill.shortName} · {lesson.levelLabel}
+                {skill.shortName} · {lesson.durationMinutes} мин
               </span>
             </div>
             <div className="mt-2 flex items-start justify-between gap-3">

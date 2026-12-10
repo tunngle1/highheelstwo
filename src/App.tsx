@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  hasOnboardingDraft,
   OnboardingWizard,
   SubscriptionGateScreen,
   TelegramEntryScreen,
@@ -136,7 +137,7 @@ export default function App() {
     );
   }
 
-  // 3. Онбординг запускается при нажатии на заметный блок «Определи свой вектор»
+  // 3. Онбординг запускается при нажатии на заметный блок на главной или в меню
   if (showOnboardingPreview) {
     const nextCycle = state.completedCycles.length + 1;
     const prevEndScores = state.onboarding?.initialScores ?? state.completedCycles[0]?.endScores;
@@ -147,8 +148,18 @@ export default function App() {
         initialScoresOverride={prevEndScores}
         canCancel={true}
         onCancel={() => setShowOnboardingPreview(false)}
-        onComplete={(params) => {
-          completeOnboarding(params);
+        onSaveOnboarding={completeOnboarding}
+        onSubmitIntroVideo={(video) => {
+          submitVideo({
+            type: 'diagnostic',
+            videoTitle: video.title,
+            videoSourceType: video.sourceType,
+            videoUrl: video.videoUrl,
+            durationLabel: video.durationLabel,
+            memberComment: video.comment,
+          });
+        }}
+        onFinishWizard={() => {
           setShowOnboardingPreview(false);
           setActiveTab('route');
         }}
@@ -257,6 +268,7 @@ export default function App() {
         {activeTab === 'home' && (
           <HomeScreen
             state={state}
+            hasDraft={hasOnboardingDraft(state.user.telegramId)}
             onNavigate={handleNavigate}
             onOpenLesson={setSelectedLessonId}
             onOpenCurator={openCurator}

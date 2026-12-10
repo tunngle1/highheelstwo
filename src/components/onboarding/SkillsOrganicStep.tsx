@@ -26,11 +26,10 @@ const SKILL_ICONS: Record<SkillId, React.ComponentType<{ className?: string }>> 
 function getSkillScoreDescriptor(val: number | null): string {
   if (val === null) return 'Проведи по шкале от 0 до 10';
   if (val === 0) return '0 — совсем нет опыта';
-  if (val <= 3) return `${val} — начальный уровень`;
-  if (val === 5) return '5 — уверенная база';
-  if (val <= 7) return `${val} — уверенный средний`;
+  if (val <= 3) return `${val} — база (начальный этап)`;
+  if (val <= 6) return `${val} — уверенный уровень`;
   if (val === 10) return '10 — максимальная уверенность';
-  return `${val} — продвинутый навык`;
+  return `${val} — продвинутый уровень`;
 }
 
 interface SkillsOrganicStepProps {
@@ -80,7 +79,7 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
     <OrganicScreenShell tone="light">
       <OrganicStepHeader
         stepIndexLabel={stepIndexLabel}
-        stepNumber={4}
+        stepNumber={6}
         totalSteps={8}
         logoTone="dark"
         counterTone="dark"
@@ -90,18 +89,20 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
       />
 
       <div className="relative z-10 px-5 pt-3 pb-1.5">
-        <h1 className="font-display text-[30px] leading-[0.94] uppercase text-[#111111] sm:text-[34px]">
-          ОЦЕНИ <span className="text-[#E91E78]">6 НАВЫКОВ</span>
+        <h1 className="font-display text-[28px] leading-[0.94] uppercase text-[#111111] sm:text-[32px]">
+          ОПРЕДЕЛИМ ТВОЮ <span className="text-[#E91E78]">ТЕКУЩУЮ ТОЧКУ</span>
         </h1>
         <p className="mt-1 text-xs font-medium leading-snug text-[#6F686C]">
-          Твоя стартовая самооценка. После диагностики Точки А куратор уточнит программу.
+          Оцени свои танцевальные навыки от 0 до 10. Не нужно сравнивать себя с другими танцорами.
+          Нам важно понять, с чего мы начинаем именно твой путь.
         </p>
 
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-full border border-[#EAE3E6] bg-white px-3.5 py-1.5 text-[11px] font-bold text-[#111111]">
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-full border border-[#EAE3E6] bg-white px-3 py-1.5 text-[10.5px] font-bold text-[#111111]">
           <span>
-            <strong className="text-[#E91E78] tabular-nums">0</strong> нет опыта ·{' '}
-            <strong className="text-[#E91E78] tabular-nums">5</strong> база ·{' '}
-            <strong className="text-[#E91E78] tabular-nums">10</strong> профи
+            <strong className="text-[#E91E78] tabular-nums">0</strong> нет ·{' '}
+            <strong className="text-[#E91E78] tabular-nums">1–3</strong> база ·{' '}
+            <strong className="text-[#E91E78] tabular-nums">4–6</strong> уверенно ·{' '}
+            <strong className="text-[#E91E78] tabular-nums">7–10</strong> профи
           </span>
           <span className="font-extrabold text-[#E91E78] tabular-nums">{ratedCount}/6</span>
         </div>
@@ -235,10 +236,10 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
           {evaluatingLevel ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Определяем ориентир...</span>
+              <span>Собираем маршрут...</span>
             </>
           ) : allSixRated ? (
-            <span>Продолжить →</span>
+            <span>Посмотреть свой маршрут →</span>
           ) : (
             <>
               <span>Оцени ещё {6 - ratedCount} · показать</span>

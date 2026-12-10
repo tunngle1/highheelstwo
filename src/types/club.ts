@@ -9,14 +9,14 @@ export type SkillId =
 export type DifficultyLevel = 1 | 2 | 3;
 
 export type DirectionId =
-  | 'artist'
-  | 'freestyler'
   | 'teacher'
-  | 'choreographer'
+  | 'freestyler'
   | 'soul_dance'
-  | 'organizer';
+  | 'choreographer'
+  | 'artist';
 
 export type LegacyDirectionId =
+  | 'organizer'
   | 'heels_base'
   | 'stage_choreo'
   | 'sensual_flow'
@@ -24,7 +24,13 @@ export type LegacyDirectionId =
 
 export type SubscriptionStatus = 'active' | 'expired' | 'pending_renewal';
 
-export type DanceStatus = 'beginner' | 'continuing' | 'teacher';
+export type DanceStatus =
+  | 'beginner_dancer'
+  | 'continuing_dancer'
+  | 'beginner_teacher'
+  | 'active_teacher';
+
+export type LegacyDanceStatus = 'beginner' | 'continuing' | 'teacher';
 
 export type SubmissionStatus =
   | 'not_submitted'
@@ -51,6 +57,20 @@ export interface DirectionOption {
   image: string;
   targetProfile: Record<SkillId, number>;
   primarySkills: SkillId[];
+}
+
+export interface GoalOption {
+  id: string;
+  label: string;
+  isRoutable: boolean;
+  recommendedDirections: DirectionId[];
+  skillWeights: Record<SkillId, number>;
+}
+
+export interface WishOption {
+  id: string;
+  label: string;
+  skillIds: SkillId[];
 }
 
 export interface LessonChapter {
@@ -146,6 +166,9 @@ export interface OnboardingData {
   memberName?: string;
   danceStatus?: DanceStatus;
   directionId: DirectionId;
+  secondaryDirectionId?: DirectionId | null;
+  primaryGoalId?: string;
+  primaryGoal?: string;
   selectedGoals: string[];
   selectedQualities?: string[];
   selectedFeelings?: string[];
@@ -156,7 +179,7 @@ export interface OnboardingData {
 }
 
 export interface RouteWeekPlan {
-  weekNumber: number; // 1..12
+  weekNumber: number; // 1..4
   blockNumber: 1 | 2 | 3;
   isCheckpointWeek: boolean;
   unlockDateLabel: string;
@@ -191,6 +214,8 @@ export interface PersonalRoute {
   curatorDiagnosticScores?: Record<SkillId, number>;
   pointBScores?: Record<SkillId, number>;
   gapCompensatedSkills: SkillId[];
+  strongestSkills?: SkillId[];
+  priorityScores?: Record<SkillId, number>;
   prioritySkills: SkillId[];
   recommendedLevels: Record<SkillId, DifficultyLevel>;
   weeks: RouteWeekPlan[];

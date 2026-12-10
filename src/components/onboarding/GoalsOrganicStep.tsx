@@ -1,48 +1,67 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { ArrowRight, Check } from 'lucide-react';
-import { ONBOARDING_GOALS } from '../../data/lessons';
+import { CLUB_GOALS } from '../../data/lessons';
+import { DirectionId } from '../../types/club';
+import { hapticSelection } from '../../utils/haptics';
 import { StickerPill } from '../EditorialAccents';
 import { OrganicScreenShell, OrganicStepHeader } from './OrganicDesignKit';
 
 interface GoalsOrganicStepProps {
-  selectedGoals: string[];
-  availableGoals?: string[];
-  customGoalText: string;
+  selectedGoalIds: string[];
+  primaryGoalId: string | null;
+  selectedDirections: DirectionId[];
   directionTitle?: string;
   stepIndexLabel: string;
   canCancel?: boolean;
-  onToggleGoal: (goal: string) => void;
-  onChangeCustomGoal: (value: string) => void;
+  onToggleGoal: (goalId: string) => void;
+  onMakePrimaryGoal: (goalId: string) => void;
   onBack: () => void;
   onNext: () => void;
   onCancel?: () => void;
 }
 
 /**
- * ШАГ 2 (2/8): «ТВОИ ЦЕЛИ» — цели зависят от выбранного направления + свой вариант (ONB-04)
+ * ЭКРАН 4 (4/8): «К ЧЕМУ БУДЕМ ИДТИ?» (ONB-04, ONB-09, ONB-10 [И])
+ * До 3 целей из 9, одна основная маршрутная. Без произвольного ввода текста.
  */
 export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
-  selectedGoals,
-  availableGoals,
-  customGoalText,
+  selectedGoalIds,
+  primaryGoalId,
+  selectedDirections,
   directionTitle,
   stepIndexLabel,
   canCancel,
   onToggleGoal,
-  onChangeCustomGoal,
+  onMakePrimaryGoal,
   onBack,
   onNext,
   onCancel,
 }) => {
-  const goalsList = availableGoals && availableGoals.length > 0 ? availableGoals : ONBOARDING_GOALS;
-  const totalCount = selectedGoals.length + (customGoalText.trim() ? 1 : 0);
+  const orderedGoals = React.useMemo(() => {
+    if (selectedDirections.length === 0) return CLUB_GOALS;
+    const matched = CLUB_GOALS.filter((g) =>
+      selectedDirections.some((dir) => g.recommendedDirections.includes(dir))
+    );
+    const rest = CLUB_GOALS.filter(
+      (g) => !selectedDirections.some((dir) => g.recommendedDirections.includes(dir))
+    );
+    return [...matched, ...rest];
+  }, [selectedDirections]);
+
+  const limitReached = selectedGoalIds.length >= 3;
+  const hasValidPrimary = Boolean(
+    primaryGoalId &&
+      selectedGoalIds.includes(primaryGoalId) &&
+      CLUB_GOALS.find((g) => g.id === primaryGoalId)?.isRoutable
+  );
+  const canProceed = selectedGoalIds.length > 0 && hasValidPrimary;
 
   return (
     <OrganicScreenShell tone="light">
       <OrganicStepHeader
         stepIndexLabel={stepIndexLabel}
-        stepNumber={2}
+        stepNumber={4}
         totalSteps={8}
         logoTone="dark"
         counterTone="dark"
@@ -51,74 +70,126 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
         onCancel={onCancel}
       />
 
-      <div className="relative z-10 flex flex-1 flex-col overflow-y-auto overscroll-y-contain px-5 pt-4 pb-2">
+      <div className="relative z-10 flex flex-1 flex-col overflow-y-auto overscroll-y-contain px-5 pt-3.5 pb-2">
         <div>
           {directionTitle && (
             <StickerPill variant="pink" size="xs">
               {directionTitle}
             </StickerPill>
           )}
-          <h1 className="font-display mt-2.5 text-[32px] leading-[0.94] uppercase text-[#111111] sm:text-[36px]">
-            ТВОИ <span className="text-[#E91E78]">ЦЕЛИ</span>
-          </h1>
-          <p className="mt-1.5 text-xs font-medium text-[#6F686C]">
-            Отметь важные достижения для направления ({totalCount}).
+          <div className="mt-2 flex items-baseline justify-between gap-2">
+            <h1 className="font-display text-[32px] leading-[0.94] uppercase text-[#111111] sm:text-[36px]">
+              К ЧЕМУ <span className="text-[#E91E78]">БУДЕМ ИДТИ?</span>
+            </h1>
+            <span className="shrink-0 text-xs font-extrabold text-[#E91E78] tabular-nums">
+              {selectedGoalIds.length}/3
+            </span>
+          </div>
+          <p className="mt-1.5 text-xs font-medium leading-relaxed text-[#6F686C]">
+            Какие цели для тебя важнее всего в ближайшие 1–3 месяца? Выбери до трёх целей и выдели
+            основную.
           </p>
         </div>
 
-        <div className="my-auto space-y-2.5 py-4">
-          {goalsList.map((goal) => {
-            const selected = selectedGoals.includes(goal);
+        <div className="mt-3.5 space-y-2 pb-2">
+          {orderedGoals.map((goal) => {
+            const isSelected = selectedGoalIds.includes(goal.id);
+            const isPrimary = isSelected && primaryGoalId === goal.id && goal.isRoutable;
+            const isDisabled = !isSelected && limitReached;
 
             return (
-              <motion.button
-                key={goal}
-                type="button"
-                onClick={() => onToggleGoal(goal)}
-                whileTap={{ scale: 0.985 }}
-                className={`flex min-h-[52px] w-full items-center justify-between gap-3 rounded-[18px] border px-4 py-3 text-left transition-colors ${
-                  selected
+              <div
+                key={goal.id}
+                className={`rounded-[18px] border px-4 py-3 transition-colors ${
+                  isSelected
                     ? 'border-[#E91E78]/45 bg-[#FCD6E7] text-[#111111] shadow-club-card'
+                    : isDisabled
+                    ? 'border-[#EAE3E6] bg-white/60 text-[#6F686C]/55'
                     : 'border-[#EAE3E6] bg-white text-[#111111] hover:border-[#111111]/25'
                 }`}
-                aria-pressed={selected}
               >
-                <span className="text-xs font-extrabold leading-snug sm:text-sm">{goal}</span>
-
-                <span
-                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                    selected
-                      ? 'border-[#E91E78] bg-[#E91E78] text-white'
-                      : 'border-[#111111]/25 bg-white text-transparent'
-                  }`}
+                <motion.button
+                  type="button"
+                  disabled={isDisabled}
+                  onClick={() => {
+                    hapticSelection();
+                    onToggleGoal(goal.id);
+                  }}
+                  whileTap={isDisabled ? undefined : { scale: 0.985 }}
+                  className="flex w-full items-center justify-between gap-3 text-left disabled:cursor-not-allowed"
+                  aria-pressed={isSelected}
                 >
-                  <Check className="h-3.5 w-3.5" strokeWidth={3} />
-                </span>
-              </motion.button>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <span className="block text-xs font-extrabold leading-snug sm:text-sm">
+                      {goal.label}
+                    </span>
+                    {isSelected && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {isPrimary ? (
+                          <StickerPill variant="hot" size="xs">
+                            ОСНОВНАЯ
+                          </StickerPill>
+                        ) : !goal.isRoutable ? (
+                          <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-[10px] font-bold text-[#6F686C]">
+                            Доп. контекст
+                          </span>
+                        ) : null}
+                      </div>
+                    )}
+                  </div>
+
+                  <span
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                      isSelected
+                        ? 'border-[#E91E78] bg-[#E91E78] text-white'
+                        : 'border-[#111111]/25 bg-white text-transparent'
+                    }`}
+                  >
+                    <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                  </span>
+                </motion.button>
+
+                {isSelected && goal.isRoutable && !isPrimary && (
+                  <div className="mt-2 flex justify-end border-t border-[#111111]/10 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        hapticSelection();
+                        onMakePrimaryGoal(goal.id);
+                      }}
+                      className="rounded-full bg-white/90 px-3 py-1 text-[11px] font-extrabold text-[#111111] transition-colors hover:bg-[#111111] hover:text-white"
+                    >
+                      Сделать основной
+                    </button>
+                  </div>
+                )}
+              </div>
             );
           })}
-
-          <div className="pt-1">
-            <input
-              type="text"
-              value={customGoalText}
-              onChange={(e) => onChangeCustomGoal(e.target.value)}
-              placeholder="Свой вариант достижения (необязательно)..."
-              className="min-h-[44px] w-full rounded-[16px] border border-[#EAE3E6] bg-white px-4 text-xs font-semibold text-[#111111] placeholder:text-[#6F686C]/70 focus:border-[#E91E78] focus:outline-none"
-            />
-          </div>
         </div>
+
+        {selectedGoalIds.length > 0 && !hasValidPrimary && (
+          <div className="mt-2 rounded-2xl bg-[#111111] px-3.5 py-2.5 text-xs font-bold text-[#FCD6E7]">
+            Для расчёта маршрута выбери хотя бы одну танцевальную цель как основную.
+          </div>
+        )}
       </div>
 
       <div className="relative z-20 px-5 pt-2 pb-6 pb-safe">
         <motion.button
           type="button"
-          disabled={totalCount === 0}
+          disabled={!canProceed}
           onClick={onNext}
-          whileTap={totalCount > 0 ? { scale: 0.98 } : undefined}
+          whileTap={canProceed ? { scale: 0.98 } : undefined}
           className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#111111] px-6 text-sm font-extrabold text-white transition-colors hover:bg-[#E91E78] disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <span>{totalCount > 0 ? 'Продолжить' : 'Выбери хотя бы 1 цель'}</span>
+          <span>
+            {canProceed
+              ? 'Продолжить'
+              : selectedGoalIds.length === 0
+              ? 'Выбери до 3 целей'
+              : 'Выдели основную цель'}
+          </span>
           <ArrowRight className="h-4 w-4" />
         </motion.button>
       </div>

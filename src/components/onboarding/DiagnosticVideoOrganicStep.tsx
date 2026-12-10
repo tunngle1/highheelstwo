@@ -1,200 +1,237 @@
-import React from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, Check, Upload, Video } from 'lucide-react';
-import { DISCIPLINE_DIAGNOSTIC_TASKS } from '../../data/lessons';
+import React, { useRef, useState } from 'react';
+import { motion } from 'motion/react';
+import { ArrowRight, Check, CheckCircle2, Upload, Video } from 'lucide-react';
 import { OrganicScreenShell, OrganicStepHeader } from './OrganicDesignKit';
 
 interface DiagnosticVideoOrganicStepProps {
   curatorName: string;
-  showVideoInputs: boolean;
   videoFileName: string;
   videoDurationLabel?: string;
   videoError?: string | null;
   videoPreviewUrl?: string;
   videoLink: string;
   videoComment: string;
+  submitted: boolean;
   stepIndexLabel: string;
   canCancel?: boolean;
-  onToggleVideoInputs: () => void;
   onFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onChangeVideoLink: (value: string) => void;
   onChangeVideoComment: (value: string) => void;
-  onProceedNow: () => void;
-  onDeferVideo: () => void;
+  onSubmitVideo: () => void;
+  onFinishToRoute: () => void;
+  onSkipToRoute: () => void;
   onBack: () => void;
   onCancel?: () => void;
 }
 
 /**
- * ШАГ 7 (7/8): «ДИАГНОСТИКА ТОЧКИ А» — спецзадание по дисциплинам (60–90 сек, лимит 120 сек)
+ * ЭКРАН 8 (8/8): «ДАВАЙ ЗАФИКСИРУЕМ ТВОЮ ТОЧКУ А» (ONB-11, ONB-12, DIAG-01)
+ * Актуальная запись танца без единого обязательного упражнения.
  */
 export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProps> = ({
-  curatorName,
-  showVideoInputs,
   videoFileName,
   videoDurationLabel,
   videoError,
   videoPreviewUrl,
   videoLink,
   videoComment,
+  submitted,
   stepIndexLabel,
   canCancel,
-  onToggleVideoInputs,
   onFileChange,
   onChangeVideoLink,
   onChangeVideoComment,
-  onProceedNow,
-  onDeferVideo,
+  onSubmitVideo,
+  onFinishToRoute,
+  onSkipToRoute,
   onBack,
   onCancel,
 }) => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [missingError, setMissingError] = useState(false);
+
   const hasAttachment = Boolean(videoFileName || videoLink.trim());
+
+  const handleSubmitClick = () => {
+    if (!hasAttachment) {
+      setMissingError(true);
+      fileInputRef.current?.click();
+      return;
+    }
+    setMissingError(false);
+    onSubmitVideo();
+  };
 
   return (
     <OrganicScreenShell tone="light">
       <OrganicStepHeader
         stepIndexLabel={stepIndexLabel}
-        stepNumber={7}
+        stepNumber={8}
         totalSteps={8}
         logoTone="dark"
         counterTone="dark"
+        showBack={!submitted}
         canCancel={canCancel}
         onBack={onBack}
         onCancel={onCancel}
       />
 
-      <div className="relative z-10 flex flex-1 flex-col overflow-y-auto overscroll-y-contain px-5 pt-4 pb-2 space-y-3.5">
-        <div className="rounded-[24px] bg-[#111111] p-5 text-white shadow-club-floating">
-          <span className="inline-flex items-center gap-2 rounded-full bg-[#E91E78] px-3 py-1 text-[11px] font-bold text-white uppercase">
-            Точка А · Спецзадание
-          </span>
-
-          <h1 className="font-display mt-3 text-[32px] leading-[0.94] uppercase text-white">
-            СТАРТОВАЯ <span className="text-[#FCD6E7]">ДИАГНОСТИКА</span>
-          </h1>
-          <p className="mt-2 text-xs leading-relaxed text-white/80">
-            Сними короткое видео по дисциплинам (60–90 сек), чтобы куратор {curatorName} оценила
-            Точку А и скорректировала программу. Пока ждёшь — базовые уроки уже открыты.
-          </p>
-        </div>
-
-        <div className="hhc-card p-3.5 space-y-2">
-          <p className="text-[11px] font-extrabold text-[#6F686C] uppercase">
-            Что снять (ориентир по дисциплинам):
-          </p>
-          <div className="grid grid-cols-1 gap-1.5">
-            {DISCIPLINE_DIAGNOSTIC_TASKS.slice(0, 3).map((t) => (
-              <div key={t.skillId} className="rounded-xl bg-[#FAF8F6] px-3 py-2 text-[11px]">
-                <span className="font-extrabold text-[#111111]">{t.title}: </span>
-                <span className="text-[#6F686C]">{t.prompt}</span>
+      <div className="relative z-10 flex flex-1 flex-col overflow-y-auto overscroll-y-contain px-5 pt-3.5 pb-2 space-y-3.5">
+        {submitted ? (
+          <div className="my-auto space-y-4">
+            <div className="rounded-[24px] bg-[#111111] p-6 text-white shadow-club-floating">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#E91E78] text-white">
+                <CheckCircle2 className="h-6 w-6" />
               </div>
-            ))}
-          </div>
-        </div>
-
-        <div
-          className={`hhc-card p-4 shadow-club-card transition-colors ${
-            hasAttachment ? 'border-[#E91E78]' : ''
-          }`}
-        >
-          <button
-            type="button"
-            onClick={onToggleVideoInputs}
-            className="flex w-full items-center gap-3 text-left"
-          >
-            <span
-              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
-                hasAttachment ? 'bg-[#E91E78] text-white' : 'bg-[#111111] text-white'
-              }`}
-            >
-              {hasAttachment ? <Check className="h-5 w-5" /> : <Video className="h-5 w-5" />}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-extrabold text-[#111111]">Прикрепить видео Точки А</p>
-              <p className="mt-0.5 text-xs text-[#6F686C]">
-                {videoFileName
-                  ? `Выбрано: ${videoFileName}${videoDurationLabel ? ` (${videoDurationLabel})` : ''}`
-                  : videoLink
-                  ? 'Ссылка прикреплена'
-                  : 'Нажми, чтобы загрузить файл (до 120 сек) или ссылку'}
+              <h1 className="font-display mt-4 text-[34px] leading-[0.92] uppercase text-white">
+                ВИДЕО ОТПРАВЛЕНО!
+              </h1>
+              <p className="mt-2.5 text-sm leading-relaxed text-white/85">
+                Куратор посмотрит твой танец, проверит маршрут и даст обратную связь.
               </p>
             </div>
-          </button>
+          </div>
+        ) : (
+          <>
+            <div className="rounded-[24px] bg-[#111111] p-5 text-white shadow-club-floating">
+              <span className="inline-flex items-center gap-2 rounded-full bg-[#E91E78] px-3 py-1 text-[11px] font-bold text-white uppercase">
+                Точка А · Стартовое видео
+              </span>
 
-          <AnimatePresence initial={false}>
-            {showVideoInputs && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                className="overflow-hidden"
-              >
-                <div className="mt-3.5 space-y-2.5 border-t border-[#EAE3E6] pt-3.5">
-                  <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#E91E78] bg-[#FCD6E7]/30 px-3 py-3 text-xs font-extrabold text-[#111111]">
-                    <Upload className="h-4 w-4 text-[#E91E78]" />
-                    <span className="truncate">
-                      {videoFileName || 'Загрузить видео с телефона'}
-                    </span>
-                    <input
-                      type="file"
-                      accept="video/*"
-                      onChange={onFileChange}
-                      className="hidden"
-                    />
-                  </label>
+              <h1 className="font-display mt-3 text-[30px] leading-[0.94] uppercase text-white sm:text-[34px]">
+                ДАВАЙ ЗАФИКСИРУЕМ{' '}
+                <span className="text-[#FCD6E7]">ТВОЮ ТОЧКУ А</span>
+              </h1>
+              <div className="mt-2.5 space-y-2 text-xs leading-relaxed text-white/85">
+                <p>Поделись видео, которое отражает твой танец сейчас.</p>
+                <p>
+                  Это может быть исполнение своего или чужого хорео с недавней тренировки. Если
+                  есть кусочек импровизации — супер!
+                </p>
+                <p className="text-white/70">
+                  Не нужно искать самое идеальное видео. Нам важно увидеть твою актуальную
+                  танцевальную форму, чтобы понимать, над чем работать и отслеживать твой рост.
+                </p>
+              </div>
+            </div>
 
-                  {videoPreviewUrl && (
-                    <video
-                      src={videoPreviewUrl}
-                      controls
-                      className="max-h-32 w-full rounded-2xl bg-[#111111] object-contain"
-                    />
-                  )}
-
-                  {videoError && (
-                    <p className="rounded-xl bg-[#D94343]/10 px-3 py-2 text-xs font-bold text-[#D94343]">
-                      {videoError}
-                    </p>
-                  )}
-
-                  <input
-                    type="url"
-                    value={videoLink}
-                    onChange={(e) => onChangeVideoLink(e.target.value)}
-                    placeholder="Или вставь ссылку (Telegram / облако)"
-                    className="min-h-[42px] w-full rounded-2xl border border-[#EAE3E6] bg-[#FAF8F6] px-3.5 text-xs text-[#111111]"
-                  />
-                  <input
-                    type="text"
-                    value={videoComment}
-                    onChange={(e) => onChangeVideoComment(e.target.value)}
-                    placeholder="Комментарий куратору..."
-                    className="min-h-[42px] w-full rounded-2xl border border-[#EAE3E6] bg-[#FAF8F6] px-3.5 text-xs text-[#111111]"
-                  />
+            <div
+              className={`hhc-card p-4 shadow-club-card transition-colors ${
+                hasAttachment ? 'border-[#E91E78]' : ''
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <span
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
+                    hasAttachment ? 'bg-[#E91E78] text-white' : 'bg-[#111111] text-white'
+                  }`}
+                >
+                  {hasAttachment ? <Check className="h-5 w-5" /> : <Video className="h-5 w-5" />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-extrabold text-[#111111]">Стартовое видео танца</p>
+                  <p className="mt-0.5 truncate text-xs text-[#6F686C]">
+                    {videoFileName
+                      ? `${videoFileName}${videoDurationLabel ? ` (${videoDurationLabel})` : ''}`
+                      : videoLink
+                      ? 'Ссылка добавлена'
+                      : 'Файл до 120 сек или ссылка на ролик'}
+                  </p>
                 </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+              </div>
+
+              <div className="mt-3.5 space-y-2.5 border-t border-[#EAE3E6] pt-3.5">
+                <label className="flex min-h-[46px] cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#E91E78] bg-[#FCD6E7]/30 px-3 py-2.5 text-xs font-extrabold text-[#111111] transition-colors hover:bg-[#FCD6E7]/55">
+                  <Upload className="h-4 w-4 text-[#E91E78]" />
+                  <span className="truncate">
+                    {videoFileName ? 'Выбрать другое видео' : 'Добавить видео'}
+                  </span>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="video/*"
+                    onChange={(e) => {
+                      setMissingError(false);
+                      onFileChange(e);
+                    }}
+                    className="hidden"
+                  />
+                </label>
+
+                {videoPreviewUrl && (
+                  <video
+                    src={videoPreviewUrl}
+                    controls
+                    className="max-h-36 w-full rounded-2xl bg-[#111111] object-contain"
+                  />
+                )}
+
+                {videoError && (
+                  <p className="rounded-xl bg-[#D94343]/10 px-3 py-2 text-xs font-bold text-[#D94343]">
+                    {videoError}
+                  </p>
+                )}
+
+                {missingError && !hasAttachment && (
+                  <p className="rounded-xl bg-[#D94343]/10 px-3 py-2 text-xs font-bold text-[#D94343]">
+                    Сначала добавь видео или вставь ссылку, чтобы отправить куратору.
+                  </p>
+                )}
+
+                <input
+                  type="url"
+                  value={videoLink}
+                  onChange={(e) => {
+                    setMissingError(false);
+                    onChangeVideoLink(e.target.value);
+                  }}
+                  placeholder="Или вставь ссылку на видео (Telegram / облако)"
+                  className="min-h-[42px] w-full rounded-2xl border border-[#EAE3E6] bg-[#FAF8F6] px-3.5 text-xs text-[#111111] focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={videoComment}
+                  onChange={(e) => onChangeVideoComment(e.target.value)}
+                  placeholder="Комментарий куратору (необязательно)..."
+                  className="min-h-[42px] w-full rounded-2xl border border-[#EAE3E6] bg-[#FAF8F6] px-3.5 text-xs text-[#111111] focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                />
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       <div className="relative z-20 space-y-2 px-5 pt-2 pb-6 pb-safe">
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.98 }}
-          onClick={onProceedNow}
-          className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#111111] px-6 text-sm font-extrabold text-white transition-colors hover:bg-[#E91E78]"
-        >
-          <span>Начать с диагностикой</span>
-          <ArrowRight className="h-4 w-4" />
-        </motion.button>
-        <button
-          type="button"
-          onClick={onDeferVideo}
-          className="flex min-h-[38px] w-full items-center justify-center text-xs font-bold text-[#6F686C] underline underline-offset-4 hover:text-[#111111]"
-        >
-          Отправить видео Точки А позже
-        </button>
+        {submitted ? (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.98 }}
+            onClick={onFinishToRoute}
+            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#111111] px-6 text-sm font-extrabold text-white transition-colors hover:bg-[#E91E78]"
+          >
+            <span>Перейти к маршруту</span>
+            <ArrowRight className="h-4 w-4" />
+          </motion.button>
+        ) : (
+          <>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.98 }}
+              onClick={handleSubmitClick}
+              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#E91E78] px-6 text-sm font-extrabold text-white transition-colors hover:bg-[#c91666]"
+            >
+              <span>Отправить куратору</span>
+              <ArrowRight className="h-4 w-4" />
+            </motion.button>
+            <button
+              type="button"
+              onClick={onSkipToRoute}
+              className="flex min-h-[38px] w-full items-center justify-center text-xs font-bold text-[#6F686C] underline underline-offset-4 hover:text-[#111111]"
+            >
+              Отправить позже и перейти в клуб
+            </button>
+          </>
+        )}
       </div>
     </OrganicScreenShell>
   );

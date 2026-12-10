@@ -195,7 +195,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
                 <div className="flex flex-1 flex-col justify-between p-3">
                   <div>
                     <p className="text-[10.5px] font-bold text-[#6F686C] uppercase">
-                      {item.kind === 'choreo' ? 'CHOREO' : 'РУТИНА'} · {item.levelLabel}
+                      {item.kind === 'choreo' ? 'CHOREO' : 'РУТИНА'} · {item.bpm}
                     </p>
                     <h3 className="mt-1 text-xs font-extrabold leading-snug text-[#111111] sm:text-sm">
                       {item.title}
@@ -326,6 +326,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
                     >
                       {lesson.title}
                     </button>
+                    <p className="mt-1 line-clamp-2 text-[11px] text-[#6F686C]">{lesson.subtitle}</p>
                   </div>
 
                   <div className="mt-2.5 space-y-1.5 border-t border-[#EAE3E6] pt-2 text-[10.5px]">

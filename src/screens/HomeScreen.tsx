@@ -15,6 +15,7 @@ import { MemberState, TabId } from '../types/club';
 
 interface HomeScreenProps {
   state: MemberState;
+  hasDraft?: boolean;
   onNavigate: (tab: TabId, subSection?: string) => void;
   onOpenLesson: (lessonId: string) => void;
   onOpenCurator: (mode?: 'chat' | 'studio' | 'stats') => void;
@@ -23,6 +24,7 @@ interface HomeScreenProps {
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   state,
+  hasDraft = false,
   onNavigate,
   onOpenLesson,
   onOpenCurator,
@@ -59,8 +61,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     ? DIRECTIONS.find((d) => d.id === onboarding.directionId)?.title ?? 'Твоё направление'
     : null;
 
+  const currentWeekNum = route ? Math.min(4, Math.max(1, route.currentWeek)) : 1;
   const weekProgressPercent = route
-    ? Math.min(100, Math.max(6, Math.round((route.currentWeek / 12) * 100)))
+    ? Math.min(100, Math.max(12, Math.round((currentWeekNum / 4) * 100)))
     : 0;
 
   const tasksSubtitle = !hasRoute
@@ -104,9 +107,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     ? 'Дополни видео Точки А'
     : 'Точка А на проверке';
   const diagnosticSubtitle = !diagnosticSub
-    ? 'Куратор посмотрит и точнее подберёт уроки'
+    ? 'Куратор проверит танец и уточнит маршрут'
     : diagnosticSub.status === 'approved'
-    ? 'Сверка прогресса на 4-й и 12-й неделе'
+    ? 'Сверка прогресса на контрольной неделе 4'
     : 'Пока ждёшь разбор, базовые уроки открыты';
 
   const nextEvents = CLUB_EVENTS.slice(0, 2);
@@ -194,7 +197,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         </section>
 
-        {/* 2. РОЗОВАЯ ИЗОЛЕНТА: главное действие */}
+        {/* 2. РОЗОВАЯ ИЗОЛЕНТА: динамический статус пути участницы (HOME-01, HOME-02) */}
         {!hasRoute ? (
           <button
             type="button"
@@ -206,14 +209,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               className="pointer-events-none absolute top-2.5 right-3.5 h-9 w-9"
             />
             <p className="pr-12 text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
-              Твоя точка старта
+              {hasDraft ? 'Анкета не завершена' : 'Твой первый шаг'}
             </p>
             <div className="mt-1 flex items-end justify-between gap-3">
-              <h2 className="font-display pb-1 text-[34px] leading-[0.9] uppercase text-[#111111] sm:text-[40px]">
-                Настрой свою
-                <br />
-                программу
-              </h2>
+              <div>
+                <h2 className="font-display pb-1 text-[34px] leading-[0.9] uppercase text-[#111111] sm:text-[40px]">
+                  {hasDraft ? 'Продолжи анкету' : 'Начни свой путь'}
+                </h2>
+                <p className="mt-0.5 text-xs font-semibold text-[#111111]/80">
+                  {hasDraft
+                    ? 'Продолжи с сохранённого шага анкеты'
+                    : 'ответь на вопросы, и мы подберём маршрут под твои цели'}
+                </p>
+              </div>
               <span className="mb-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#111111] text-white">
                 <ArrowRight className="h-5 w-5" />
               </span>
@@ -230,24 +238,59 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               className="pointer-events-none absolute top-2.5 right-3.5 h-9 w-9"
             />
             <p className="truncate pr-12 text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
-              {directionTitle} · уровень {route!.baseLevel}
+              Твой путь · {directionTitle}
             </p>
             <div className="mt-1 flex items-end justify-between gap-3">
-              <h2 className="font-display pb-1 text-[34px] leading-[0.9] uppercase text-[#111111] sm:text-[40px]">
-                {currentWeekPlan?.isCheckpointWeek ? (
-                  <>
-                    Неделя {route!.currentWeek}
-                    <br />
-                    контроль
-                  </>
-                ) : (
-                  <>
-                    Неделя {route!.currentWeek}
-                    <br />
-                    из 12
-                  </>
+              <div>
+                <h2 className="font-display pb-1 text-[34px] leading-[0.9] uppercase text-[#111111] sm:text-[40px]">
+                  {!diagnosticSub ? (
+                    <>
+                      Зафиксируй
+                      <br />
+                      точку А
+                    </>
+                  ) : diagnosticSub.status === 'more_video_needed' ? (
+                    <>
+                      Нужно ещё
+                      <br />
+                      видео
+                    </>
+                  ) : (diagnosticSub.status === 'submitted' ||
+                      diagnosticSub.status === 'in_review') &&
+                    route!.isPreliminary ? (
+                    <>
+                      Точка А
+                      <br />
+                      на проверке
+                    </>
+                  ) : currentWeekPlan?.isCheckpointWeek ? (
+                    <>
+                      Неделя {currentWeekNum} из 4
+                      <br />
+                      контроль
+                    </>
+                  ) : (
+                    <>
+                      Неделя {currentWeekNum}
+                      <br />
+                      из 4
+                    </>
+                  )}
+                </h2>
+                {(!diagnosticSub ||
+                  diagnosticSub.status === 'more_video_needed' ||
+                  ((diagnosticSub.status === 'submitted' ||
+                    diagnosticSub.status === 'in_review') &&
+                    route!.isPreliminary)) && (
+                  <p className="mt-0.5 text-xs font-semibold text-[#111111]/80">
+                    {!diagnosticSub
+                      ? 'Ожидается видео точки А · предварительный план готов'
+                      : diagnosticSub.status === 'more_video_needed'
+                      ? 'Загрузи дополнительное видео для куратора'
+                      : 'Проверяется куратором · предварительный маршрут открыт'}
+                  </p>
                 )}
-              </h2>
+              </div>
               <span className="mb-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#111111] text-white">
                 <ArrowRight className="h-5 w-5" />
               </span>

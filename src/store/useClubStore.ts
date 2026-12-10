@@ -9,7 +9,7 @@ import {
   INITIAL_COMMUNITY_POSTS,
   SINGLE_TARIFF_LABEL,
 } from '../data/clubContent';
-import { LESSON_MAP, normalizeDirectionId } from '../data/lessons';
+import { CLUB_GOALS, LESSON_MAP, normalizeDanceStatus, normalizeDirectionId } from '../data/lessons';
 import {
   buildDancerLevelAssessment,
   DANCER_LEVELS,
@@ -172,10 +172,13 @@ function buildDemoReturningState(): MemberState {
 
   const route = generatePersonalRoute({
     directionId: 'artist',
+    primaryGoalId: 'casting',
+    primaryGoal: CLUB_GOALS[0].label,
+    selectedWishes: ['clean_choreo', 'stage_presence'],
     scores: initialScores,
     selectedLevel: levelAssessment.selected_level,
     cycleNumber: 1,
-    startedAt: '20 декабря 2026',
+    startedAt: '11 января 2027',
     currentWeek: 2,
     isPreliminary: false,
     curatorDiagnosticScores: confirmedScores,
@@ -183,27 +186,26 @@ function buildDemoReturningState(): MemberState {
   });
 
   const onboarding: OnboardingData = {
-    completedAt: '20 декабря 2026',
+    completedAt: '11 января 2027',
     memberName: DEMO_EXISTING_USER.firstName,
-    danceStatus: 'continuing',
+    danceStatus: 'continuing_dancer',
     directionId: 'artist',
+    secondaryDirectionId: 'choreographer',
+    primaryGoalId: 'casting',
+    primaryGoal: CLUB_GOALS[0].label,
     selectedGoals: [
-      'Подготовиться к кастингам и сольным съёмкам',
-      'Удерживать уверенный взгляд в камеру и подачу',
-      'Исполнять хореографию чисто одним дублем',
+      CLUB_GOALS[0].label,
+      CLUB_GOALS[3].label,
+      CLUB_GOALS[4].label,
     ],
     selectedQualities: [
-      'Пластика и текучесть',
-      'Сценическая подача',
-      'Музыкальность и акценты',
+      'Качественнее исполнять чужое хорео',
+      'Прокачать подачу',
     ],
-    selectedFeelings: [
-      'Уверенность перед камерой',
-      'Кайф и уверенность на сцене',
-    ],
+    selectedFeelings: [],
     initialScores,
     levelAssessment,
-    goal12Weeks: 'Подготовить качественное танцевальное видео для кастинга',
+    goal12Weeks: CLUB_GOALS[0].label,
     introVideoDeferred: false,
   };
 
@@ -368,35 +370,39 @@ function migrateLoadedState(parsed: MemberState): MemberState {
 
   if (next.onboarding) {
     const normalizedDir = normalizeDirectionId(next.onboarding.directionId);
-    if (!next.onboarding.levelAssessment) {
-      next.onboarding = {
-        ...next.onboarding,
-        directionId: normalizedDir,
-        levelAssessment: createFallbackAssessment(next.onboarding.initialScores),
-      };
-    } else if (next.onboarding.directionId !== normalizedDir) {
-      next.onboarding = {
-        ...next.onboarding,
-        directionId: normalizedDir,
-      };
-    }
+    const normalizedSecondary = next.onboarding.secondaryDirectionId
+      ? normalizeDirectionId(next.onboarding.secondaryDirectionId)
+      : next.onboarding.secondaryDirectionId;
+    const normalizedStatus = normalizeDanceStatus(next.onboarding.danceStatus) ?? 'continuing_dancer';
+    next.onboarding = {
+      ...next.onboarding,
+      directionId: normalizedDir,
+      secondaryDirectionId: normalizedSecondary,
+      danceStatus: normalizedStatus,
+      levelAssessment:
+        next.onboarding.levelAssessment ?? createFallbackAssessment(next.onboarding.initialScores),
+    };
   }
 
   if (next.route && next.onboarding) {
-    const needs3Plus1Upgrade =
+    const needsMonthlyUpgrade =
       !next.route.baseLevel ||
-      !Array.isArray(next.route.gapCompensatedSkills) ||
+      !Array.isArray(next.route.strongestSkills) ||
+      next.route.weeks.length !== 4 ||
       next.route.weeks?.[3]?.isCheckpointWeek !== true ||
       !next.route.methodologyStatus;
 
-    if (needs3Plus1Upgrade) {
+    if (needsMonthlyUpgrade) {
       next.route = generatePersonalRoute({
         directionId: next.onboarding.directionId,
+        primaryGoalId: next.onboarding.primaryGoalId,
+        primaryGoal: next.onboarding.primaryGoal ?? next.onboarding.goal12Weeks,
+        selectedWishes: next.onboarding.selectedQualities,
         scores: next.onboarding.initialScores,
         selectedLevel: next.onboarding.levelAssessment.selected_level,
         cycleNumber: next.route.cycleNumber,
         startedAt: next.route.startedAt,
-        currentWeek: next.route.currentWeek,
+        currentWeek: Math.min(4, Math.max(1, next.route.currentWeek || 1)),
         isPreliminary: next.route.isPreliminary,
         curatorDiagnosticScores: next.route.curatorDiagnosticScores,
         pointBScores: next.route.pointBScores,
@@ -649,12 +655,15 @@ export function useClubStore() {
     });
   }, []);
 
-  // Завершение онбординга и построение предварительного 12-недельного маршрута
+  // Завершение онбординга и построение предварительного месячного маршрута (ТЗ ред. 4)
   const completeOnboarding = useCallback(
     (params: {
       memberName?: string;
       danceStatus?: DanceStatus;
       directionId: DirectionId;
+      secondaryDirectionId?: DirectionId | null;
+      primaryGoalId?: string;
+      primaryGoal?: string;
       selectedGoals: string[];
       selectedQualities?: string[];
       selectedFeelings?: string[];
@@ -678,12 +687,16 @@ export function useClubStore() {
           createFallbackAssessment(params.initialScores, params.selectedLevel);
 
         const assignedCurator = CURATORS_BY_LEVEL[resolvedAssessment.selected_level];
+        const resolvedPrimaryGoal = params.primaryGoal || params.goal12Weeks;
         const route = generatePersonalRoute({
           directionId: params.directionId,
+          primaryGoalId: params.primaryGoalId,
+          primaryGoal: resolvedPrimaryGoal,
+          selectedWishes: params.selectedQualities,
           scores: params.initialScores,
           selectedLevel: resolvedAssessment.selected_level,
           cycleNumber: nextCycleNumber,
-          startedAt: nextCycleNumber === 1 ? '20 декабря 2026' : '16 марта 2027',
+          startedAt: '11 января 2027',
           currentWeek: 1,
           isPreliminary: true,
         });
@@ -692,14 +705,17 @@ export function useClubStore() {
         const onboarding: OnboardingData = {
           completedAt: formatNowRu(),
           memberName: cleanName || prev.user?.firstName,
-          danceStatus: params.danceStatus,
+          danceStatus: params.danceStatus ?? 'continuing_dancer',
           directionId: params.directionId,
+          secondaryDirectionId: params.secondaryDirectionId ?? null,
+          primaryGoalId: params.primaryGoalId,
+          primaryGoal: resolvedPrimaryGoal,
           selectedGoals: params.selectedGoals,
           selectedQualities: params.selectedQualities ?? [],
           selectedFeelings: params.selectedFeelings ?? [],
           initialScores: { ...params.initialScores },
           levelAssessment: resolvedAssessment,
-          goal12Weeks: params.goal12Weeks,
+          goal12Weeks: resolvedPrimaryGoal,
           introVideoDeferred: !params.introVideo,
         };
 
@@ -1003,7 +1019,7 @@ export function useClubStore() {
           } else if (
             target.weekNumber &&
             target.weekNumber === prev.route.currentWeek &&
-            prev.route.currentWeek < 12
+            prev.route.currentWeek < 4
           ) {
             nextRoute = {
               ...prev.route,
@@ -1067,11 +1083,14 @@ export function useClubStore() {
 
         const updatedRoute = generatePersonalRoute({
           directionId: prev.onboarding.directionId,
+          primaryGoalId: prev.onboarding.primaryGoalId,
+          primaryGoal: prev.onboarding.primaryGoal ?? prev.onboarding.goal12Weeks,
+          selectedWishes: prev.onboarding.selectedQualities,
           scores: effectiveScores,
           selectedLevel: prev.onboarding.levelAssessment.selected_level,
           cycleNumber: prev.route.cycleNumber,
           startedAt: prev.route.startedAt,
-          currentWeek: prev.route.currentWeek,
+          currentWeek: Math.min(4, Math.max(1, prev.route.currentWeek)),
           isPreliminary: false,
           curatorDiagnosticScores:
             params.diagnosticScores ?? prev.route.curatorDiagnosticScores,
@@ -1197,7 +1216,7 @@ export function useClubStore() {
         ...prev,
         route: {
           ...prev.route,
-          currentWeek: Math.max(1, Math.min(12, weekNumber)),
+          currentWeek: Math.max(1, Math.min(4, weekNumber)),
         },
       };
     });

@@ -5,8 +5,17 @@ import {
   DEFAULT_LEVEL_THRESHOLDS,
   evaluateDancerLevel,
 } from '../src/engine/levelEngine.ts';
-import { generatePersonalRoute, getBaseStarterLessons } from '../src/engine/routeEngine.ts';
-import { getGoalsForDirections } from '../src/data/lessons.ts';
+import {
+  calculatePriorityScores,
+  generatePersonalRoute,
+  getBaseStarterLessons,
+} from '../src/engine/routeEngine.ts';
+import {
+  CLUB_GOALS,
+  CLUB_WISHES,
+  DIRECTIONS,
+  getGoalsForDirections,
+} from '../src/data/lessons.ts';
 import { formatDurationSec, MAX_HOMEWORK_VIDEO_SECONDS } from '../src/utils/videoValidation.ts';
 
 function runTest(name: string, fn: () => void) {
@@ -161,60 +170,76 @@ runTest('Изменение порогов через конфигурацию �
   assert.equal(classifyAverageToLevel(9.0, customConfig), 3);
 });
 
-// 6. Влияние выбранного уровня ПРОФИ (3) + пробела по музыкальности (3 балла) на 12-недельный маршрут
-runTest('Уровень ПРОФИ (3) при музыкальности 3 балла компенсирует пробел и включает уроки музыкальности в приоритет', () => {
-  const route = generatePersonalRoute({
-    directionId: 'artist',
-    selectedLevel: 3,
-    scores: {
-      technique: 9,
-      musicality: 3,
-      plasticity: 8,
-      strength: 8,
-      expression: 9,
-      improvisation: 8,
-    },
+// 6. Проверка рабочей формулы приоритетов РМ (ТЗ ред. 4, стр. 9):
+// P = W * (1 + (10 - S) / 10) + B, где B = 0.5 один раз при связи хотя бы с одним пожеланием
+runTest('Рабочая формула приоритета P = W*(1+(10-S)/10)+B совпадает с эталонным расчётом из ТЗ и B не суммируется', () => {
+  const scores = {
+    technique: 6,
+    musicality: 3,
+    plasticity: 5,
+    strength: 4,
+    expression: 8,
+    improvisation: 2,
+  };
+
+  // Два пожелания оба связаны с Техникой (clean_choreo и clean_lines) -> B остаётся 0.5, не 1.0!
+  const res = calculatePriorityScores({
+    primaryGoalIdOrLabel: 'casting',
+    scores,
+    selectedWishes: ['clean_choreo', 'clean_lines', 'stage_presence'],
   });
 
-  assert.equal(route.baseLevel, 3);
-  assert.equal(route.prioritySkills[0], 'musicality');
-  assert.ok(route.gapCompensatedSkills.includes('musicality'));
-  assert.equal(route.recommendedLevels.technique, 3);
-  assert.ok(route.recommendedLevels.musicality <= 2);
-  assert.equal(route.weeks[0].focusSkillId, 'musicality');
+  assert.equal(res.scoresBySkill.technique, 4.7);
+  assert.equal(res.scoresBySkill.expression, 4.1);
+  assert.equal(res.scoresBySkill.musicality, 3.4);
+  assert.equal(res.scoresBySkill.plasticity, 2.25);
+  assert.equal(res.scoresBySkill.improvisation, 1.8);
+  assert.equal(res.scoresBySkill.strength, 1.6);
+
+  assert.deepEqual(res.orderedSkills, [
+    'technique',
+    'expression',
+    'musicality',
+    'plasticity',
+    'improvisation',
+    'strength',
+  ]);
 });
 
-// 7. Схема 3+1: первые 3 недели блока — по 2 урока в понедельник, 4-я неделя — контрольное задание (0 уроков)
-runTest('Схема 3+1: 6 уроков за блок (по 2 в ПН первые 3 недели) и контрольное задание на 4-й неделе', () => {
+// 7. Месячный маршрут: 4 недели (3 по 2 урока = 6 уникальных дисциплин + 4-я неделя контрольная)
+runTest('Месячный маршрут: 4 недели, 6 уникальных дисциплин (по 2 в ПН 1-3 нед.) и контроль на 4-й неделе', () => {
   const route = generatePersonalRoute({
     directionId: 'artist',
-    selectedLevel: 2,
+    primaryGoalId: 'casting',
+    selectedWishes: ['clean_choreo', 'stage_presence'],
     scores: {
-      technique: 4,
-      musicality: 5,
+      technique: 6,
+      musicality: 3,
       plasticity: 5,
       strength: 4,
-      expression: 6,
-      improvisation: 4,
+      expression: 8,
+      improvisation: 2,
     },
   });
 
-  for (const w of route.weeks) {
-    if (w.weekNumber % 4 === 0) {
-      assert.equal(w.isCheckpointWeek, true);
-      assert.equal(w.assignedLessonIds.length, 0);
-    } else {
-      assert.equal(w.isCheckpointWeek, false);
-      assert.equal(w.assignedLessonIds.length, 2);
-    }
-  }
+  assert.equal(route.weeks.length, 4);
+  assert.equal(route.weeks[0].isCheckpointWeek, false);
+  assert.equal(route.weeks[0].assignedLessonIds.length, 2);
+  assert.equal(route.weeks[1].isCheckpointWeek, false);
+  assert.equal(route.weeks[1].assignedLessonIds.length, 2);
+  assert.equal(route.weeks[2].isCheckpointWeek, false);
+  assert.equal(route.weeks[2].assignedLessonIds.length, 2);
+  assert.equal(route.weeks[3].isCheckpointWeek, true);
+  assert.equal(route.weeks[3].assignedLessonIds.length, 0);
 
-  const month1Lessons = route.weeks.slice(0, 4).reduce((s, w) => s + w.assignedLessonIds.length, 0);
-  const month2Lessons = route.weeks.slice(4, 8).reduce((s, w) => s + w.assignedLessonIds.length, 0);
-  const month3Lessons = route.weeks.slice(8, 12).reduce((s, w) => s + w.assignedLessonIds.length, 0);
-  assert.equal(month1Lessons, 6);
-  assert.equal(month2Lessons, 6);
-  assert.equal(month3Lessons, 6);
+  // Каждая из 6 дисциплин представлена ровно один раз; сложность по самооценке навыка
+  const weekSkills = route.weeks
+    .slice(0, 3)
+    .flatMap((w) => [w.focusSkillId, w.secondarySkillId]);
+  assert.equal(new Set(weekSkills).size, 6);
+  assert.equal(route.recommendedLevels.musicality, 1); // S=3 -> Уровень 1
+  assert.equal(route.recommendedLevels.technique, 2); // S=6 -> Уровень 2
+  assert.equal(route.recommendedLevels.expression, 3); // S=8 -> Уровень 3
   assert.equal(route.isPreliminary, true);
 
   const starter = getBaseStarterLessons();
@@ -222,16 +247,20 @@ runTest('Схема 3+1: 6 уроков за блок (по 2 в ПН первы
   assert.ok(starter.every((l) => l.level === 1));
 });
 
-// 8. Цели в онбординге зависят от выбранного направления
-runTest('Варианты целей в онбординге зависят от выбранного направления', () => {
+// 8. Справочники ТЗ ред. 4: 5 направлений (без организатора), 9 целей (7 маршрутных + 2 немаршрутных), 11 пожеланий
+runTest('Справочники ТЗ ред. 4: 5 направлений, 9 целей (2 немаршрутные), 11 пожеланий', () => {
+  assert.equal(DIRECTIONS.length, 5);
+  assert.equal(
+    DIRECTIONS.some((d) => (d.id as string) === 'organizer'),
+    false
+  );
+  assert.equal(CLUB_GOALS.length, 9);
+  assert.equal(CLUB_GOALS.filter((g) => g.isRoutable).length, 7);
+  assert.equal(CLUB_GOALS.filter((g) => !g.isRoutable).length, 2);
+  assert.equal(CLUB_WISHES.length, 11);
+
   const artistGoals = getGoalsForDirections(['artist']);
-  const freestyleGoals = getGoalsForDirections(['freestyler']);
-  const soulGoals = getGoalsForDirections(['soul_dance']);
-  assert.ok(artistGoals.length >= 4);
-  assert.ok(freestyleGoals.length >= 4);
-  assert.ok(soulGoals.length >= 4);
-  assert.notDeepEqual(artistGoals, freestyleGoals);
-  assert.notDeepEqual(artistGoals, soulGoals);
+  assert.equal(artistGoals.length, 9);
 });
 
 // 9. Форматирование и лимит длительности видео ДЗ
