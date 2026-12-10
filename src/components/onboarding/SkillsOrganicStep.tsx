@@ -154,7 +154,13 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
                     <p className="truncate text-[13px] font-extrabold leading-tight">
                       {skill.name}
                     </p>
-                    <p className="text-[11px] font-medium text-[#6F686C]">
+                    <p
+                      className={`text-[11px] ${
+                        idx === 0 && !isRated
+                          ? 'font-bold text-[#E91E78]'
+                          : 'font-medium text-[#6F686C]'
+                      }`}
+                    >
                       {getSkillScoreDescriptor(val)}
                     </p>
                   </div>
