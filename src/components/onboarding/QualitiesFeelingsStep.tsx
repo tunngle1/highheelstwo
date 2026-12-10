@@ -48,7 +48,8 @@ export const QualitiesFeelingsStep: React.FC<QualitiesFeelingsStepProps> = ({
         <div>
           <div className="flex items-baseline justify-between gap-2">
             <h1 className="font-display text-[30px] leading-[0.94] uppercase text-[#111111] sm:text-[34px]">
-              ЧТО ХОЧЕТСЯ ПРОКАЧАТЬ{' '}
+              ЧТО ХОЧЕТСЯ ПРОКАЧАТЬ
+              <br />
               <span className="text-[#E91E78]">В СВОЁМ ТАНЦЕ?</span>
             </h1>
             <span className="shrink-0 text-xs font-extrabold text-[#E91E78] tabular-nums">

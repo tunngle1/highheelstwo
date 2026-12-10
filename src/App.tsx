@@ -420,33 +420,33 @@ export default function App() {
                     setMenuOpen(false);
                     setShowOnboardingPreview(true);
                   }}
-                  className="flex min-h-[46px] w-full items-center gap-3 rounded-xl bg-[#FCD6E7]/65 px-3.5 text-sm font-bold text-[#111111] hover:bg-[#FCD6E7]"
+                  className="flex min-h-[46px] w-full items-center gap-3 rounded-xl bg-[#FCD6E7]/65 px-3.5 py-2 text-left text-sm font-bold leading-snug text-[#111111] hover:bg-[#FCD6E7]"
                 >
-                  <Sparkles className="h-4 w-4 text-[#E91E78]" />
+                  <Sparkles className="h-4 w-4 shrink-0 text-[#E91E78]" />
                   <span>Пройти анкету заново</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleNavigate('route')}
-                  className="flex min-h-[46px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-bold text-[#111111] hover:bg-white"
+                  className="flex min-h-[46px] w-full items-center gap-3 rounded-xl px-3.5 py-2 text-left text-sm font-bold leading-snug text-[#111111] hover:bg-white"
                 >
-                  <TrendingUp className="h-4 w-4 text-[#E91E78]" />
+                  <TrendingUp className="h-4 w-4 shrink-0 text-[#E91E78]" />
                   <span>Мой путь</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleNavigate('lessons')}
-                  className="flex min-h-[46px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-bold text-[#111111] hover:bg-white"
+                  className="flex min-h-[46px] w-full items-center gap-3 rounded-xl px-3.5 py-2 text-left text-sm font-bold leading-snug text-[#111111] hover:bg-white"
                 >
-                  <PlayCircle className="h-4 w-4 text-[#E91E78]" />
+                  <PlayCircle className="h-4 w-4 shrink-0 text-[#E91E78]" />
                   <span>Уроки и рутины</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => openCurator('chat')}
-                  className="flex min-h-[46px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-bold text-[#111111] hover:bg-white"
+                  className="flex min-h-[46px] w-full items-center gap-3 rounded-xl px-3.5 py-2 text-left text-sm font-bold leading-snug text-[#111111] hover:bg-white"
                 >
-                  <MessageCircle className="h-4 w-4 text-[#E91E78]" />
+                  <MessageCircle className="h-4 w-4 shrink-0 text-[#E91E78]" />
                   <span>Чат с куратором ({state.user.curatorName})</span>
                 </button>
 
@@ -455,17 +455,17 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => openCurator('studio')}
-                      className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 text-xs font-bold text-[#111111] hover:bg-white"
+                      className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 py-2 text-left text-xs font-bold leading-snug text-[#111111] hover:bg-white"
                     >
-                      <SlidersHorizontal className="h-4 w-4 text-[#E91E78]" />
+                      <SlidersHorizontal className="h-4 w-4 shrink-0 text-[#E91E78]" />
                       <span>Кабинет куратора</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => openCurator('stats')}
-                      className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 text-xs font-bold text-[#111111] hover:bg-white"
+                      className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 py-2 text-left text-xs font-bold leading-snug text-[#111111] hover:bg-white"
                     >
-                      <BarChart3 className="h-4 w-4 text-[#E91E78]" />
+                      <BarChart3 className="h-4 w-4 shrink-0 text-[#E91E78]" />
                       <span>Аналитика PM</span>
                     </button>
                   </div>

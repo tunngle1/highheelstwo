@@ -154,34 +154,22 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
                     <p className="truncate text-[13px] font-extrabold leading-tight">
                       {skill.name}
                     </p>
-                    <p
-                      className={`text-[11px] ${
-                        showSpringDemo
-                          ? 'font-bold text-[#E91E78]'
-                          : 'font-medium text-[#6F686C]'
-                      }`}
-                    >
+                    <p className="text-[11px] font-medium text-[#6F686C]">
                       {getSkillScoreDescriptor(val)}
                     </p>
                   </div>
                 </div>
 
-                {showSpringDemo ? (
-                  <span className="hhc-nudge-right shrink-0 rounded-full bg-[#FCD6E7] px-2.5 py-1 text-[10.5px] font-extrabold text-[#E91E78] whitespace-nowrap">
-                    Потяни →
+                <div className="flex shrink-0 items-baseline gap-0.5 tabular-nums">
+                  <span
+                    className={`text-[19px] font-extrabold leading-none ${
+                      isRated ? 'text-[#E91E78]' : 'text-[#6F686C]/45'
+                    }`}
+                  >
+                    {isRated ? val : '—'}
                   </span>
-                ) : (
-                  <div className="flex shrink-0 items-baseline gap-0.5 tabular-nums">
-                    <span
-                      className={`text-[19px] font-extrabold leading-none ${
-                        isRated ? 'text-[#E91E78]' : 'text-[#6F686C]/45'
-                      }`}
-                    >
-                      {isRated ? val : '—'}
-                    </span>
-                    <span className="text-[11px] font-bold text-[#6F686C]">/10</span>
-                  </div>
-                )}
+                  <span className="text-[11px] font-bold text-[#6F686C]">/10</span>
+                </div>
               </div>
 
               <div className="mt-1.5 flex items-center gap-2.5">

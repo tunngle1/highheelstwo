@@ -108,7 +108,7 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
                   Это может быть исполнение своего или чужого хорео с недавней тренировки. Если
                   есть кусочек импровизации — супер!
                 </p>
-                <p className="rounded-2xl border border-white/12 bg-white/8 px-3.5 py-2.5">
+                <p>
                   Не нужно искать самое идеальное видео. Нам важно увидеть твою актуальную
                   танцевальную форму, чтобы понимать, над чем работать и отслеживать твой рост.
                 </p>

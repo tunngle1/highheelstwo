@@ -55,6 +55,10 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
       selectedGoalIds.includes(primaryGoalId) &&
       CLUB_GOALS.find((g) => g.id === primaryGoalId)?.isRoutable
   );
+  const orderedSelectedIds = React.useMemo(() => {
+    if (!primaryGoalId || !selectedGoalIds.includes(primaryGoalId)) return selectedGoalIds;
+    return [primaryGoalId, ...selectedGoalIds.filter((id) => id !== primaryGoalId)];
+  }, [selectedGoalIds, primaryGoalId]);
   const canProceed = selectedGoalIds.length > 0 && hasValidPrimary;
 
   return (
@@ -95,6 +99,7 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
           {orderedGoals.map((goal) => {
             const isSelected = selectedGoalIds.includes(goal.id);
             const isPrimary = isSelected && primaryGoalId === goal.id && goal.isRoutable;
+            const orderNumber = isSelected ? orderedSelectedIds.indexOf(goal.id) + 1 : null;
             const isDisabled = !isSelected && limitReached;
 
             return (
@@ -123,17 +128,11 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
                     <span className="block text-xs font-extrabold leading-snug sm:text-sm">
                       {goal.label}
                     </span>
-                    {isSelected && (
+                    {isSelected && orderNumber !== null && (
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {isPrimary ? (
-                          <StickerPill variant="hot" size="xs">
-                            ОСНОВНАЯ
-                          </StickerPill>
-                        ) : !goal.isRoutable ? (
-                          <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-[10px] font-bold text-[#6F686C]">
-                            Доп. контекст
-                          </span>
-                        ) : null}
+                        <StickerPill variant={isPrimary ? 'hot' : 'pink'} size="xs">
+                          {isPrimary ? `${orderNumber} · ОСНОВНАЯ` : `${orderNumber}`}
+                        </StickerPill>
                       </div>
                     )}
                   </div>
