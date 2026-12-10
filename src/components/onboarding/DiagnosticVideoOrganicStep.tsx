@@ -102,13 +102,13 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
                 ДАВАЙ ЗАФИКСИРУЕМ{' '}
                 <span className="text-[#FCD6E7]">ТВОЮ ТОЧКУ А</span>
               </h1>
-              <div className="mt-2.5 space-y-2 text-xs leading-relaxed text-white/85">
+              <div className="mt-2.5 space-y-2 text-xs leading-relaxed text-white/90">
                 <p>Поделись видео, которое отражает твой танец сейчас.</p>
                 <p>
                   Это может быть исполнение своего или чужого хорео с недавней тренировки. Если
                   есть кусочек импровизации — супер!
                 </p>
-                <p className="text-white/70">
+                <p className="rounded-2xl border border-white/12 bg-white/8 px-3.5 py-2.5">
                   Не нужно искать самое идеальное видео. Нам важно увидеть твою актуальную
                   танцевальную форму, чтобы понимать, над чем работать и отслеживать твой рост.
                 </p>

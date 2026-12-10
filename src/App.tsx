@@ -5,6 +5,7 @@ import {
   Menu,
   MessageCircle,
   PlayCircle,
+  RotateCcw,
   SlidersHorizontal,
   Sparkles,
   TrendingUp,
@@ -69,6 +70,7 @@ export default function App() {
     addPostComment,
     createCommunityPost,
     finishCurrentCycleAndStartNew,
+    resetAllMemberData,
   } = useClubStore();
 
   const isStaffMode = useMemo(
@@ -82,6 +84,7 @@ export default function App() {
   const [curatorOpen, setCuratorOpen] = useState(false);
   const [curatorMode, setCuratorMode] = useState<'chat' | 'studio' | 'stats'>('chat');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   const [showOnboardingPreview, setShowOnboardingPreview] = useState(false);
 
   const assignedWeekMap = useMemo(() => getAssignedLessonWeekMap(state.route), [state.route]);
@@ -105,6 +108,7 @@ export default function App() {
         setCuratorOpen(false);
       } else if (menuOpen) {
         setMenuOpen(false);
+        setConfirmReset(false);
       }
     };
 
@@ -376,7 +380,10 @@ export default function App() {
         >
           <button
             type="button"
-            onClick={() => setMenuOpen(false)}
+            onClick={() => {
+              setMenuOpen(false);
+              setConfirmReset(false);
+            }}
             className="flex-1"
             aria-label="Закрыть меню"
           />
@@ -395,7 +402,10 @@ export default function App() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setMenuOpen(false)}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setConfirmReset(false);
+                  }}
                   className="flex h-9 w-9 items-center justify-center rounded-full bg-white border border-[#EAE3E6] text-[#111111]"
                   aria-label="Закрыть меню"
                 >
@@ -463,7 +473,48 @@ export default function App() {
               </div>
             </div>
 
-            <div className="border-t border-[#EAE3E6] pt-4">
+            <div className="space-y-3 border-t border-[#EAE3E6] pt-4">
+              {!confirmReset ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(true)}
+                  className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[#EAE3E6] bg-white px-3 text-xs font-bold text-[#6F686C] transition-colors hover:border-[#D94343]/40 hover:text-[#D94343]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Сбросить всё (как первый вход)</span>
+                </button>
+              ) : (
+                <div className="space-y-2 rounded-xl border border-[#D94343]/30 bg-[#D94343]/8 p-3">
+                  <p className="text-[11px] font-bold text-[#111111]">
+                    Сбросить анкету и прогресс?
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetAllMemberData();
+                        setConfirmReset(false);
+                        setMenuOpen(false);
+                        setShowOnboardingPreview(false);
+                        setSelectedLessonId(null);
+                        setCuratorOpen(false);
+                        setActiveTab('home');
+                      }}
+                      className="min-h-[34px] flex-1 rounded-full bg-[#D94343] px-3 text-[11px] font-extrabold text-white"
+                    >
+                      Да, сбросить
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmReset(false)}
+                      className="min-h-[34px] rounded-full border border-[#EAE3E6] bg-white px-3 text-[11px] font-bold text-[#6F686C]"
+                    >
+                      Отмена
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="px-2 text-xs text-[#6F686C]">
                 <p className="font-bold text-[#111111]">
                   {state.user.firstName} ({state.user.username})

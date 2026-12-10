@@ -1349,6 +1349,22 @@ export function useClubStore() {
     }));
   }, []);
 
+  // Полный сброс всех данных участницы к состоянию «первого входа»
+  const resetAllMemberData = useCallback(() => {
+    setState((prev) => {
+      if (!prev.user) return prev;
+      try {
+        localStorage.removeItem(`hhc_onboarding_draft_v4_${prev.user.telegramId}`);
+        localStorage.removeItem(`hhc_onboarding_draft_v2_${prev.user.telegramId}`);
+      } catch {
+        // ignore storage errors
+      }
+      const fresh = buildEmptyMemberState(prev.user);
+      saveState(fresh);
+      return fresh;
+    });
+  }, []);
+
   return {
     state,
     loginAsReturningMember,
@@ -1374,5 +1390,6 @@ export function useClubStore() {
     createCommunityPost,
     finishCurrentCycleAndStartNew,
     resetOnboardingForPreview,
+    resetAllMemberData,
   };
 }

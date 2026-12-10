@@ -24,7 +24,7 @@ const SKILL_ICONS: Record<SkillId, React.ComponentType<{ className?: string }>> 
 };
 
 function getSkillScoreDescriptor(val: number | null): string {
-  if (val === null) return 'Проведи по шкале от 0 до 10';
+  if (val === null) return 'Потяни ползунок от 0 до 10';
   if (val === 0) return '0 — совсем нет опыта';
   if (val <= 3) return `${val} — база (начальный этап)`;
   if (val <= 6) return `${val} — уверенный уровень`;
@@ -67,6 +67,7 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
   onCancel,
 }) => {
   const skillRefs = useRef<Partial<Record<SkillId, HTMLDivElement | null>>>({});
+  const firstUnratedId = SKILLS.find((s) => draftScores[s.id] === null)?.id ?? null;
 
   const scrollToNextUnrated = () => {
     const nextSkill = SKILLS.find((s) => draftScores[s.id] === null);
@@ -123,6 +124,7 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
           const Icon = SKILL_ICONS[skill.id];
           const val = draftScores[skill.id];
           const isRated = val !== null;
+          const isFirstUnrated = skill.id === firstUnratedId;
           const sliderValue = val ?? 0;
 
           return (
@@ -134,6 +136,8 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
               className={`rounded-[18px] border px-3.5 py-2 transition-colors ${
                 isRated
                   ? 'border-[#E91E78]/45 bg-[#FCD6E7]/35 text-[#111111]'
+                  : isFirstUnrated
+                  ? 'border-[#E91E78]/55 bg-white text-[#111111] shadow-club-card'
                   : 'border-[#EAE3E6] bg-white text-[#111111]'
               }`}
             >
@@ -150,22 +154,32 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
                     <p className="truncate text-[13px] font-extrabold leading-tight">
                       {skill.name}
                     </p>
-                    <p className="text-[11px] font-medium text-[#6F686C]">
+                    <p
+                      className={`text-[11px] ${
+                        isRated ? 'font-medium text-[#6F686C]' : 'font-bold text-[#E91E78]'
+                      }`}
+                    >
                       {getSkillScoreDescriptor(val)}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-baseline gap-0.5 tabular-nums">
-                  <span
-                    className={`text-[19px] font-extrabold leading-none ${
-                      isRated ? 'text-[#E91E78]' : 'text-[#6F686C]/45'
-                    }`}
-                  >
-                    {isRated ? val : '—'}
+                {isFirstUnrated ? (
+                  <span className="hhc-nudge-right shrink-0 rounded-full bg-[#FCD6E7] px-2.5 py-1 text-[10.5px] font-extrabold text-[#E91E78] whitespace-nowrap">
+                    Потяни →
                   </span>
-                  <span className="text-[11px] font-bold text-[#6F686C]">/10</span>
-                </div>
+                ) : (
+                  <div className="flex shrink-0 items-baseline gap-0.5 tabular-nums">
+                    <span
+                      className={`text-[19px] font-extrabold leading-none ${
+                        isRated ? 'text-[#E91E78]' : 'text-[#6F686C]/45'
+                      }`}
+                    >
+                      {isRated ? val : '—'}
+                    </span>
+                    <span className="text-[11px] font-bold text-[#6F686C]">/10</span>
+                  </div>
+                )}
               </div>
 
               <div className="mt-1.5 flex items-center gap-2.5">
@@ -186,7 +200,12 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
                   onPointerUp={(e) =>
                     onRateSkill(skill.id, Number((e.target as HTMLInputElement).value))
                   }
-                  className="club-slider flex-1"
+                  style={{
+                    background: isRated
+                      ? `linear-gradient(to right, #E91E78 0%, #E91E78 ${sliderValue * 10}%, #EAE3E6 ${sliderValue * 10}%, #EAE3E6 100%)`
+                      : 'linear-gradient(to right, #FCD6E7 0%, #F7B7D4 40%, #EAE3E6 100%)',
+                  }}
+                  className={`club-slider flex-1 ${!isRated ? 'club-slider-unrated' : ''}`}
                   aria-label={`Оценка навыка ${skill.name} от 0 до 10`}
                 />
                 <button

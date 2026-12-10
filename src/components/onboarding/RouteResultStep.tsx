@@ -1,9 +1,9 @@
-import React from 'react';
-import { motion } from 'motion/react';
-import { ArrowRight, Calendar } from 'lucide-react';
+import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { ArrowRight, ChevronDown } from 'lucide-react';
 import { DIRECTIONS, LESSON_MAP, SKILL_MAP } from '../../data/lessons';
 import { PersonalRoute } from '../../types/club';
-import { SparkleCluster, StickerPill } from '../EditorialAccents';
+import { StickerPill } from '../EditorialAccents';
 import { OrganicScreenShell, OrganicStepHeader } from './OrganicDesignKit';
 
 interface RouteResultStepProps {
@@ -35,6 +35,8 @@ export const RouteResultStep: React.FC<RouteResultStepProps> = ({
   onBack,
   onCancel,
 }) => {
+  const [planExpanded, setPlanExpanded] = useState(false);
+
   const primaryDirTitle =
     DIRECTIONS.find((d) => d.id === directionId)?.title ?? 'Артист';
 
@@ -62,10 +64,6 @@ export const RouteResultStep: React.FC<RouteResultStepProps> = ({
       <div className="relative z-10 flex-1 space-y-3.5 overflow-y-auto overscroll-y-contain px-5 pt-3 pb-3">
         {/* Заголовок с розовой лентой */}
         <div className="hhc-tape relative -rotate-[0.7deg] p-4 sm:p-5">
-          <SparkleCluster
-            variant="pink"
-            className="pointer-events-none absolute top-2.5 right-3 h-8 w-8"
-          />
           <StickerPill variant="pink" size="xs">
             Предварительный маршрут
           </StickerPill>
@@ -121,86 +119,117 @@ export const RouteResultStep: React.FC<RouteResultStepProps> = ({
           </div>
         </div>
 
-        {/* ПЛАН НА МЕСЯЦ (4 недели, 6 уникальных дисциплин) */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between px-0.5">
-            <h2 className="font-display text-[22px] leading-none uppercase text-[#111111]">
-              ТВОЙ ПЛАН НА МЕСЯЦ
-            </h2>
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#6F686C]">
-              <Calendar className="h-3.5 w-3.5 text-[#E91E78]" />
-              <span>6 уроков · 4 недели</span>
+        {/* Сворачиваемый ПЛАН НА МЕСЯЦ (4 недели, 6 уникальных дисциплин) */}
+        <div className="overflow-hidden rounded-[18px] border border-[#EAE3E6] bg-white shadow-club-card">
+          <button
+            type="button"
+            aria-expanded={planExpanded}
+            onClick={() => setPlanExpanded((v) => !v)}
+            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-[#FAF8F6]"
+          >
+            <div className="min-w-0">
+              <h2 className="font-display text-[20px] leading-none uppercase text-[#111111]">
+                ТВОЙ ПЛАН НА МЕСЯЦ
+              </h2>
+              <p className="mt-1 text-[11px] font-medium text-[#6F686C]">
+                4 недели · 6 уроков · по 2 в понедельник
+              </p>
+            </div>
+            <span className="flex shrink-0 items-center gap-1.5">
+              <span className="rounded-full bg-[#FCD6E7] px-2.5 py-1 text-[11px] font-extrabold text-[#111111]">
+                {planExpanded ? 'Свернуть' : 'Показать'}
+              </span>
+              <ChevronDown
+                className={`h-4 w-4 text-[#111111] transition-transform duration-200 ${
+                  planExpanded ? 'rotate-180' : ''
+                }`}
+              />
             </span>
-          </div>
+          </button>
 
-          <div className="space-y-2">
-            {previewRoute.weeks.map((week) => {
-              const lessonA = week.assignedLessonIds[0]
-                ? LESSON_MAP[week.assignedLessonIds[0]]
-                : null;
-              const lessonB = week.assignedLessonIds[1]
-                ? LESSON_MAP[week.assignedLessonIds[1]]
-                : null;
+          <AnimatePresence initial={false}>
+            {planExpanded && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.22 }}
+                className="overflow-hidden border-t border-[#EAE3E6]"
+              >
+                <div className="space-y-2 bg-[#FAF8F6]/70 p-3.5">
+                  {previewRoute.weeks.map((week) => {
+                    const lessonA = week.assignedLessonIds[0]
+                      ? LESSON_MAP[week.assignedLessonIds[0]]
+                      : null;
+                    const lessonB = week.assignedLessonIds[1]
+                      ? LESSON_MAP[week.assignedLessonIds[1]]
+                      : null;
 
-              if (week.isCheckpointWeek) {
-                return (
-                  <div
-                    key={week.weekNumber}
-                    className="rounded-[16px] border border-[#E91E78]/35 bg-[#FCD6E7]/45 p-3.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-extrabold text-[#E91E78] uppercase">
-                        НЕДЕЛЯ {week.weekNumber}
-                      </span>
-                      <span className="text-[11px] font-bold text-[#6F686C]">
-                        {week.unlockDateLabel}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs font-extrabold text-[#111111]">
-                      Смотрим твой прогресс
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-[#111111]/75">
-                      Контрольная неделя: сравнение Точки А и Точки Б, обратная связь от куратора.
-                    </p>
-                  </div>
-                );
-              }
-
-              return (
-                <div
-                  key={week.weekNumber}
-                  className="rounded-[16px] border border-[#EAE3E6] bg-white p-3.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-extrabold text-[#E91E78] uppercase">
-                      НЕДЕЛЯ {week.weekNumber} · {SKILL_MAP[week.focusSkillId].shortName} +{' '}
-                      {SKILL_MAP[week.secondarySkillId].shortName}
-                    </span>
-                    <span className="text-[11px] font-bold text-[#6F686C]">
-                      {week.unlockDateLabel}
-                    </span>
-                  </div>
-
-                  <div className="mt-2 space-y-1.5">
-                    {[lessonA, lessonB].map(
-                      (les) =>
-                        les && (
-                          <div
-                            key={les.id}
-                            className="rounded-xl bg-[#FAF8F6] px-2.5 py-2 text-[11px]"
-                          >
-                            <p className="font-extrabold text-[#111111]">
-                              {SKILL_MAP[les.skillId].name}: {les.title}
-                            </p>
-                            <p className="mt-0.5 line-clamp-1 text-[#6F686C]">{les.subtitle}</p>
+                    if (week.isCheckpointWeek) {
+                      return (
+                        <div
+                          key={week.weekNumber}
+                          className="rounded-[16px] border border-[#E91E78]/35 bg-[#FCD6E7]/45 p-3.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold text-[#E91E78] uppercase">
+                              НЕДЕЛЯ {week.weekNumber}
+                            </span>
+                            <span className="text-[11px] font-bold text-[#6F686C]">
+                              {week.unlockDateLabel}
+                            </span>
                           </div>
-                        )
-                    )}
-                  </div>
+                          <p className="mt-1 text-xs font-extrabold text-[#111111]">
+                            Смотрим твой прогресс
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[#111111]/75">
+                            Контрольная неделя: сравнение Точки А и Точки Б, обратная связь от
+                            куратора.
+                          </p>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div
+                        key={week.weekNumber}
+                        className="rounded-[16px] border border-[#EAE3E6] bg-white p-3.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-extrabold text-[#E91E78] uppercase">
+                            НЕДЕЛЯ {week.weekNumber} · {SKILL_MAP[week.focusSkillId].shortName} +{' '}
+                            {SKILL_MAP[week.secondarySkillId].shortName}
+                          </span>
+                          <span className="text-[11px] font-bold text-[#6F686C]">
+                            {week.unlockDateLabel}
+                          </span>
+                        </div>
+
+                        <div className="mt-2 space-y-1.5">
+                          {[lessonA, lessonB].map(
+                            (les) =>
+                              les && (
+                                <div
+                                  key={les.id}
+                                  className="rounded-xl bg-[#FAF8F6] px-2.5 py-2 text-[11px]"
+                                >
+                                  <p className="font-extrabold text-[#111111]">
+                                    {SKILL_MAP[les.skillId].name}: {les.title}
+                                  </p>
+                                  <p className="mt-0.5 line-clamp-1 text-[#6F686C]">
+                                    {les.subtitle}
+                                  </p>
+                                </div>
+                              )
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
-          </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         <p className="rounded-[14px] border border-[#EAE3E6] bg-white px-3.5 py-2.5 text-xs leading-relaxed text-[#6F686C]">

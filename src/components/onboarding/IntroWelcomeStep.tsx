@@ -1,11 +1,11 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { ArrowRight } from 'lucide-react';
-import { SparkleCluster, StickerPill } from '../EditorialAccents';
+import { SparkleCluster } from '../EditorialAccents';
 import { OrganicScreenShell, OrganicStepHeader } from './OrganicDesignKit';
 
 interface IntroWelcomeStepProps {
-  cycleNumber: number;
+  cycleNumber?: number;
   canCancel?: boolean;
   onCancel?: () => void;
   onStart: () => void;
@@ -15,7 +15,6 @@ interface IntroWelcomeStepProps {
  * ЭКРАН 1 (1/8): Приветствие («БУДЕМ РАСТИ ВМЕСТЕ?»)
  */
 export const IntroWelcomeStep: React.FC<IntroWelcomeStepProps> = ({
-  cycleNumber,
   canCancel,
   onCancel,
   onStart,
@@ -53,10 +52,7 @@ export const IntroWelcomeStep: React.FC<IntroWelcomeStepProps> = ({
             className="pointer-events-none absolute top-3.5 right-3.5 h-10 w-10"
           />
           <div className="absolute inset-x-0 bottom-0 p-4">
-            <StickerPill variant="pink" size="xs" tilt="left">
-              НАБОР #{cycleNumber} · 4 НЕДЕЛИ
-            </StickerPill>
-            <p className="font-display mt-2 text-[28px] leading-[0.88] uppercase text-white">
+            <p className="font-display text-[28px] leading-[0.88] uppercase text-white">
               HIGH HEELS <span className="text-[#FCD6E7]">CLUB</span>
             </p>
           </div>
