@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   ArrowDown,
@@ -67,7 +67,7 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
   onCancel,
 }) => {
   const skillRefs = useRef<Partial<Record<SkillId, HTMLDivElement | null>>>({});
-  const firstUnratedId = SKILLS.find((s) => draftScores[s.id] === null)?.id ?? null;
+  const [interactedFirst, setInteractedFirst] = useState(false);
 
   const scrollToNextUnrated = () => {
     const nextSkill = SKILLS.find((s) => draftScores[s.id] === null);
@@ -120,11 +120,11 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
       </div>
 
       <div className="relative z-10 flex-1 space-y-2 overflow-y-auto overscroll-y-contain px-5 py-2">
-        {SKILLS.map((skill) => {
+        {SKILLS.map((skill, idx) => {
           const Icon = SKILL_ICONS[skill.id];
           const val = draftScores[skill.id];
           const isRated = val !== null;
-          const isFirstUnrated = skill.id === firstUnratedId;
+          const showSpringDemo = idx === 0 && !isRated && !interactedFirst;
           const sliderValue = val ?? 0;
 
           return (
@@ -136,7 +136,7 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
               className={`rounded-[18px] border px-3.5 py-2 transition-colors ${
                 isRated
                   ? 'border-[#E91E78]/45 bg-[#FCD6E7]/35 text-[#111111]'
-                  : isFirstUnrated
+                  : showSpringDemo
                   ? 'border-[#E91E78]/55 bg-white text-[#111111] shadow-club-card'
                   : 'border-[#EAE3E6] bg-white text-[#111111]'
               }`}
@@ -156,7 +156,9 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
                     </p>
                     <p
                       className={`text-[11px] ${
-                        isRated ? 'font-medium text-[#6F686C]' : 'font-bold text-[#E91E78]'
+                        showSpringDemo
+                          ? 'font-bold text-[#E91E78]'
+                          : 'font-medium text-[#6F686C]'
                       }`}
                     >
                       {getSkillScoreDescriptor(val)}
@@ -164,7 +166,7 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
                   </div>
                 </div>
 
-                {isFirstUnrated ? (
+                {showSpringDemo ? (
                   <span className="hhc-nudge-right shrink-0 rounded-full bg-[#FCD6E7] px-2.5 py-1 text-[10.5px] font-extrabold text-[#E91E78] whitespace-nowrap">
                     Потяни →
                   </span>
@@ -185,39 +187,71 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
               <div className="mt-1.5 flex items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={() => onRateSkill(skill.id, 0)}
+                  onClick={() => {
+                    if (idx === 0) setInteractedFirst(true);
+                    onRateSkill(skill.id, 0);
+                  }}
                   className="text-[11px] font-bold text-[#6F686C] tabular-nums hover:text-[#E91E78]"
                 >
                   0
                 </button>
-                <input
-                  type="range"
-                  min={0}
-                  max={10}
-                  step={1}
-                  value={sliderValue}
-                  onChange={(e) => onRateSkill(skill.id, Number(e.target.value))}
-                  onPointerUp={(e) =>
-                    onRateSkill(skill.id, Number((e.target as HTMLInputElement).value))
-                  }
-                  style={{
-                    background: isRated
-                      ? `linear-gradient(to right, #E91E78 0%, #E91E78 ${sliderValue * 10}%, #EAE3E6 ${sliderValue * 10}%, #EAE3E6 100%)`
-                      : 'linear-gradient(to right, #FCD6E7 0%, #F7B7D4 40%, #EAE3E6 100%)',
-                  }}
-                  className={`club-slider flex-1 ${!isRated ? 'club-slider-unrated' : ''}`}
-                  aria-label={`Оценка навыка ${skill.name} от 0 до 10`}
-                />
+                <div className="relative flex flex-1 items-center">
+                  {showSpringDemo && (
+                    <div className="pointer-events-none absolute inset-0 flex items-center">
+                      <div className="h-[6px] w-full overflow-hidden rounded-full bg-[#EAE3E6]">
+                        <div className="hhc-spring-fill h-full rounded-full bg-[#E91E78]" />
+                      </div>
+                      <div className="pointer-events-none absolute inset-y-0 right-[13px] left-[13px]">
+                        <span className="hhc-spring-thumb absolute top-1/2 h-[26px] w-[26px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-[#E91E78] bg-[#111111] shadow-[0_0_0_4px_rgba(233,30,120,0.2)]" />
+                      </div>
+                    </div>
+                  )}
+                  <input
+                    type="range"
+                    min={0}
+                    max={10}
+                    step={1}
+                    value={sliderValue}
+                    onPointerDown={() => {
+                      if (idx === 0) setInteractedFirst(true);
+                    }}
+                    onTouchStart={() => {
+                      if (idx === 0) setInteractedFirst(true);
+                    }}
+                    onChange={(e) => {
+                      if (idx === 0) setInteractedFirst(true);
+                      onRateSkill(skill.id, Number(e.target.value));
+                    }}
+                    onPointerUp={(e) =>
+                      onRateSkill(skill.id, Number((e.target as HTMLInputElement).value))
+                    }
+                    style={{
+                      background: isRated
+                        ? `linear-gradient(to right, #E91E78 0%, #E91E78 ${sliderValue * 10}%, #EAE3E6 ${sliderValue * 10}%, #EAE3E6 100%)`
+                        : '#EAE3E6',
+                    }}
+                    className={`club-slider relative z-10 w-full ${
+                      showSpringDemo ? 'opacity-0' : ''
+                    }`}
+                    aria-label={`Оценка навыка ${skill.name} от 0 до 10`}
+                  />
+                </div>
                 <button
                   type="button"
-                  onClick={() => onRateSkill(skill.id, 5)}
+                  onClick={() => {
+                    if (idx === 0) setInteractedFirst(true);
+                    onRateSkill(skill.id, 5);
+                  }}
                   className="text-[11px] font-bold text-[#6F686C] tabular-nums hover:text-[#E91E78]"
                 >
                   5
                 </button>
                 <button
                   type="button"
-                  onClick={() => onRateSkill(skill.id, 10)}
+                  onClick={() => {
+                    if (idx === 0) setInteractedFirst(true);
+                    onRateSkill(skill.id, 10);
+                  }}
                   className="text-[11px] font-bold text-[#6F686C] tabular-nums hover:text-[#E91E78]"
                 >
                   10
