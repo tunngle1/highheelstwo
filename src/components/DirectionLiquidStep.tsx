@@ -4,7 +4,7 @@ import { ArrowRight, Check } from 'lucide-react';
 import { DIRECTIONS } from '../data/lessons';
 import { DirectionId } from '../types/club';
 import { hapticSelection } from '../utils/haptics';
-import { SparkleGlint, StickerPill } from './EditorialAccents';
+import { PrintStar, StickerPill } from './EditorialAccents';
 import { OrganicScreenShell, OrganicStepHeader } from './onboarding/OrganicDesignKit';
 
 interface DirectionLiquidStepProps {
@@ -60,7 +60,10 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
               Выбери до двух направлений ({selectedDirections.length}/2).
             </p>
           </div>
-          <SparkleGlint variant="pink" className="mt-1 h-7 w-7 shrink-0" />
+          <PrintStar
+            variant="zebra-pink-center"
+            className="mt-0.5 h-9 w-9 shrink-0 rotate-6"
+          />
         </div>
 
         {/* 5 направлений: одно основное, одно дополнительное */}

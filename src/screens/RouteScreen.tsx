@@ -2,8 +2,6 @@ import React, { useState } from 'react';
 import {
   ArrowRight,
   CalendarClock,
-  Check,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
   Film,
@@ -13,7 +11,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { PrintStar, SparkleGlint, StickerPill } from '../components/EditorialAccents';
+import { PrintStar, StickerPill } from '../components/EditorialAccents';
 import { getStatusLabel } from '../components/LessonDetailModal';
 import { DIRECTIONS, LESSON_MAP, SKILL_MAP } from '../data/lessons';
 import { getBaseStarterLessons } from '../engine/routeEngine';
@@ -59,7 +57,6 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   const [diagExpanded, setDiagExpanded] = useState<boolean>(
     () => submissions.some((s) => s.type === 'diagnostic' && s.status === 'more_video_needed')
   );
-  const [detailsExpanded, setDetailsExpanded] = useState<boolean>(false);
 
   const baseStarterLessons = getBaseStarterLessons();
 
@@ -76,9 +73,9 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
         </div>
 
         <div className="hhc-tape relative -rotate-[1deg] px-5 pt-4 pb-5">
-          <SparkleGlint
-            variant="pink"
-            className="pointer-events-none absolute top-3 right-5 h-6 w-6"
+          <PrintStar
+            variant="zebra-starburst"
+            className="pointer-events-none absolute top-2.5 right-3.5 h-10 w-10 rotate-6"
           />
           <p className="text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
             Твоя точка старта
@@ -211,35 +208,6 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
     setDiagComment('');
   };
 
-  const timelineSteps = [
-    {
-      title: 'Диагностика (Точка А)',
-      sub: latestDiag ? diagStatus.text : 'Отправь актуальное видео танца с недавней тренировки',
-      done: latestDiag?.status === 'approved',
-      active: !latestDiag || latestDiag.status === 'in_review' || latestDiag.status === 'revision_needed',
-    },
-    {
-      title: 'Недели 1–3 · По 2 урока в понедельник',
-      sub: '6 уникальных дисциплин месяца в свободном порядке внутри недели',
-      done: currentWeekNum > 3,
-      active: currentWeekNum <= 3,
-    },
-    {
-      title: 'Обратная связь и корректировка',
-      sub: route.curatorOverride
-        ? `Маршрут подтверждён · ${route.curatorOverride.curatorName}`
-        : 'Куратор уточняет приоритеты и сложность после Точки А',
-      done: Boolean(route.curatorOverride),
-      active: false,
-    },
-    {
-      title: 'Неделя 4 · Смотрим твой прогресс (Точка Б)',
-      sub: pointBSub ? getStatusLabel(pointBSub.status).text : 'Сравнение с Точкой А и результат месяца',
-      done: pointBSub?.status === 'approved',
-      active: currentWeekNum === 4,
-    },
-  ];
-
   return (
     <div className="space-y-5 pb-8">
       {/* 1. B&W HEELS HERO WITH TILTED PINK TAPE («ТВОЙ ПУТЬ») */}
@@ -258,8 +226,8 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
             }}
           />
           <PrintStar
-            variant="zebra-pink"
-            className="pointer-events-none absolute top-3 right-3.5 h-11 w-11 rotate-6"
+            variant="leopard-pink"
+            className="pointer-events-none absolute top-3 right-3.5 h-12 w-12 rotate-6"
           />
 
           <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 sm:p-6">
@@ -804,90 +772,6 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                     </div>
                   </form>
                 )}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </section>
-
-      {/* 5. COLLAPSIBLE: MONTH STAGES & WEEKLY CRITERIA */}
-      <section className="overflow-hidden rounded-[18px] border border-[#E2DADD] bg-white">
-        <button
-          type="button"
-          onClick={() => setDetailsExpanded((prev) => !prev)}
-          aria-expanded={detailsExpanded}
-          className="flex w-full items-center justify-between gap-3 p-4 text-left transition-colors hover:bg-[#FAF8F6] sm:px-5"
-        >
-          <div className="min-w-0">
-            <h2 className="font-display text-[20px] leading-none uppercase text-[#111111]">
-              Этапы месяца и критерии недели
-            </h2>
-            <p className="mt-1 text-xs text-[#6F686C]">
-              4 этапа программы · {weekPlan.criteria.length} критерия недели {weekPlan.weekNumber}
-            </p>
-          </div>
-          <ChevronDown
-            className={`h-4 w-4 shrink-0 text-[#6F686C] transition-transform duration-200 ${
-              detailsExpanded ? 'rotate-180 text-[#E91E78]' : ''
-            }`}
-          />
-        </button>
-
-        <AnimatePresence initial={false}>
-          {detailsExpanded && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="overflow-hidden"
-            >
-              <div className="space-y-4 border-t border-[#EAE3E6] p-4 sm:p-5">
-                <div className="space-y-3">
-                  {timelineSteps.map((st, idx) => (
-                    <div key={st.title} className="relative flex items-start gap-3">
-                      {idx < timelineSteps.length - 1 && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute top-6 bottom-[-14px] left-[9px] w-[1.5px] bg-[#EAE3E6]"
-                        />
-                      )}
-                      <span
-                        className={`relative z-10 mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
-                          st.done
-                            ? 'border-[#E91E78] bg-[#E91E78] text-white'
-                            : st.active
-                            ? 'border-[#E91E78] bg-[#FCD6E7] text-[#E91E78]'
-                            : 'border-[#E2DADD] bg-white text-transparent'
-                        }`}
-                      >
-                        {st.done ? (
-                          <Check className="h-3 w-3" strokeWidth={3} />
-                        ) : (
-                          <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                        )}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-extrabold text-[#111111]">{st.title}</p>
-                        <p className="text-[11px] text-[#6F686C]">{st.sub}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="border-t border-[#EAE3E6] pt-3.5">
-                  <p className="text-[11px] font-bold tracking-wider text-[#6F686C] uppercase">
-                    Критерии недели {weekPlan.weekNumber}
-                  </p>
-                  <ul className="mt-2 space-y-1.5">
-                    {weekPlan.criteria.map((c, i) => (
-                      <li key={`${c}-${i}`} className="flex items-start gap-2 text-xs text-[#111111]">
-                        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E91E78]" />
-                        <span>{c}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
               </div>
             </motion.div>
           )}

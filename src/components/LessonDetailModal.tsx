@@ -12,7 +12,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { getLessonCoverImage, SKILL_MAP } from '../data/lessons';
-import { SparkleGlint, StickerPill } from './EditorialAccents';
+import { PrintStar, StickerPill } from './EditorialAccents';
 import {
   Lesson,
   LessonWatchMetric,
@@ -109,6 +109,15 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
     durationSeconds?: number;
     title?: string;
   }>({ loading: false, hasVideo: false });
+
+  useEffect(() => {
+    if (!lesson) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [lesson]);
 
   useEffect(() => {
     if (!lesson) {
@@ -296,7 +305,7 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 pb-safe">
+        <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto px-4 py-4 pb-safe">
           {/* 16:9 Video Player (Real Kinescope embed or preview cover) */}
           <div className="overflow-hidden rounded-[18px] bg-[#111111] text-white">
             {playback.hasVideo && playback.embedUrl ? (
@@ -311,29 +320,11 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
                     className="h-full w-full border-0"
                   />
                 </div>
-                <div className="flex items-center justify-between gap-2 bg-[#111111] px-3.5 py-2.5 text-[11px]">
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-full bg-[#E91E78]/20 px-2 py-0.5 font-extrabold text-[#FCD6E7]">
-                      Kinescope · HD
-                    </span>
-                    <span className="font-semibold text-white/75 tabular-nums">
-                      {typeof playback.durationSeconds === 'number' && playback.durationSeconds > 0
-                        ? `${Math.floor(playback.durationSeconds / 60)}:${String(
-                            Math.round(playback.durationSeconds % 60)
-                          ).padStart(2, '0')}`
-                        : `${lesson.durationMinutes} мин`}
-                    </span>
+                {playback.status === 'processing' && (
+                  <div className="bg-[#111111] px-3.5 py-2 text-[11px] font-semibold text-[#FCD6E7]">
+                    Видео обрабатывается в Kinescope...
                   </div>
-                  <span
-                    className={`font-semibold ${
-                      playback.status === 'processing' ? 'text-[#FCD6E7]' : 'text-[#A7F3D0]'
-                    }`}
-                  >
-                    {playback.status === 'processing'
-                      ? 'Обрабатывается в Kinescope...'
-                      : 'Готово к просмотру'}
-                  </span>
-                </div>
+                )}
               </>
             ) : (
               <>
@@ -422,9 +413,9 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
               <h1 className="font-display pb-0.5 text-[30px] leading-[0.94] uppercase text-[#111111] sm:text-[34px]">
                 {lesson.title}
               </h1>
-              <SparkleGlint
-                variant="pink"
-                className="mt-1 h-6 w-6 shrink-0"
+              <PrintStar
+                variant="bw-leopard-pink"
+                className="mt-0.5 h-8 w-8 shrink-0 rotate-6"
               />
             </div>
             <p className="mt-1.5 text-xs leading-relaxed text-[#6F686C] sm:text-sm">
@@ -536,9 +527,9 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
           {modalTab === 'task' && (
             <div className="space-y-4">
               <div className="relative rounded-[20px] border border-[#E91E78]/20 bg-[#FCD6E7]/45 p-4 sm:p-5">
-                <SparkleGlint
-                  variant="pink"
-                  className="pointer-events-none absolute top-3.5 right-4 h-6 w-6"
+                <PrintStar
+                  variant="steel"
+                  className="pointer-events-none absolute top-3 right-3.5 h-8 w-8 -rotate-6"
                 />
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pr-8">

@@ -9,7 +9,7 @@ import {
   RefreshCw,
   Sparkles,
 } from 'lucide-react';
-import { SparkleGlint, StickerPill } from '../components/EditorialAccents';
+import { PrintStar, StickerPill } from '../components/EditorialAccents';
 import { getStatusLabel } from '../components/LessonDetailModal';
 import { SkillRadar } from '../components/SkillRadar';
 import { UserAvatar } from '../components/UserAvatar';
@@ -131,9 +131,9 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
         </section>
 
         <section className="hhc-tape relative -rotate-[1deg] px-5 pt-4 pb-5">
-          <SparkleGlint
-            variant="pink"
-            className="pointer-events-none absolute top-3 right-5 h-6 w-6"
+          <PrintStar
+            variant="zebra-pink-center"
+            className="pointer-events-none absolute top-2.5 right-4 h-9 w-9 rotate-6"
           />
           <p className="text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
             Твой прогресс и карта навыков

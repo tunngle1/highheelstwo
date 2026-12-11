@@ -8,7 +8,7 @@ import {
   Play,
   Users,
 } from 'lucide-react';
-import { PrintStar, SparkleCluster, StickerPill, StickerVariant } from '../components/EditorialAccents';
+import { PrintStar, StickerPill, StickerVariant } from '../components/EditorialAccents';
 import { CLUB_EVENTS } from '../data/clubContent';
 import { DIRECTIONS, LESSON_MAP, SKILL_MAP } from '../data/lessons';
 import { MemberState, TabId } from '../types/club';
@@ -204,9 +204,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             onClick={onOpenOnboarding}
             className="hhc-tape relative block w-full -rotate-[1.2deg] px-5 pt-4 pb-5 text-left transition-transform duration-100 ease-out active:scale-[0.98]"
           >
-            <SparkleCluster
-              variant="pink"
-              className="pointer-events-none absolute top-2.5 right-3.5 h-9 w-9"
+            <PrintStar
+              variant="steel"
+              className="pointer-events-none absolute top-2.5 right-3.5 h-10 w-10 rotate-6"
             />
             <p className="pr-12 text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
               {hasDraft ? 'Анкета не завершена' : 'Твой первый шаг'}
@@ -233,9 +233,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             onClick={() => onNavigate('route')}
             className="hhc-tape relative block w-full -rotate-[1.2deg] px-5 pt-4 pb-5 text-left transition-transform duration-100 ease-out active:scale-[0.98]"
           >
-            <SparkleCluster
-              variant="pink"
-              className="pointer-events-none absolute top-2.5 right-3.5 h-9 w-9"
+            <PrintStar
+              variant="steel"
+              className="pointer-events-none absolute top-2.5 right-3.5 h-10 w-10 rotate-6"
             />
             <p className="truncate pr-12 text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
               Твой путь · {directionTitle}

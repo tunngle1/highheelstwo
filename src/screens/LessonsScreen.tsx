@@ -325,7 +325,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
       {scope === 'saved' &&
         (savedLessons.length === 0 ? (
           <div className="rounded-[20px] border border-[#E2DADD] bg-white p-8 text-center">
-            <PrintStar variant="cheetah-pink" className="mx-auto h-12 w-12" />
+            <PrintStar variant="leopard-starburst-pink" className="mx-auto h-14 w-14" />
             <p className="mt-3 text-sm font-extrabold text-[#111111]">
               В избранном пока нет уроков
             </p>
@@ -343,7 +343,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
       {scope === 'completed' &&
         (completedLessons.length === 0 ? (
           <div className="rounded-[20px] border border-[#E2DADD] bg-white p-8 text-center">
-            <PrintStar variant="cheetah-pink" className="mx-auto h-12 w-12" />
+            <PrintStar variant="leopard-starburst-pink" className="mx-auto h-14 w-14" />
             <p className="mt-3 text-sm font-extrabold text-[#111111]">
               Пройденных уроков пока нет
             </p>

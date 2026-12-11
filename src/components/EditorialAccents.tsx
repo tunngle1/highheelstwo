@@ -168,80 +168,96 @@ export const StickerPill: React.FC<StickerPillProps> = ({
   </span>
 );
 
-export type PrintStarVariant = 'zebra-pink' | 'leopard-pink' | 'cheetah-pink';
+export type PrintStarVariant =
+  | 'zebra-pink'
+  | 'zebra-pink-center'
+  | 'zebra-starburst'
+  | 'leopard-pink'
+  | 'leopard-starburst-pink'
+  | 'bw-leopard-pink'
+  | 'cheetah-pink'
+  | 'steel';
 
 interface PrintStarProps {
   variant?: PrintStarVariant;
   className?: string;
 }
 
+const PRINT_STAR_IMAGE_MAP: Record<Exclude<PrintStarVariant, 'steel'>, string> = {
+  'zebra-pink': '/assets/stars/zebra-pink-outline.png',
+  'zebra-pink-center': '/assets/stars/zebra-pink-center.png',
+  'zebra-starburst': '/assets/stars/zebra-starburst.png',
+  'leopard-pink': '/assets/stars/leopard-pink-outline.png',
+  'leopard-starburst-pink': '/assets/stars/leopard-starburst-pink.png',
+  'bw-leopard-pink': '/assets/stars/bw-leopard-pink-outline.png',
+  'cheetah-pink': '/assets/stars/bw-leopard-pink-outline.png',
+};
+
 /**
- * Фирменная 5-конечная звезда с анималистичным принтом и розовой обводкой (по референсу)
+ * Фирменные звёзды клуба: прозрачные PNG из референсов (зебра / леопард) и 3D стальная звезда
  */
 export const PrintStar: React.FC<PrintStarProps> = ({
   variant = 'zebra-pink',
   className = 'h-12 w-12',
 }) => {
   const uid = React.useId().replace(/:/g, '');
-  const clipId = `pstar-clip-${uid}`;
-  const patId = `pstar-pat-${uid}`;
 
+  if (variant === 'steel') {
+    const baseGrad = `steel-base-${uid}`;
+    const darkFacet = `steel-dark-${uid}`;
+    const lightFacet = `steel-light-${uid}`;
+    return (
+      <svg
+        viewBox="0 0 100 100"
+        fill="none"
+        aria-hidden="true"
+        className={`select-none drop-shadow-[0_4px_10px_rgba(17,17,17,0.28)] ${className}`}
+      >
+        <defs>
+          <linearGradient id={baseGrad} x1="14" y1="8" x2="88" y2="92" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="28%" stopColor="#D7DCE2" />
+            <stop offset="56%" stopColor="#7E8794" />
+            <stop offset="78%" stopColor="#F5F7FA" />
+            <stop offset="100%" stopColor="#5C6470" />
+          </linearGradient>
+          <linearGradient id={lightFacet} x1="50" y1="6" x2="50" y2="54" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.95" />
+            <stop offset="100%" stopColor="#C4CBD4" stopOpacity="0.4" />
+          </linearGradient>
+          <linearGradient id={darkFacet} x1="50" y1="52" x2="82" y2="88" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#6D7682" stopOpacity="0.7" />
+            <stop offset="100%" stopColor="#3B424D" stopOpacity="0.88" />
+          </linearGradient>
+        </defs>
+
+        <path
+          d="M50 5L62.2 34.4L94.2 36.8L69.6 57.4L77.4 88.8L50 71.8L22.6 88.8L30.4 57.4L5.8 36.8L37.8 34.4L50 5Z"
+          fill={`url(#${baseGrad})`}
+          stroke="#FFFFFF"
+          strokeOpacity="0.85"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+        {/* 3D bevel facets meeting at the center apex */}
+        <polygon points="50,5 50,51 37.8,34.4" fill={`url(#${lightFacet})`} />
+        <polygon points="94.2,36.8 50,51 62.2,34.4" fill={`url(#${lightFacet})`} />
+        <polygon points="50,5 62.2,34.4 50,51" fill={`url(#${darkFacet})`} opacity="0.42" />
+        <polygon points="69.6,57.4 50,51 77.4,88.8" fill={`url(#${darkFacet})`} opacity="0.65" />
+        <polygon points="50,71.8 50,51 22.6,88.8" fill={`url(#${darkFacet})`} opacity="0.58" />
+        <polygon points="5.8,36.8 37.8,34.4 50,51" fill={`url(#${lightFacet})`} opacity="0.75" />
+      </svg>
+    );
+  }
+
+  const src = PRINT_STAR_IMAGE_MAP[variant] ?? PRINT_STAR_IMAGE_MAP['zebra-pink'];
   return (
-    <svg
-      viewBox="0 0 100 100"
-      fill="none"
+    <img
+      src={src}
+      alt=""
       aria-hidden="true"
-      className={className}
-    >
-      <defs>
-        <clipPath id={clipId}>
-          <path d="M50 4L61.8 34.2L94.5 36.2L68.8 56.6L77.5 88.6L50 70.4L22.5 88.6L31.2 56.6L5.5 36.2L38.2 34.2L50 4Z" />
-        </clipPath>
-
-        {variant === 'zebra-pink' && (
-          <pattern id={patId} width="26" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(-24)">
-            <rect width="26" height="26" fill="#FFFFFF" />
-            <path d="M-2 3 C6 0, 12 7, 28 3 L28 11 C14 15, 6 8, -2 11 Z" fill="#111111" />
-            <path d="M-2 17 C8 14, 16 20, 28 17 L28 24 C15 27, 7 21, -2 24 Z" fill="#111111" />
-          </pattern>
-        )}
-
-        {variant === 'leopard-pink' && (
-          <pattern id={patId} width="32" height="32" patternUnits="userSpaceOnUse">
-            <rect width="32" height="32" fill="#D9A878" />
-            <circle cx="8" cy="8" r="4.2" fill="#231915" />
-            <circle cx="8" cy="8" r="2.1" fill="#A96E3D" />
-            <circle cx="23" cy="11" r="4.6" fill="#231915" />
-            <circle cx="23" cy="11" r="2.2" fill="#A96E3D" />
-            <circle cx="13" cy="24" r="4.4" fill="#231915" />
-            <circle cx="13" cy="24" r="2.1" fill="#A96E3D" />
-            <circle cx="27" cy="26" r="3.2" fill="#231915" />
-          </pattern>
-        )}
-
-        {variant === 'cheetah-pink' && (
-          <pattern id={patId} width="28" height="28" patternUnits="userSpaceOnUse">
-            <rect width="28" height="28" fill="#FDF2F7" />
-            <circle cx="7" cy="7" r="2.8" fill="#111111" />
-            <circle cx="20" cy="6" r="2.2" fill="#111111" />
-            <circle cx="14" cy="16" r="3" fill="#111111" />
-            <circle cx="6" cy="23" r="2.2" fill="#111111" />
-            <circle cx="23" cy="21" r="2.7" fill="#111111" />
-          </pattern>
-        )}
-      </defs>
-
-      <path
-        d="M50 4L61.8 34.2L94.5 36.2L68.8 56.6L77.5 88.6L50 70.4L22.5 88.6L31.2 56.6L5.5 36.2L38.2 34.2L50 4Z"
-        fill={`url(#${patId})`}
-        clipPath={`url(#${clipId})`}
-      />
-      <path
-        d="M50 4L61.8 34.2L94.5 36.2L68.8 56.6L77.5 88.6L50 70.4L22.5 88.6L31.2 56.6L5.5 36.2L38.2 34.2L50 4Z"
-        stroke="#E91E78"
-        strokeWidth="3.4"
-        strokeLinejoin="round"
-      />
-    </svg>
+      draggable={false}
+      className={`object-contain select-none ${className}`}
+    />
   );
 };

@@ -48,8 +48,8 @@ export const IntroWelcomeStep: React.FC<IntroWelcomeStepProps> = ({
             }}
           />
           <PrintStar
-            variant="leopard-pink"
-            className="pointer-events-none absolute top-3.5 right-3.5 h-11 w-11 -rotate-6"
+            variant="leopard-starburst-pink"
+            className="pointer-events-none absolute top-3 right-3 h-12 w-12 -rotate-6"
           />
           <div className="absolute inset-x-0 bottom-0 p-4">
             <p className="font-display text-[28px] leading-[0.88] uppercase text-white">
