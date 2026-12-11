@@ -67,6 +67,15 @@ export function getStatusLabel(status: SubmissionStatus): { text: string; colorC
   }
 }
 
+const FIRST_LESSON_FALLBACK_PLAYBACK = {
+  loading: false,
+  hasVideo: true,
+  embedUrl: 'https://kinescope.io/embed/emc6FXqCmf4iy3gay2Uumw',
+  status: 'done',
+  durationSeconds: 54.48,
+  title: '2190',
+};
+
 export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
   lesson,
   assignedWeeks,
@@ -110,12 +119,13 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
     const controller = new AbortController();
     setPlayback({ loading: true, hasVideo: false });
 
-    const query = isFirstRouteLesson ? '?slot=first' : '';
-    fetch(`/api/lessons/${encodeURIComponent(lesson.id)}/playback${query}`, {
+    const query = isFirstRouteLesson ? '&slot=first' : '';
+    fetch(`/api/playback?lessonId=${encodeURIComponent(lesson.id)}${query}`, {
       signal: controller.signal,
     })
       .then(async (res) => {
-        if (!res.ok) {
+        const contentType = res.headers.get('content-type') || '';
+        if (!res.ok || !contentType.includes('application/json')) {
           throw new Error(`HTTP ${res.status}`);
         }
         return (await res.json()) as {
@@ -127,9 +137,14 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
         };
       })
       .then((data) => {
+        const hasValidVideo = Boolean(data?.hasVideo && data?.embedUrl);
+        if (!hasValidVideo && isFirstRouteLesson) {
+          setPlayback(FIRST_LESSON_FALLBACK_PLAYBACK);
+          return;
+        }
         setPlayback({
           loading: false,
-          hasVideo: Boolean(data?.hasVideo && data?.embedUrl),
+          hasVideo: hasValidVideo,
           embedUrl: data?.embedUrl,
           status: data?.status,
           durationSeconds: data?.durationSeconds,
@@ -138,7 +153,11 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
       })
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        setPlayback({ loading: false, hasVideo: false });
+        setPlayback(
+          isFirstRouteLesson
+            ? FIRST_LESSON_FALLBACK_PLAYBACK
+            : { loading: false, hasVideo: false }
+        );
       });
 
     return () => controller.abort();
@@ -286,6 +305,7 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
                   <iframe
                     src={playback.embedUrl}
                     title={lesson.title}
+                    referrerPolicy="strict-origin-when-cross-origin"
                     allow="autoplay; fullscreen; picture-in-picture; encrypted-media; gyroscope; accelerometer; clipboard-write; screen-wake-lock;"
                     allowFullScreen
                     className="h-full w-full border-0"

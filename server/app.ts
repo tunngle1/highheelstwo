@@ -652,6 +652,23 @@ export function createApiApp(): express.Express {
     }
   });
 
+  api.get('/playback', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const lessonId = String(req.query.lessonId || '').trim();
+    const isFirstSlot = req.query.slot === 'first';
+    const mapping =
+      LESSON_KINESCOPE_MAP[lessonId] ??
+      (isFirstSlot ? DEFAULT_TEST_KINESCOPE_VIDEO : undefined);
+
+    if (!mapping) {
+      res.json({ hasVideo: false, provider: null } satisfies KinescopePlaybackPayload);
+      return;
+    }
+
+    const payload = await resolveKinescopeVideo(mapping);
+    res.json(payload);
+  });
+
   api.get('/lessons/:lessonId/playback', async (req, res) => {
     const lessonId = String(req.params.lessonId || '').trim();
     const isFirstSlot = req.query.slot === 'first';

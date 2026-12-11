@@ -533,7 +533,11 @@ export default function App() {
         isFirstRouteLesson={
           selectedLesson
             ? selectedLesson.id === 'tech-1' ||
-              selectedLesson.id === state.route?.weeks[0]?.assignedLessonIds[0]
+              selectedLesson.id === state.route?.weeks[0]?.assignedLessonIds[0] ||
+              selectedLesson.id ===
+                state.route?.weeks.find(
+                  (w) => w.weekNumber === Math.min(4, Math.max(1, state.route?.currentWeek ?? 1))
+                )?.assignedLessonIds[0]
             : false
         }
         isWatched={selectedLesson ? state.watchedLessonIds.includes(selectedLesson.id) : false}
