@@ -218,3 +218,70 @@ export const PrintStar: React.FC<PrintStarProps> = ({
     />
   );
 };
+
+/**
+ * Деликатный студийный световой блик («светяшка») для тёмных баннеров
+ */
+export const LightGlintFlare: React.FC<{ className?: string }> = ({
+  className = 'h-20 w-20',
+}) => {
+  const uid = React.useId().replace(/:/g, '');
+  const haloId = `flare-halo-${uid}`;
+  const coreId = `flare-core-${uid}`;
+  const rayXId = `flare-rx-${uid}`;
+  const rayYId = `flare-ry-${uid}`;
+
+  return (
+    <svg
+      viewBox="0 0 120 120"
+      fill="none"
+      aria-hidden="true"
+      className={`select-none ${className}`}
+    >
+      <defs>
+        <radialGradient id={haloId} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.92" />
+          <stop offset="22%" stopColor="#FFF5FA" stopOpacity="0.52" />
+          <stop offset="52%" stopColor="#FCD6E7" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#FCD6E7" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={coreId} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="1" />
+          <stop offset="55%" stopColor="#FFFFFF" stopOpacity="0.85" />
+          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={rayXId} x1="0%" y1="50%" x2="100%" y2="50%">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
+          <stop offset="35%" stopColor="#FFFFFF" stopOpacity="0.32" />
+          <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.96" />
+          <stop offset="65%" stopColor="#FFFFFF" stopOpacity="0.32" />
+          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id={rayYId} x1="50%" y1="0%" x2="50%" y2="100%">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
+          <stop offset="35%" stopColor="#FFFFFF" stopOpacity="0.32" />
+          <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.96" />
+          <stop offset="65%" stopColor="#FFFFFF" stopOpacity="0.32" />
+          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+
+      {/* Ambient studio halo */}
+      <circle cx="60" cy="60" r="54" fill={`url(#${haloId})`} />
+
+      {/* Orthogonal horizontal & vertical optical streaks */}
+      <ellipse cx="60" cy="60" rx="52" ry="2.2" fill={`url(#${rayXId})`} />
+      <ellipse cx="60" cy="60" rx="2.2" ry="52" fill={`url(#${rayYId})`} />
+
+      {/* Subtle 45-degree specular diagonal rays */}
+      <g transform="rotate(45 60 60)" opacity="0.46">
+        <ellipse cx="60" cy="60" rx="34" ry="1.4" fill={`url(#${rayXId})`} />
+        <ellipse cx="60" cy="60" rx="1.4" ry="34" fill={`url(#${rayYId})`} />
+      </g>
+
+      {/* Luminous pure-white optical core */}
+      <circle cx="60" cy="60" r="11" fill={`url(#${coreId})`} />
+      <circle cx="60" cy="60" r="4.2" fill="#FFFFFF" />
+    </svg>
+  );
+};

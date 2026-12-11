@@ -11,7 +11,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { PrintStar, StickerPill } from '../components/EditorialAccents';
+import { LightGlintFlare, PrintStar, StickerPill } from '../components/EditorialAccents';
 import { getStatusLabel } from '../components/LessonDetailModal';
 import { DIRECTIONS, LESSON_MAP, SKILL_MAP } from '../data/lessons';
 import { getBaseStarterLessons } from '../engine/routeEngine';
@@ -225,10 +225,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                 'linear-gradient(180deg, rgba(17,17,17,0.18) 0%, rgba(17,17,17,0.88) 100%)',
             }}
           />
-          <PrintStar
-            variant="steel-burst"
-            className="pointer-events-none absolute top-2.5 right-3 h-16 w-16 rotate-6 drop-shadow-[0_2px_12px_rgba(255,255,255,0.42)] sm:h-[72px] sm:w-[72px]"
-          />
+          <LightGlintFlare className="pointer-events-none absolute top-1.5 right-3 h-20 w-20 sm:h-24 sm:w-24" />
 
           <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 sm:p-6">
             <div className="hhc-tape inline-block -rotate-[1.8deg] px-4 py-1.5">

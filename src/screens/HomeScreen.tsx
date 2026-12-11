@@ -202,18 +202,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <button
             type="button"
             onClick={onOpenOnboarding}
-            className="hhc-tape relative block w-full -rotate-[1.2deg] px-5 pt-4 pb-5 text-left transition-transform duration-100 ease-out active:scale-[0.98]"
+            className="hhc-tape relative block w-full -rotate-[1.2deg] px-4 py-4 text-left transition-transform duration-100 ease-out active:scale-[0.98] sm:px-5 sm:py-5"
           >
-            <PrintStar
-              variant="zebra-pink"
-              className="pointer-events-none absolute top-2 right-3 h-14 w-14 rotate-6 drop-shadow-[0_5px_12px_rgba(17,17,17,0.34)]"
-            />
-            <p className="pr-12 text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
-              {hasDraft ? 'Анкета не завершена' : 'Твой первый шаг'}
-            </p>
-            <div className="mt-1 flex items-end justify-between gap-3">
-              <div>
-                <h2 className="font-display pb-1 text-[34px] leading-[0.9] uppercase text-[#111111] sm:text-[40px]">
+            <div className="flex items-center gap-3.5">
+              <PrintStar
+                variant="zebra-pink"
+                className="pointer-events-none h-14 w-14 shrink-0 -rotate-6 drop-shadow-[0_0_10px_rgba(255,255,255,0.95)]"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
+                  {hasDraft ? 'Анкета не завершена' : 'Твой первый шаг'}
+                </p>
+                <h2 className="font-display mt-0.5 pb-1 text-[32px] leading-[0.9] uppercase text-[#111111] sm:text-[38px]">
                   {hasDraft ? 'Продолжи анкету' : 'Начни свой путь'}
                 </h2>
                 <p className="mt-0.5 text-xs font-semibold text-[#111111]/80">
@@ -222,7 +222,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     : 'ответь на вопросы, и мы подберём маршрут под твои цели'}
                 </p>
               </div>
-              <span className="mb-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#111111] text-white">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#111111] text-white">
                 <ArrowRight className="h-5 w-5" />
               </span>
             </div>
@@ -231,18 +231,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('route')}
-            className="hhc-tape relative block w-full -rotate-[1.2deg] px-5 pt-4 pb-5 text-left transition-transform duration-100 ease-out active:scale-[0.98]"
+            className="hhc-tape relative block w-full -rotate-[1.2deg] px-4 py-4 text-left transition-transform duration-100 ease-out active:scale-[0.98] sm:px-5 sm:py-5"
           >
-            <PrintStar
-              variant="zebra-pink"
-              className="pointer-events-none absolute top-2 right-3 h-14 w-14 rotate-6 drop-shadow-[0_5px_12px_rgba(17,17,17,0.34)]"
-            />
-            <p className="truncate pr-12 text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
-              Твой путь · {directionTitle}
-            </p>
-            <div className="mt-1 flex items-end justify-between gap-3">
-              <div>
-                <h2 className="font-display pb-1 text-[34px] leading-[0.9] uppercase text-[#111111] sm:text-[40px]">
+            <div className="flex items-center gap-3.5">
+              <PrintStar
+                variant="zebra-pink"
+                className="pointer-events-none h-14 w-14 shrink-0 -rotate-6 drop-shadow-[0_0_10px_rgba(255,255,255,0.95)]"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
+                  Твой путь · {directionTitle}
+                </p>
+                <h2 className="font-display mt-0.5 pb-1 text-[32px] leading-[0.9] uppercase text-[#111111] sm:text-[38px]">
                   {!diagnosticSub ? (
                     <>
                       Зафиксируй
@@ -291,7 +291,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   </p>
                 )}
               </div>
-              <span className="mb-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#111111] text-white">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#111111] text-white">
                 <ArrowRight className="h-5 w-5" />
               </span>
             </div>
