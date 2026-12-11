@@ -530,6 +530,12 @@ export default function App() {
       <LessonDetailModal
         lesson={selectedLesson}
         assignedWeeks={selectedLesson ? assignedWeekMap[selectedLesson.id] ?? [] : []}
+        isFirstRouteLesson={
+          selectedLesson
+            ? selectedLesson.id === 'tech-1' ||
+              selectedLesson.id === state.route?.weeks[0]?.assignedLessonIds[0]
+            : false
+        }
         isWatched={selectedLesson ? state.watchedLessonIds.includes(selectedLesson.id) : false}
         watchMetric={selectedLesson ? state.lessonWatchMetrics[selectedLesson.id] : undefined}
         isSaved={selectedLesson ? state.savedLessonIds.includes(selectedLesson.id) : false}

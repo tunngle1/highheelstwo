@@ -39,6 +39,105 @@ interface ClubDatabase {
   members: Record<string, MemberDbRecord>;
 }
 
+interface KinescopePlaybackPayload {
+  hasVideo: boolean;
+  provider: 'kinescope' | null;
+  source?: 'kinescope_api' | 'fallback_embed';
+  videoId?: string;
+  embedUrl?: string;
+  title?: string;
+  status?: string;
+  durationSeconds?: number;
+  posterUrl?: string;
+}
+
+const DEFAULT_TEST_KINESCOPE_VIDEO = {
+  videoId: '6c188475-761a-48e4-85b4-924de7663986',
+  fallbackEmbedUrl: 'https://kinescope.io/embed/emc6FXqCmf4iy3gay2Uumw',
+  fallbackTitle: '2190',
+  fallbackDuration: 54.48,
+};
+
+const LESSON_KINESCOPE_MAP: Record<string, typeof DEFAULT_TEST_KINESCOPE_VIDEO> = {
+  'tech-1': DEFAULT_TEST_KINESCOPE_VIDEO,
+};
+
+const kinescopeVideoCache = new Map<
+  string,
+  { expiresAt: number; payload: KinescopePlaybackPayload }
+>();
+
+async function resolveKinescopeVideo(
+  mapping: typeof DEFAULT_TEST_KINESCOPE_VIDEO
+): Promise<KinescopePlaybackPayload> {
+  const cached = kinescopeVideoCache.get(mapping.videoId);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.payload;
+  }
+
+  const token = process.env.KINESCOPE_API_TOKEN?.trim();
+  if (token) {
+    try {
+      const response = await fetch(
+        `https://api.kinescope.io/v1/videos/${encodeURIComponent(mapping.videoId)}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (response.ok) {
+        const body = (await response.json()) as {
+          data?: {
+            id?: string;
+            title?: string;
+            status?: string;
+            duration?: number;
+            embed_link?: string;
+            poster?: { original?: string };
+          };
+        };
+        const data = body?.data;
+        if (data) {
+          const status = data.status || 'done';
+          const payload: KinescopePlaybackPayload = {
+            hasVideo: true,
+            provider: 'kinescope',
+            source: 'kinescope_api',
+            videoId: data.id || mapping.videoId,
+            embedUrl: data.embed_link || mapping.fallbackEmbedUrl,
+            title: data.title || mapping.fallbackTitle,
+            status,
+            durationSeconds:
+              typeof data.duration === 'number' ? data.duration : mapping.fallbackDuration,
+            posterUrl: data.poster?.original || undefined,
+          };
+          const ttlMs = status === 'processing' ? 10_000 : 60_000;
+          kinescopeVideoCache.set(mapping.videoId, {
+            expiresAt: Date.now() + ttlMs,
+            payload,
+          });
+          return payload;
+        }
+      }
+    } catch {
+      // Fall back to embed metadata below without exposing any token details.
+    }
+  }
+
+  return {
+    hasVideo: true,
+    provider: 'kinescope',
+    source: 'fallback_embed',
+    videoId: mapping.videoId,
+    embedUrl: mapping.fallbackEmbedUrl,
+    title: mapping.fallbackTitle,
+    status: 'done',
+    durationSeconds: mapping.fallbackDuration,
+  };
+}
+
 const DEFAULT_DEMO_ASSESSMENT: DancerLevelAssessment = {
   skill_technique: 3,
   skill_musicality: 6,
@@ -509,6 +608,64 @@ export function createApiApp(): express.Express {
     writeDb(db);
 
     res.json({ record, historyEntry });
+  });
+
+  api.get('/kinescope/videos', async (_req, res) => {
+    const token = process.env.KINESCOPE_API_TOKEN?.trim();
+    if (!token) {
+      res.status(503).json({ error: 'KINESCOPE_API_TOKEN не настроен на сервере.' });
+      return;
+    }
+
+    try {
+      const response = await fetch('https://api.kinescope.io/v1/videos?per_page=50', {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!response.ok) {
+        res.status(502).json({ error: 'Не удалось получить список видео из Kinescope.' });
+        return;
+      }
+
+      const body = (await response.json()) as {
+        data?: Array<{
+          id?: string;
+          title?: string;
+          status?: string;
+          duration?: number;
+          embed_link?: string;
+          project_id?: string;
+        }>;
+      };
+      const videos = (body.data ?? []).map((item) => ({
+        id: item.id ?? '',
+        title: item.title ?? '',
+        status: item.status ?? 'unknown',
+        duration: typeof item.duration === 'number' ? item.duration : 0,
+        embedLink: item.embed_link ?? '',
+        projectId: item.project_id ?? '',
+      }));
+      res.json({ videos });
+    } catch {
+      res.status(502).json({ error: 'Ошибка запроса к Kinescope API.' });
+    }
+  });
+
+  api.get('/lessons/:lessonId/playback', async (req, res) => {
+    const lessonId = String(req.params.lessonId || '').trim();
+    const isFirstSlot = req.query.slot === 'first';
+    const mapping =
+      LESSON_KINESCOPE_MAP[lessonId] ??
+      (isFirstSlot ? DEFAULT_TEST_KINESCOPE_VIDEO : undefined);
+
+    if (!mapping) {
+      res.json({ hasVideo: false, provider: null } satisfies KinescopePlaybackPayload);
+      return;
+    }
+
+    const payload = await resolveKinescopeVideo(mapping);
+    res.json(payload);
   });
 
   app.use('/api', api);

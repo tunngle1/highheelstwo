@@ -24,6 +24,7 @@ import { validateVideoFileDuration } from '../utils/videoValidation';
 interface LessonDetailModalProps {
   lesson: Lesson | null;
   assignedWeeks: number[];
+  isFirstRouteLesson?: boolean;
   isWatched: boolean;
   watchMetric?: LessonWatchMetric;
   isSaved: boolean;
@@ -69,6 +70,7 @@ export function getStatusLabel(status: SubmissionStatus): { text: string; colorC
 export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
   lesson,
   assignedWeeks,
+  isFirstRouteLesson = false,
   isWatched,
   watchMetric,
   isSaved,
@@ -90,6 +92,57 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | undefined>(undefined);
   const [videoLink, setVideoLink] = useState('');
   const [comment, setComment] = useState('');
+  const [playback, setPlayback] = useState<{
+    loading: boolean;
+    hasVideo: boolean;
+    embedUrl?: string;
+    status?: string;
+    durationSeconds?: number;
+    title?: string;
+  }>({ loading: false, hasVideo: false });
+
+  useEffect(() => {
+    if (!lesson) {
+      setPlayback({ loading: false, hasVideo: false });
+      return;
+    }
+
+    const controller = new AbortController();
+    setPlayback({ loading: true, hasVideo: false });
+
+    const query = isFirstRouteLesson ? '?slot=first' : '';
+    fetch(`/api/lessons/${encodeURIComponent(lesson.id)}/playback${query}`, {
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        return (await res.json()) as {
+          hasVideo?: boolean;
+          embedUrl?: string;
+          status?: string;
+          durationSeconds?: number;
+          title?: string;
+        };
+      })
+      .then((data) => {
+        setPlayback({
+          loading: false,
+          hasVideo: Boolean(data?.hasVideo && data?.embedUrl),
+          embedUrl: data?.embedUrl,
+          status: data?.status,
+          durationSeconds: data?.durationSeconds,
+          title: data?.title,
+        });
+      })
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setPlayback({ loading: false, hasVideo: false });
+      });
+
+    return () => controller.abort();
+  }, [lesson?.id, isFirstRouteLesson]);
 
   useEffect(() => {
     if (!lesson) return;
@@ -110,7 +163,7 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
   }, [lesson?.id]);
 
   useEffect(() => {
-    if (!isPlaying || !lesson) return;
+    if (!isPlaying || !lesson || playback.hasVideo) return;
     const timer = window.setInterval(() => {
       setProgressPct((prev) => {
         const next = prev >= 100 ? 100 : Math.min(100, prev + 2.5);
@@ -120,7 +173,7 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [isPlaying, lesson, onRecordWatchProgress]);
+  }, [isPlaying, lesson, playback.hasVideo, onRecordWatchProgress]);
 
   if (!lesson) return null;
 
@@ -225,66 +278,114 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
 
         {/* Scrollable Content */}
         <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 pb-safe">
-          {/* 16:9 B&W Video Player with DANCE editorial mark */}
+          {/* 16:9 Video Player (Real Kinescope embed or preview cover) */}
           <div className="overflow-hidden rounded-[18px] bg-[#111111] text-white">
-            <div className="relative aspect-video w-full">
-              <img
-                src={getLessonCoverImage(lesson)}
-                alt={lesson.title}
-                className="h-full w-full object-cover object-top grayscale contrast-125 opacity-80"
-              />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-black/25" />
+            {playback.hasVideo && playback.embedUrl ? (
+              <>
+                <div className="relative aspect-video w-full bg-black">
+                  <iframe
+                    src={playback.embedUrl}
+                    title={lesson.title}
+                    allow="autoplay; fullscreen; picture-in-picture; encrypted-media; gyroscope; accelerometer; clipboard-write; screen-wake-lock;"
+                    allowFullScreen
+                    className="h-full w-full border-0"
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2 bg-[#111111] px-3.5 py-2.5 text-[11px]">
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-[#E91E78]/20 px-2 py-0.5 font-extrabold text-[#FCD6E7]">
+                      Kinescope · HD
+                    </span>
+                    <span className="font-semibold text-white/75 tabular-nums">
+                      {typeof playback.durationSeconds === 'number' && playback.durationSeconds > 0
+                        ? `${Math.floor(playback.durationSeconds / 60)}:${String(
+                            Math.round(playback.durationSeconds % 60)
+                          ).padStart(2, '0')}`
+                        : `${lesson.durationMinutes} мин`}
+                    </span>
+                  </div>
+                  <span
+                    className={`font-semibold ${
+                      playback.status === 'processing' ? 'text-[#FCD6E7]' : 'text-[#A7F3D0]'
+                    }`}
+                  >
+                    {playback.status === 'processing'
+                      ? 'Обрабатывается в Kinescope...'
+                      : 'Готово к просмотру'}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="relative aspect-video w-full">
+                  <img
+                    src={getLessonCoverImage(lesson)}
+                    alt={lesson.title}
+                    className="h-full w-full object-cover object-top grayscale contrast-125 opacity-80"
+                  />
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-black/25" />
 
-              <span
-                aria-hidden
-                className="font-display pointer-events-none absolute top-3 left-3.5 text-[26px] leading-[0.86] uppercase text-[#E91E78]/90"
-              >
-                DANCE
-              </span>
+                  <span
+                    aria-hidden
+                    className="font-display pointer-events-none absolute top-3 left-3.5 text-[26px] leading-[0.86] uppercase text-[#E91E78]/90"
+                  >
+                    DANCE
+                  </span>
 
-              {!isWatched && assignedWeeks.length > 0 ? (
-                <StickerPill
-                  variant="lime"
-                  tilt="right"
-                  className="pointer-events-none absolute top-3 right-3 z-20"
-                >
-                  NEW
-                </StickerPill>
-              ) : (
-                <StickerPill
-                  variant="pink"
-                  tilt="right"
-                  size="xs"
-                  className="pointer-events-none absolute top-3 right-3 z-20"
-                >
-                  HD
-                </StickerPill>
-              )}
+                  {!isWatched && assignedWeeks.length > 0 ? (
+                    <StickerPill
+                      variant="lime"
+                      tilt="right"
+                      className="pointer-events-none absolute top-3 right-3 z-20"
+                    >
+                      NEW
+                    </StickerPill>
+                  ) : (
+                    <StickerPill
+                      variant="pink"
+                      tilt="right"
+                      size="xs"
+                      className="pointer-events-none absolute top-3 right-3 z-20"
+                    >
+                      HD
+                    </StickerPill>
+                  )}
 
-              <button
-                type="button"
-                onClick={() => setIsPlaying((p) => !p)}
-                className="absolute inset-0 z-10 flex items-center justify-center"
-                aria-label={isPlaying ? 'Пауза' : 'Воспроизвести урок'}
-              >
-                <span className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-white/85 bg-black/45 text-white backdrop-blur-xs transition-transform active:scale-95">
-                  {isPlaying ? <Pause className="h-6 w-6" /> : <Play className="ml-0.5 h-6 w-6" />}
-                </span>
-              </button>
+                  {playback.loading && isFirstRouteLesson ? (
+                    <div className="absolute inset-0 z-10 flex items-center justify-center">
+                      <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-black/70 px-4 py-2 text-xs font-bold text-white backdrop-blur-xs">
+                        <RefreshCw className="h-3.5 w-3.5 animate-spin text-[#E91E78]" />
+                        Загружаем плеер...
+                      </span>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setIsPlaying((p) => !p)}
+                      className="absolute inset-0 z-10 flex items-center justify-center"
+                      aria-label={isPlaying ? 'Пауза' : 'Воспроизвести урок'}
+                    >
+                      <span className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-white/85 bg-black/45 text-white backdrop-blur-xs transition-transform active:scale-95">
+                        {isPlaying ? <Pause className="h-6 w-6" /> : <Play className="ml-0.5 h-6 w-6" />}
+                      </span>
+                    </button>
+                  )}
 
-              <span className="absolute bottom-2.5 left-3 z-20 rounded bg-black/65 px-2 py-0.5 text-[11px] font-bold text-white tabular-nums">
-                {timeString}
-              </span>
-            </div>
+                  <span className="absolute bottom-2.5 left-3 z-20 rounded bg-black/65 px-2 py-0.5 text-[11px] font-bold text-white tabular-nums">
+                    {timeString}
+                  </span>
+                </div>
 
-            <div className="bg-[#111111] px-3.5 py-2.5">
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15">
-                <div
-                  className="h-full rounded-full bg-[#E91E78] transition-all duration-300"
-                  style={{ width: `${Math.min(100, progressPct)}%` }}
-                />
-              </div>
-            </div>
+                <div className="bg-[#111111] px-3.5 py-2.5">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+                    <div
+                      className="h-full rounded-full bg-[#E91E78] transition-all duration-300"
+                      style={{ width: `${Math.min(100, progressPct)}%` }}
+                    />
+                  </div>
+                </div>
+              </>
+            )}
           </div>
 
           {/* Blush-Pink Issue Pill + Display Title + Star accent */}
