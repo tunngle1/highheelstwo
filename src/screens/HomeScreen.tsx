@@ -181,8 +181,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               }}
             />
             <PrintStar
-              variant="zebra-pink"
-              className="pointer-events-none absolute right-4 bottom-4 h-12 w-12 rotate-6"
+              variant="leopard-starburst-pink"
+              className="pointer-events-none absolute right-3.5 bottom-3.5 h-16 w-16 rotate-6 drop-shadow-[0_4px_14px_rgba(233,30,120,0.45)]"
             />
 
             <div className="relative z-10 flex min-h-[246px] flex-col justify-center p-5 sm:min-h-[300px] sm:p-7">
@@ -205,8 +205,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             className="hhc-tape relative block w-full -rotate-[1.2deg] px-5 pt-4 pb-5 text-left transition-transform duration-100 ease-out active:scale-[0.98]"
           >
             <PrintStar
-              variant="leopard-starburst-center"
-              className="pointer-events-none absolute top-2 right-3 h-11 w-11 rotate-6"
+              variant="zebra-pink"
+              className="pointer-events-none absolute top-2 right-3 h-14 w-14 rotate-6 drop-shadow-[0_5px_12px_rgba(17,17,17,0.34)]"
             />
             <p className="pr-12 text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
               {hasDraft ? 'Анкета не завершена' : 'Твой первый шаг'}
@@ -234,8 +234,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             className="hhc-tape relative block w-full -rotate-[1.2deg] px-5 pt-4 pb-5 text-left transition-transform duration-100 ease-out active:scale-[0.98]"
           >
             <PrintStar
-              variant="leopard-starburst-center"
-              className="pointer-events-none absolute top-2 right-3 h-11 w-11 rotate-6"
+              variant="zebra-pink"
+              className="pointer-events-none absolute top-2 right-3 h-14 w-14 rotate-6 drop-shadow-[0_5px_12px_rgba(17,17,17,0.34)]"
             />
             <p className="truncate pr-12 text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
               Твой путь · {directionTitle}

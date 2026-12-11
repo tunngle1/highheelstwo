@@ -90,8 +90,7 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
   onToggleSaved,
   onSubmitPractice,
 }) => {
-  const [modalTab, setModalTab] = useState<'lesson' | 'task' | 'materials'>('lesson');
-  const [activeChapterIdx, setActiveChapterIdx] = useState(0);
+  const [modalTab, setModalTab] = useState<'lesson' | 'task'>('lesson');
   const [isPlaying, setIsPlaying] = useState(false);
   const [progressPct, setProgressPct] = useState(14);
   const [showSubmitForm, setShowSubmitForm] = useState(false);
@@ -175,7 +174,6 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
   useEffect(() => {
     if (!lesson) return;
     setModalTab('lesson');
-    setActiveChapterIdx(0);
     setIsPlaying(false);
     const initialPct = Math.max(10, watchMetric?.maxWatchPercent ?? 10);
     setProgressPct(initialPct);
@@ -399,7 +397,7 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
             )}
           </div>
 
-          {/* Blush-Pink Issue Pill + Display Title + Star accent */}
+          {/* Blush-Pink Issue Pill + Display Title */}
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <StickerPill variant="pink" size="xs">
@@ -409,27 +407,20 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
                 {skill.shortName} · {lesson.durationMinutes} мин
               </span>
             </div>
-            <div className="mt-2 flex items-start justify-between gap-3">
-              <h1 className="font-display pb-0.5 text-[30px] leading-[0.94] uppercase text-[#111111] sm:text-[34px]">
-                {lesson.title}
-              </h1>
-              <PrintStar
-                variant="bw-leopard-pink"
-                className="mt-0.5 h-8 w-8 shrink-0 rotate-6"
-              />
-            </div>
+            <h1 className="font-display mt-2 pb-0.5 text-[30px] leading-[0.94] uppercase text-[#111111] sm:text-[34px]">
+              {lesson.title}
+            </h1>
             <p className="mt-1.5 text-xs leading-relaxed text-[#6F686C] sm:text-sm">
               {lesson.subtitle}
             </p>
           </div>
 
-          {/* 3-Pill Switcher: Урок | Задание | Материалы */}
-          <div className="grid grid-cols-3 gap-1.5 rounded-full border border-[#E2DADD] bg-white p-1">
+          {/* 2-Pill Switcher: Урок | Задание */}
+          <div className="grid grid-cols-2 gap-1.5 rounded-full border border-[#E2DADD] bg-white p-1">
             {(
               [
                 { id: 'lesson', label: 'Урок' },
                 { id: 'task', label: 'Задание' },
-                { id: 'materials', label: 'Материалы' },
               ] as const
             ).map((t) => (
               <button
@@ -451,48 +442,10 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
           {modalTab === 'lesson' && (
             <div className="space-y-3.5">
               <div className="rounded-[18px] border border-[#E2DADD] bg-white p-4">
-                <p className="font-display text-lg uppercase text-[#111111]">Содержание</p>
-                <div className="mt-2 divide-y divide-[#EAE3E6]">
-                  {lesson.chapters.map((ch, idx) => {
-                    const active = idx === activeChapterIdx;
-                    const chPct = Math.round(((idx + 1) / lesson.chapters.length) * 100);
-                    return (
-                      <button
-                        key={ch.timecode}
-                        type="button"
-                        onClick={() => {
-                          setActiveChapterIdx(idx);
-                          setProgressPct(chPct);
-                          setIsPlaying(true);
-                          onRecordWatchProgress(lesson.id, chPct, 10, false);
-                        }}
-                        className="flex min-h-[46px] w-full items-center justify-between gap-3 py-2 text-left transition-colors hover:text-[#E91E78]"
-                      >
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <span
-                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[1.5px] ${
-                              active
-                                ? 'border-[#E91E78] bg-[#E91E78] text-white'
-                                : 'border-[#111111] text-[#111111]'
-                            }`}
-                          >
-                            <Play className="ml-0.5 h-3 w-3" />
-                          </span>
-                          <span
-                            className={`truncate text-xs sm:text-sm ${
-                              active ? 'font-extrabold text-[#111111]' : 'font-semibold text-[#111111]'
-                            }`}
-                          >
-                            {ch.title}
-                          </span>
-                        </div>
-                        <span className="text-[11px] font-semibold text-[#6F686C] tabular-nums">
-                          {ch.timecode}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <p className="font-display text-lg uppercase text-[#111111]">ОПИСАНИЕ УРОКА</p>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#6F686C] sm:text-sm">
+                  {lesson.description}
+                </p>
               </div>
 
               {/* Watch-through metric + Independent Manual Completion Mark (DATA-03) */}
@@ -528,8 +481,8 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
             <div className="space-y-4">
               <div className="relative rounded-[20px] border border-[#E91E78]/20 bg-[#FCD6E7]/45 p-4 sm:p-5">
                 <PrintStar
-                  variant="steel"
-                  className="pointer-events-none absolute top-3 right-3.5 h-8 w-8 -rotate-6"
+                  variant="steel-six"
+                  className="pointer-events-none absolute top-2.5 right-3 h-10 w-10 -rotate-12 drop-shadow-[0_4px_8px_rgba(17,17,17,0.26)]"
                 />
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
@@ -697,32 +650,6 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
                   })}
                 </div>
               )}
-            </div>
-          )}
-
-          {/* TAB 3: МАТЕРИАЛЫ */}
-          {modalTab === 'materials' && (
-            <div className="space-y-3 rounded-[18px] border border-[#E2DADD] bg-white p-4 text-xs">
-              <p className="font-display text-lg uppercase text-[#111111]">ОПИСАНИЕ И ПАРАМЕТРЫ</p>
-              <p className="leading-relaxed text-[#6F686C]">{lesson.description}</p>
-              <div className="grid grid-cols-2 gap-2 border-t border-[#EAE3E6] pt-2">
-                <div className="rounded-xl bg-[#FAF8F6] p-2.5">
-                  <span className="text-[#6F686C]">Преподаватель</span>
-                  <p className="mt-0.5 font-bold text-[#111111]">{lesson.teacher}</p>
-                </div>
-                <div className="rounded-xl bg-[#FAF8F6] p-2.5">
-                  <span className="text-[#6F686C]">Высота каблука</span>
-                  <p className="mt-0.5 font-bold text-[#111111]">{lesson.heelsHeight}</p>
-                </div>
-                <div className="rounded-xl bg-[#FAF8F6] p-2.5">
-                  <span className="text-[#6F686C]">Темп трека</span>
-                  <p className="mt-0.5 font-bold text-[#111111]">{lesson.bpm}</p>
-                </div>
-                <div className="rounded-xl bg-[#FAF8F6] p-2.5">
-                  <span className="text-[#6F686C]">Длительность</span>
-                  <p className="mt-0.5 font-bold text-[#111111]">{lesson.durationMinutes} мин</p>
-                </div>
-              </div>
             </div>
           )}
         </div>

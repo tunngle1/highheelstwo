@@ -177,14 +177,16 @@ export type PrintStarVariant =
   | 'leopard-starburst-center'
   | 'bw-leopard-pink'
   | 'cheetah-pink'
-  | 'steel';
+  | 'steel'
+  | 'steel-six'
+  | 'steel-burst';
 
 interface PrintStarProps {
   variant?: PrintStarVariant;
   className?: string;
 }
 
-const PRINT_STAR_IMAGE_MAP: Record<Exclude<PrintStarVariant, 'steel'>, string> = {
+const PRINT_STAR_IMAGE_MAP: Record<PrintStarVariant, string> = {
   'zebra-pink': '/assets/stars/zebra-pink-outline.png',
   'zebra-pink-center': '/assets/stars/zebra-pink-center.png',
   'zebra-starburst': '/assets/stars/zebra-starburst.png',
@@ -193,65 +195,18 @@ const PRINT_STAR_IMAGE_MAP: Record<Exclude<PrintStarVariant, 'steel'>, string> =
   'leopard-starburst-center': '/assets/stars/leopard-starburst-center.png',
   'bw-leopard-pink': '/assets/stars/bw-leopard-pink-outline.png',
   'cheetah-pink': '/assets/stars/bw-leopard-pink-outline.png',
+  steel: '/assets/stars/steel-six.png',
+  'steel-six': '/assets/stars/steel-six.png',
+  'steel-burst': '/assets/stars/steel-burst.png',
 };
 
 /**
- * Фирменные звёзды клуба: прозрачные PNG из референсов (зебра / леопард) и 3D стальная звезда
+ * Фирменные звёзды клуба: прозрачные PNG из референсов (зебра / леопард / сталь)
  */
 export const PrintStar: React.FC<PrintStarProps> = ({
   variant = 'zebra-pink',
   className = 'h-12 w-12',
 }) => {
-  const uid = React.useId().replace(/:/g, '');
-
-  if (variant === 'steel') {
-    const baseGrad = `steel-base-${uid}`;
-    const darkFacet = `steel-dark-${uid}`;
-    const lightFacet = `steel-light-${uid}`;
-    return (
-      <svg
-        viewBox="0 0 100 100"
-        fill="none"
-        aria-hidden="true"
-        className={`select-none drop-shadow-[0_4px_10px_rgba(17,17,17,0.28)] ${className}`}
-      >
-        <defs>
-          <linearGradient id={baseGrad} x1="14" y1="8" x2="88" y2="92" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FFFFFF" />
-            <stop offset="28%" stopColor="#D7DCE2" />
-            <stop offset="56%" stopColor="#7E8794" />
-            <stop offset="78%" stopColor="#F5F7FA" />
-            <stop offset="100%" stopColor="#5C6470" />
-          </linearGradient>
-          <linearGradient id={lightFacet} x1="50" y1="6" x2="50" y2="54" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.95" />
-            <stop offset="100%" stopColor="#C4CBD4" stopOpacity="0.4" />
-          </linearGradient>
-          <linearGradient id={darkFacet} x1="50" y1="52" x2="82" y2="88" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#6D7682" stopOpacity="0.7" />
-            <stop offset="100%" stopColor="#3B424D" stopOpacity="0.88" />
-          </linearGradient>
-        </defs>
-
-        <path
-          d="M50 5L62.2 34.4L94.2 36.8L69.6 57.4L77.4 88.8L50 71.8L22.6 88.8L30.4 57.4L5.8 36.8L37.8 34.4L50 5Z"
-          fill={`url(#${baseGrad})`}
-          stroke="#FFFFFF"
-          strokeOpacity="0.85"
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-        />
-        {/* 3D bevel facets meeting at the center apex */}
-        <polygon points="50,5 50,51 37.8,34.4" fill={`url(#${lightFacet})`} />
-        <polygon points="94.2,36.8 50,51 62.2,34.4" fill={`url(#${lightFacet})`} />
-        <polygon points="50,5 62.2,34.4 50,51" fill={`url(#${darkFacet})`} opacity="0.42" />
-        <polygon points="69.6,57.4 50,51 77.4,88.8" fill={`url(#${darkFacet})`} opacity="0.65" />
-        <polygon points="50,71.8 50,51 22.6,88.8" fill={`url(#${darkFacet})`} opacity="0.58" />
-        <polygon points="5.8,36.8 37.8,34.4 50,51" fill={`url(#${lightFacet})`} opacity="0.75" />
-      </svg>
-    );
-  }
-
   const src = PRINT_STAR_IMAGE_MAP[variant] ?? PRINT_STAR_IMAGE_MAP['zebra-pink'];
   return (
     <img
