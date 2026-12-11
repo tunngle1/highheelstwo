@@ -8,7 +8,7 @@ import {
   Play,
   Users,
 } from 'lucide-react';
-import { SparkleCluster, StickerPill, StickerVariant } from '../components/EditorialAccents';
+import { PrintStar, SparkleCluster, StickerPill, StickerVariant } from '../components/EditorialAccents';
 import { CLUB_EVENTS } from '../data/clubContent';
 import { DIRECTIONS, LESSON_MAP, SKILL_MAP } from '../data/lessons';
 import { MemberState, TabId } from '../types/club';
@@ -180,9 +180,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   'linear-gradient(90deg, #111111 0%, rgba(17,17,17,0.85) 38%, rgba(17,17,17,0.2) 62%, rgba(17,17,17,0) 85%)',
               }}
             />
-            <SparkleCluster
-              variant="chrome"
-              className="pointer-events-none absolute right-4 bottom-4 h-12 w-12"
+            <PrintStar
+              variant="zebra-pink"
+              className="pointer-events-none absolute right-4 bottom-4 h-12 w-12 rotate-6"
             />
 
             <div className="relative z-10 flex min-h-[246px] flex-col justify-center p-5 sm:min-h-[300px] sm:p-7">

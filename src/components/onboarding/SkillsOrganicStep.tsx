@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   ArrowDown,
+  Check,
   Flame,
   Footprints,
   Loader2,
@@ -94,8 +95,8 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
           ОПРЕДЕЛИМ ТВОЮ <span className="text-[#E91E78]">ТЕКУЩУЮ ТОЧКУ</span>
         </h1>
         <p className="mt-1 text-xs font-medium leading-snug text-[#6F686C]">
-          Оцени свои танцевальные навыки от 0 до 10. Не нужно сравнивать себя с другими танцорами.
-          Нам важно понять, с чего мы начинаем именно твой путь.
+          Оцени каждый из 6 навыков от 0 до 10. Не нужно сравнивать себя с другими танцорами — нам
+          важно понять, с чего начинается твой путь.
         </p>
 
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-full border border-[#EAE3E6] bg-white px-3 py-1.5 text-[10.5px] font-bold text-[#111111]">
@@ -105,7 +106,15 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
             <strong className="text-[#E91E78] tabular-nums">4–6</strong> уверенно ·{' '}
             <strong className="text-[#E91E78] tabular-nums">7–10</strong> профи
           </span>
-          <span className="font-extrabold text-[#E91E78] tabular-nums">{ratedCount}/6</span>
+          <span
+            className={`rounded-full px-2 py-0.5 font-extrabold tabular-nums ${
+              allSixRated
+                ? 'bg-[#2F855A]/15 text-[#2F855A]'
+                : 'bg-[#FCD6E7] text-[#E91E78]'
+            }`}
+          >
+            {allSixRated ? 'Готово 6/6' : `Оценено ${ratedCount} из 6`}
+          </span>
         </div>
 
         {initialScoresOverride && ratedCount === 0 && onApplyOverride && (
@@ -133,22 +142,27 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
               ref={(el) => {
                 skillRefs.current[skill.id] = el;
               }}
-              className={`rounded-[18px] border px-3.5 py-2 transition-colors ${
+              className={`rounded-[18px] px-3.5 py-2 transition-colors ${
                 isRated
-                  ? 'border-[#E91E78]/45 bg-[#FCD6E7]/35 text-[#111111]'
+                  ? 'border border-[#E91E78] bg-[#FCD6E7]/45 text-[#111111] shadow-club-card'
                   : showSpringDemo
-                  ? 'border-[#E91E78]/55 bg-white text-[#111111] shadow-club-card'
-                  : 'border-[#EAE3E6] bg-white text-[#111111]'
+                  ? 'border border-[#E91E78]/55 bg-white text-[#111111] shadow-club-card'
+                  : 'border border-dashed border-[#D6CBD0] bg-white text-[#111111]'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] ${
+                    className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] ${
                       isRated ? 'bg-[#E91E78] text-white' : 'bg-[#FCD6E7]/65 text-[#E91E78]'
                     }`}
                   >
                     <Icon className="h-4 w-4" />
+                    {isRated && (
+                      <span className="absolute -right-1 -bottom-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#111111] text-white">
+                        <Check className="h-2.5 w-2.5" strokeWidth={3} />
+                      </span>
+                    )}
                   </span>
                   <div className="min-w-0">
                     <p className="truncate text-[13px] font-extrabold leading-tight">
@@ -166,19 +180,21 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-baseline gap-0.5 tabular-nums">
-                  <span
-                    className={`text-[19px] font-extrabold leading-none ${
-                      isRated ? 'text-[#E91E78]' : 'text-[#6F686C]/45'
-                    }`}
-                  >
-                    {isRated ? val : '—'}
+                {isRated ? (
+                  <div className="flex shrink-0 items-baseline gap-0.5 tabular-nums">
+                    <span className="text-[19px] font-extrabold leading-none text-[#E91E78]">
+                      {val}
+                    </span>
+                    <span className="text-[11px] font-bold text-[#6F686C]">/10</span>
+                  </div>
+                ) : (
+                  <span className="shrink-0 rounded-full border border-[#EAE3E6] bg-[#FAF8F6] px-2.5 py-1 text-[10.5px] font-bold text-[#6F686C] whitespace-nowrap">
+                    Не оценено
                   </span>
-                  <span className="text-[11px] font-bold text-[#6F686C]">/10</span>
-                </div>
+                )}
               </div>
 
-              <div className="mt-1.5 flex items-center gap-2.5">
+              <div className="mt-1 flex min-h-[38px] items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => {

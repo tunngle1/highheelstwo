@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { ArrowRight } from 'lucide-react';
-import { SparkleCluster } from '../EditorialAccents';
+import { PrintStar } from '../EditorialAccents';
 import { OrganicScreenShell, OrganicStepHeader } from './OrganicDesignKit';
 
 interface IntroWelcomeStepProps {
@@ -47,9 +47,9 @@ export const IntroWelcomeStep: React.FC<IntroWelcomeStepProps> = ({
                 'linear-gradient(180deg, rgba(17,17,17,0.18) 0%, rgba(17,17,17,0.72) 100%)',
             }}
           />
-          <SparkleCluster
-            variant="chrome"
-            className="pointer-events-none absolute top-3.5 right-3.5 h-10 w-10"
+          <PrintStar
+            variant="leopard-pink"
+            className="pointer-events-none absolute top-3.5 right-3.5 h-11 w-11 -rotate-6"
           />
           <div className="absolute inset-x-0 bottom-0 p-4">
             <p className="font-display text-[28px] leading-[0.88] uppercase text-white">

@@ -145,11 +145,12 @@ input[type="range"].club-slider {
 input[type="range"].club-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 999px;
   background: #111111;
   border: 3px solid #E91E78;
+  box-shadow: 0 2px 6px rgba(17, 17, 17, 0.24);
   cursor: pointer;
   transition: transform 0.15s ease;
 }

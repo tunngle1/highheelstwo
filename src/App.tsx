@@ -79,7 +79,7 @@ export default function App() {
   );
 
   const [activeTab, setActiveTab] = useState<TabId>('home');
-  const [clubInitialSubTab, setClubInitialSubTab] = useState<'events' | 'media'>('events');
+  const [clubInitialSubTab, setClubInitialSubTab] = useState<'chats' | 'events' | 'media'>('chats');
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
   const [curatorOpen, setCuratorOpen] = useState(false);
   const [curatorMode, setCuratorMode] = useState<'chat' | 'studio' | 'stats'>('chat');
@@ -183,10 +183,10 @@ export default function App() {
     hapticSelection();
     setActiveTab(tab);
     if (tab === 'club') {
-      if (subSection === 'events' || subSection === 'media') {
+      if (subSection === 'events' || subSection === 'media' || subSection === 'chats') {
         setClubInitialSubTab(subSection);
       } else {
-        setClubInitialSubTab('events');
+        setClubInitialSubTab('chats');
       }
     }
     setMenuOpen(false);

@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import {
   ArrowRight,
+  ArrowUpRight,
   Calendar,
-  ExternalLink,
+  Megaphone,
   MessageCircle,
   Pause,
   Play,
+  Sparkles,
   Users,
 } from 'lucide-react';
 import { StickerPill } from '../components/EditorialAccents';
@@ -14,7 +16,7 @@ import { MemberState } from '../types/club';
 
 interface ClubScreenProps {
   state: MemberState;
-  initialSubTab?: 'events' | 'community' | 'media';
+  initialSubTab?: 'chats' | 'events' | 'media';
   onToggleEventBooking: (eventId: string) => void;
   onTogglePostLike?: (postId: string) => void;
   onAddComment?: (postId: string, text: string) => void;
@@ -25,16 +27,14 @@ interface ClubScreenProps {
 
 export const ClubScreen: React.FC<ClubScreenProps> = ({
   state,
-  initialSubTab = 'events',
+  initialSubTab = 'chats',
   onToggleEventBooking,
   onOpenCuratorChat,
 }) => {
-  const activeSubTab: 'events' | 'media' =
-    initialSubTab === 'media' ? 'media' : 'events';
-  const [subTab, setSubTab] = useState<'events' | 'media'>(activeSubTab);
+  const [subTab, setSubTab] = useState<'chats' | 'events' | 'media'>(initialSubTab);
 
   React.useEffect(() => {
-    setSubTab(initialSubTab === 'media' ? 'media' : 'events');
+    setSubTab(initialSubTab);
   }, [initialSubTab]);
 
   const [selectedEventDay, setSelectedEventDay] = useState<string>('all');
@@ -48,74 +48,61 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
       ? CLUB_EVENTS
       : CLUB_EVENTS.filter((e) => e.dayNumber === selectedEventDay);
 
+  const clubChannels = [
+    {
+      id: 'curator',
+      title: 'Личный чат с куратором',
+      subtitle: `${user.curatorName} · разбор видео и вопросы`,
+      icon: MessageCircle,
+      iconClass: 'bg-[#E91E78] text-white',
+      onClick: onOpenCuratorChat,
+    },
+    {
+      id: 'channel',
+      title: 'Канал клуба Кристины',
+      subtitle: 'Анонсы уроков, подкасты и новости набора',
+      icon: Megaphone,
+      iconClass: 'bg-[#111111] text-white',
+      href: 'https://t.me/highheelsclub_channel',
+    },
+    {
+      id: 'cohort',
+      title: 'Общий чат набора',
+      subtitle: `${user.cohortTotal} участниц · общение, поддержка и backstage`,
+      icon: Users,
+      iconClass: 'bg-[#FCD6E7] text-[#111111]',
+      href: user.communityChatLink,
+    },
+    {
+      id: 'group',
+      title: 'Чат твоей группы',
+      subtitle: user.curatorGroupLabel
+        ? `${user.curatorGroupLabel} · группа сопровождения`
+        : 'Чат с куратором и твоей группой',
+      icon: Sparkles,
+      iconClass: 'bg-[#EDE4FA] text-[#7C3AED]',
+      href: user.curatorChatLink,
+    },
+  ];
+
   return (
     <div className="space-y-5 pb-8">
       <div>
         <p className="text-[10.5px] font-extrabold tracking-[0.14em] text-[#6F686C] uppercase">
-          COMMUNITY · EVENTS · REPLAYS
+          CHANNELS · CHATS · EVENTS
         </p>
         <h1 className="font-display mt-1 text-[32px] leading-none uppercase text-[#111111] sm:text-[38px]">
-          КЛУБ И КОМЬЮНИТИ
+          КЛУБ И ЧАТЫ
         </h1>
         <p className="mt-1 text-xs font-medium text-[#6F686C]">
-          Набор #{user.cohortNumber} · {user.cohortTotal} участниц · закрытое пространство
+          Каналы, закрытые чаты Telegram, события и записи клуба
         </p>
       </div>
 
-      {/* Direct bridges to Curator Chat & Telegram Cohort Chat */}
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        <button
-          type="button"
-          onClick={onOpenCuratorChat}
-          className="flex min-h-[60px] items-center justify-between gap-3 rounded-[18px] bg-[#111111] px-4 py-3 text-left text-white transition-colors hover:bg-[#E91E78]"
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-[#E91E78] text-white">
-              <MessageCircle className="h-4 w-4" strokeWidth={1.85} />
-            </span>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <p className="truncate text-xs font-extrabold sm:text-sm">Чат с куратором</p>
-                <StickerPill variant="pink" size="xs">
-                  ЛИЧНО
-                </StickerPill>
-              </div>
-              <p className="truncate text-[11px] text-white/75">
-                {user.curatorName}
-                {user.curatorGroupLabel ? ` · ${user.curatorGroupLabel}` : ''}
-              </p>
-            </div>
-          </div>
-          <ExternalLink className="h-4 w-4 shrink-0 opacity-75" />
-        </button>
-
-        <a
-          href={user.communityChatLink}
-          target="_blank"
-          rel="noreferrer"
-          className="flex min-h-[60px] items-center justify-between gap-3 rounded-[18px] border border-[#111111]/15 bg-white px-4 py-3 text-left text-[#111111] transition-colors hover:border-[#E91E78]"
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-[#FCD6E7]/85 text-[#E91E78]">
-              <Users className="h-4 w-4" strokeWidth={1.85} />
-            </span>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <p className="truncate text-xs font-extrabold sm:text-sm">Закрытый чат в Telegram</p>
-                <StickerPill variant="pink" size="xs">
-                  {user.cohortTotal}
-                </StickerPill>
-              </div>
-              <p className="truncate text-[11px] text-[#6F686C]">Поддержка, кружки и backstage</p>
-            </div>
-          </div>
-          <ExternalLink className="h-4 w-4 shrink-0 text-[#6F686C]" />
-        </a>
-      </div>
-
-      {/* 2-Pill Switcher matching ТЗ (События | Записи) */}
-      <div className="grid grid-cols-2 gap-1 rounded-full border border-[#E2DADD] bg-white p-1">
+      {/* Clean 3-Pill Switcher (Чаты и каналы | События | Записи) */}
+      <div className="grid grid-cols-3 gap-1 rounded-full border border-[#E2DADD] bg-white p-1">
         {[
+          { id: 'chats' as const, label: 'Чаты и каналы' },
           { id: 'events' as const, label: 'События' },
           { id: 'media' as const, label: 'Записи' },
         ].map((t) => (
@@ -123,7 +110,7 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
             key={t.id}
             type="button"
             onClick={() => setSubTab(t.id)}
-            className={`min-h-[40px] rounded-full px-2 text-xs font-bold transition-colors ${
+            className={`min-h-[40px] rounded-full px-1.5 text-[11px] font-bold whitespace-nowrap transition-colors sm:text-xs ${
               subTab === t.id
                 ? 'bg-[#111111] text-white'
                 : 'text-[#6F686C] hover:text-[#111111]'
@@ -133,6 +120,67 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
           </button>
         ))}
       </div>
+
+      {/* ==================== TAB 1: TELEGRAM CHATS & CHANNELS HUB ==================== */}
+      {subTab === 'chats' && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between px-0.5">
+            <h2 className="font-display text-[22px] leading-none uppercase text-[#111111]">
+              КАНАЛЫ И ЧАТЫ КЛУБА
+            </h2>
+            <span className="text-[11px] font-bold text-[#6F686C]">Telegram</span>
+          </div>
+
+          <div className="divide-y divide-[#EAE3E6] overflow-hidden rounded-[20px] border border-[#E2DADD] bg-white shadow-club-card">
+            {clubChannels.map((item) => {
+              const Icon = item.icon;
+              const inner = (
+                <>
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <span
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${item.iconClass}`}
+                    >
+                      <Icon className="h-[18px] w-[18px]" strokeWidth={1.9} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-extrabold text-[#111111]">
+                        {item.title}
+                      </p>
+                      <p className="truncate text-xs text-[#6F686C]">{item.subtitle}</p>
+                    </div>
+                  </div>
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-[#E91E78]" />
+                </>
+              );
+
+              if (item.onClick) {
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={item.onClick}
+                    className="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#FAF8F6] active:bg-[#FAF8F6]"
+                  >
+                    {inner}
+                  </button>
+                );
+              }
+
+              return (
+                <a
+                  key={item.id}
+                  href={item.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#FAF8F6] active:bg-[#FAF8F6]"
+                >
+                  {inner}
+                </a>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* ==================== TAB 1: EVENTS ==================== */}
       {subTab === 'events' && (

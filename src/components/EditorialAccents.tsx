@@ -167,3 +167,81 @@ export const StickerPill: React.FC<StickerPillProps> = ({
     {children}
   </span>
 );
+
+export type PrintStarVariant = 'zebra-pink' | 'leopard-pink' | 'cheetah-pink';
+
+interface PrintStarProps {
+  variant?: PrintStarVariant;
+  className?: string;
+}
+
+/**
+ * Фирменная 5-конечная звезда с анималистичным принтом и розовой обводкой (по референсу)
+ */
+export const PrintStar: React.FC<PrintStarProps> = ({
+  variant = 'zebra-pink',
+  className = 'h-12 w-12',
+}) => {
+  const uid = React.useId().replace(/:/g, '');
+  const clipId = `pstar-clip-${uid}`;
+  const patId = `pstar-pat-${uid}`;
+
+  return (
+    <svg
+      viewBox="0 0 100 100"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <defs>
+        <clipPath id={clipId}>
+          <path d="M50 4L61.8 34.2L94.5 36.2L68.8 56.6L77.5 88.6L50 70.4L22.5 88.6L31.2 56.6L5.5 36.2L38.2 34.2L50 4Z" />
+        </clipPath>
+
+        {variant === 'zebra-pink' && (
+          <pattern id={patId} width="26" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(-24)">
+            <rect width="26" height="26" fill="#FFFFFF" />
+            <path d="M-2 3 C6 0, 12 7, 28 3 L28 11 C14 15, 6 8, -2 11 Z" fill="#111111" />
+            <path d="M-2 17 C8 14, 16 20, 28 17 L28 24 C15 27, 7 21, -2 24 Z" fill="#111111" />
+          </pattern>
+        )}
+
+        {variant === 'leopard-pink' && (
+          <pattern id={patId} width="32" height="32" patternUnits="userSpaceOnUse">
+            <rect width="32" height="32" fill="#D9A878" />
+            <circle cx="8" cy="8" r="4.2" fill="#231915" />
+            <circle cx="8" cy="8" r="2.1" fill="#A96E3D" />
+            <circle cx="23" cy="11" r="4.6" fill="#231915" />
+            <circle cx="23" cy="11" r="2.2" fill="#A96E3D" />
+            <circle cx="13" cy="24" r="4.4" fill="#231915" />
+            <circle cx="13" cy="24" r="2.1" fill="#A96E3D" />
+            <circle cx="27" cy="26" r="3.2" fill="#231915" />
+          </pattern>
+        )}
+
+        {variant === 'cheetah-pink' && (
+          <pattern id={patId} width="28" height="28" patternUnits="userSpaceOnUse">
+            <rect width="28" height="28" fill="#FDF2F7" />
+            <circle cx="7" cy="7" r="2.8" fill="#111111" />
+            <circle cx="20" cy="6" r="2.2" fill="#111111" />
+            <circle cx="14" cy="16" r="3" fill="#111111" />
+            <circle cx="6" cy="23" r="2.2" fill="#111111" />
+            <circle cx="23" cy="21" r="2.7" fill="#111111" />
+          </pattern>
+        )}
+      </defs>
+
+      <path
+        d="M50 4L61.8 34.2L94.5 36.2L68.8 56.6L77.5 88.6L50 70.4L22.5 88.6L31.2 56.6L5.5 36.2L38.2 34.2L50 4Z"
+        fill={`url(#${patId})`}
+        clipPath={`url(#${clipId})`}
+      />
+      <path
+        d="M50 4L61.8 34.2L94.5 36.2L68.8 56.6L77.5 88.6L50 70.4L22.5 88.6L31.2 56.6L5.5 36.2L38.2 34.2L50 4Z"
+        stroke="#E91E78"
+        strokeWidth="3.4"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+};
