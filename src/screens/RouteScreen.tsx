@@ -225,7 +225,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                 'linear-gradient(180deg, rgba(17,17,17,0.18) 0%, rgba(17,17,17,0.88) 100%)',
             }}
           />
-          <LightGlintFlare className="pointer-events-none absolute top-1.5 right-3 h-20 w-20 sm:h-24 sm:w-24" />
+          <LightGlintFlare className="pointer-events-none absolute top-3.5 right-4 h-11 w-11 sm:h-12 sm:w-12" />
 
           <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 sm:p-6">
             <div className="hhc-tape inline-block -rotate-[1.8deg] px-4 py-1.5">

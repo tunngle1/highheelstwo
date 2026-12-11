@@ -220,68 +220,88 @@ export const PrintStar: React.FC<PrintStarProps> = ({
 };
 
 /**
- * Деликатный студийный световой блик («светяшка») для тёмных баннеров
+ * Небольшой органичный асимметричный блик («светяшка») для тёмных баннеров
  */
 export const LightGlintFlare: React.FC<{ className?: string }> = ({
-  className = 'h-20 w-20',
+  className = 'h-11 w-11',
 }) => {
   const uid = React.useId().replace(/:/g, '');
   const haloId = `flare-halo-${uid}`;
   const coreId = `flare-core-${uid}`;
-  const rayXId = `flare-rx-${uid}`;
-  const rayYId = `flare-ry-${uid}`;
+  const ray1Id = `flare-r1-${uid}`;
+  const ray2Id = `flare-r2-${uid}`;
+  const ray3Id = `flare-r3-${uid}`;
 
   return (
     <svg
-      viewBox="0 0 120 120"
+      viewBox="0 0 100 100"
       fill="none"
       aria-hidden="true"
       className={`select-none ${className}`}
     >
       <defs>
         <radialGradient id={haloId} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.92" />
-          <stop offset="22%" stopColor="#FFF5FA" stopOpacity="0.52" />
-          <stop offset="52%" stopColor="#FCD6E7" stopOpacity="0.18" />
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.68" />
+          <stop offset="48%" stopColor="#FFF0F7" stopOpacity="0.16" />
           <stop offset="100%" stopColor="#FCD6E7" stopOpacity="0" />
         </radialGradient>
         <radialGradient id={coreId} cx="50%" cy="50%" r="50%">
           <stop offset="0%" stopColor="#FFFFFF" stopOpacity="1" />
-          <stop offset="55%" stopColor="#FFFFFF" stopOpacity="0.85" />
+          <stop offset="55%" stopColor="#FFFFFF" stopOpacity="0.82" />
           <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
         </radialGradient>
-        <linearGradient id={rayXId} x1="0%" y1="50%" x2="100%" y2="50%">
+        <linearGradient id={ray1Id} x1="14" y1="52" x2="86" y2="52" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
-          <stop offset="35%" stopColor="#FFFFFF" stopOpacity="0.32" />
-          <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.96" />
-          <stop offset="65%" stopColor="#FFFFFF" stopOpacity="0.32" />
+          <stop offset="32%" stopColor="#FFFFFF" stopOpacity="0.45" />
+          <stop offset="47%" stopColor="#FFFFFF" stopOpacity="0.98" />
+          <stop offset="68%" stopColor="#FFFFFF" stopOpacity="0.38" />
           <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
         </linearGradient>
-        <linearGradient id={rayYId} x1="50%" y1="0%" x2="50%" y2="100%">
+        <linearGradient id={ray2Id} x1="30" y1="52" x2="74" y2="52" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
-          <stop offset="35%" stopColor="#FFFFFF" stopOpacity="0.32" />
-          <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.96" />
-          <stop offset="65%" stopColor="#FFFFFF" stopOpacity="0.32" />
+          <stop offset="30%" stopColor="#FFFFFF" stopOpacity="0.4" />
+          <stop offset="41%" stopColor="#FFFFFF" stopOpacity="0.95" />
+          <stop offset="70%" stopColor="#FFFFFF" stopOpacity="0.35" />
+          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id={ray3Id} x1="36" y1="52" x2="64" y2="52" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
+          <stop offset="43%" stopColor="#FFFFFF" stopOpacity="0.85" />
           <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
         </linearGradient>
       </defs>
 
-      {/* Ambient studio halo */}
-      <circle cx="60" cy="60" r="54" fill={`url(#${haloId})`} />
+      {/* Small soft ambient halo */}
+      <circle cx="48" cy="52" r="24" fill={`url(#${haloId})`} />
 
-      {/* Orthogonal horizontal & vertical optical streaks */}
-      <ellipse cx="60" cy="60" rx="52" ry="2.2" fill={`url(#${rayXId})`} />
-      <ellipse cx="60" cy="60" rx="2.2" ry="52" fill={`url(#${rayYId})`} />
-
-      {/* Subtle 45-degree specular diagonal rays */}
-      <g transform="rotate(45 60 60)" opacity="0.46">
-        <ellipse cx="60" cy="60" rx="34" ry="1.4" fill={`url(#${rayXId})`} />
-        <ellipse cx="60" cy="60" rx="1.4" ry="34" fill={`url(#${rayYId})`} />
+      {/* Primary tilted slim asymmetric streak (-16deg) */}
+      <g transform="rotate(-16 48 52)" opacity="0.92">
+        <path
+          d="M14 52 C28 50.9, 41 50.4, 48 50.2 C57 50.4, 72 50.9, 86 52 C72 53.1, 57 53.6, 48 53.8 C41 53.6, 28 53.1, 14 52 Z"
+          fill={`url(#${ray1Id})`}
+        />
       </g>
 
-      {/* Luminous pure-white optical core */}
-      <circle cx="60" cy="60" r="11" fill={`url(#${coreId})`} />
-      <circle cx="60" cy="60" r="4.2" fill="#FFFFFF" />
+      {/* Secondary shorter non-orthogonal asymmetric streak (68deg) */}
+      <g transform="rotate(68 48 52)" opacity="0.78">
+        <path
+          d="M30 52 C38 51.1, 44 50.6, 48 50.5 C55 50.7, 64 51.2, 74 52 C64 52.8, 55 53.3, 48 53.5 C44 53.4, 38 52.9, 30 52 Z"
+          fill={`url(#${ray2Id})`}
+        />
+      </g>
+
+      {/* Subtle third micro-ray sliver (118deg) */}
+      <g transform="rotate(118 48 52)" opacity="0.4">
+        <path
+          d="M36 52 C42 51.4, 45 51.1, 48 51.1 C53 51.2, 58 51.5, 64 52 C58 52.5, 53 52.8, 48 52.9 C45 52.9, 42 52.6, 36 52 Z"
+          fill={`url(#${ray3Id})`}
+        />
+      </g>
+
+      {/* Crisp bright core + tiny offset specular dot */}
+      <circle cx="48" cy="52" r="6.5" fill={`url(#${coreId})`} />
+      <circle cx="48" cy="52" r="2.6" fill="#FFFFFF" />
+      <circle cx="65" cy="34" r="1.5" fill="#FFFFFF" opacity="0.82" />
     </svg>
   );
 };
