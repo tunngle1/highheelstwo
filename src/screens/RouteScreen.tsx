@@ -6,14 +6,13 @@ import {
   ChevronRight,
   Film,
   Lock,
-  Play,
   Send,
   Upload,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { LightGlintFlare, PrintStar, StickerPill } from '../components/EditorialAccents';
 import { getStatusLabel } from '../components/LessonDetailModal';
-import { DIRECTIONS, LESSON_MAP, SKILL_MAP } from '../data/lessons';
+import { LESSON_MAP, SKILL_MAP } from '../data/lessons';
 import { getBaseStarterLessons } from '../engine/routeEngine';
 import { MemberState, SkillId } from '../types/club';
 import { validateVideoFileDuration } from '../utils/videoValidation';
@@ -147,31 +146,6 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   const isPreliminaryRoute = route.isPreliminary ?? latestDiag?.status !== 'approved';
 
   const currentWeekNum = Math.min(4, Math.max(1, route.currentWeek));
-  const currentWeekPlan =
-    route.weeks.find((w) => w.weekNumber === currentWeekNum) ?? route.weeks[0];
-  const allAssignedLessonIds = route.weeks.flatMap((w) => w.assignedLessonIds);
-  const totalMonthLessons = Math.max(allAssignedLessonIds.length, 6);
-  const completedMonthLessons = allAssignedLessonIds.filter((id) =>
-    watchedLessonIds.includes(id)
-  ).length;
-  const monthProgressPct = Math.round((completedMonthLessons / totalMonthLessons) * 100);
-  const nextUnwatchedId = !currentWeekPlan.isCheckpointWeek
-    ? currentWeekPlan.assignedLessonIds.find((id) => !watchedLessonIds.includes(id)) ??
-      currentWeekPlan.assignedLessonIds[0]
-    : undefined;
-  const nextLesson = nextUnwatchedId ? LESSON_MAP[nextUnwatchedId] : null;
-
-  const primaryDirTitle =
-    DIRECTIONS.find((d) => d.id === onboarding.directionId)?.title ?? 'Направление';
-  const secondaryDirTitle = onboarding.secondaryDirectionId
-    ? DIRECTIONS.find((d) => d.id === onboarding.secondaryDirectionId)?.title
-    : null;
-  const strongSkillNames = (route.strongestSkills ?? [])
-    .slice(0, 2)
-    .map((id) => SKILL_MAP[id].name.toLowerCase());
-  const focusSkillNames = route.prioritySkills
-    .slice(0, 2)
-    .map((id) => SKILL_MAP[id].name.toLowerCase());
 
   const openVideoForm = (mode: 'diagnostic' | 'point_b' | 'checkpoint') => {
     setDiagMode(mode);
@@ -237,122 +211,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
         </div>
       </section>
 
-      {/* 2. GOAL, STRENGTHS/FOCUS, PROGRESS BAR & TIMELINE STEPPER */}
-      <section className="space-y-4 rounded-[18px] border border-[#E2DADD] bg-white p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold tracking-[0.04em] text-[#6F686C] uppercase">
-              Направление · {primaryDirTitle}
-              {secondaryDirTitle ? ` + ${secondaryDirTitle}` : ''}
-            </p>
-            <h1 className="mt-1 text-base font-extrabold leading-snug text-[#111111] sm:text-lg">
-              {onboarding.primaryGoal || onboarding.goal12Weeks}
-            </h1>
-          </div>
-          {isPreliminaryRoute ? (
-            <StickerPill variant="pink" size="xs">
-              Предварительный
-            </StickerPill>
-          ) : (
-            <span className="shrink-0 rounded-full border border-[#2F855A]/30 bg-[#2F855A]/12 px-2.5 py-1 text-[10.5px] font-extrabold text-[#2F855A] uppercase">
-              Подтверждён
-            </span>
-          )}
-        </div>
-
-        {(strongSkillNames.length > 0 || focusSkillNames.length > 0) && (
-          <div className="grid grid-cols-1 gap-2 rounded-[14px] bg-[#FAF8F6] p-3 text-xs sm:grid-cols-2">
-            <div>
-              <p className="text-[10.5px] font-bold text-[#6F686C] uppercase">
-                Сильные стороны по анкете
-              </p>
-              <p className="mt-0.5 font-bold text-[#111111]">{strongSkillNames.join(' · ')}</p>
-            </div>
-            <div>
-              <p className="text-[10.5px] font-bold text-[#E91E78] uppercase">
-                На чём сфокусируемся
-              </p>
-              <p className="mt-0.5 font-bold text-[#111111]">{focusSkillNames.join(' · ')}</p>
-            </div>
-          </div>
-        )}
-
-        <div>
-          <div className="flex items-center justify-between text-xs font-bold">
-            <span className="text-[#111111]">
-              Пройдено {completedMonthLessons} из {totalMonthLessons} уроков
-            </span>
-            <span className="text-[#E91E78] tabular-nums">
-              Неделя {currentWeekNum} из 4
-            </span>
-          </div>
-          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#EAE3E6]">
-            <div
-              className="h-full rounded-full bg-[#E91E78] transition-all duration-300"
-              style={{ width: `${monthProgressPct}%` }}
-            />
-          </div>
-        </div>
-
-        {/* Highlighted Next Action Card */}
-        <div className="rounded-[16px] border border-[#E2DADD] bg-[#FAF8F6] p-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <p className="font-display text-[17px] leading-none uppercase text-[#111111]">
-              Ближайшее действие
-            </p>
-            {nextLesson && (
-              <StickerPill variant="lime" size="xs">
-                NEW
-              </StickerPill>
-            )}
-          </div>
-          {nextLesson ? (
-            <button
-              type="button"
-              onClick={() => onOpenLesson(nextLesson.id)}
-              className="group mt-2.5 flex w-full items-center justify-between gap-3 text-left"
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FCD6E7] text-[#E91E78] transition-colors group-hover:bg-[#E91E78] group-hover:text-white">
-                  <Play className="ml-0.5 h-4 w-4 fill-current" />
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-extrabold text-[#111111]">
-                    Урок: {nextLesson.title}
-                  </p>
-                  <p className="text-xs text-[#6F686C]">
-                    {nextLesson.durationMinutes} мин · открыт {currentWeekPlan.unlockDateLabel}
-                  </p>
-                </div>
-              </div>
-              <ArrowRight className="h-4 w-4 shrink-0 text-[#111111] transition-transform group-hover:translate-x-0.5 group-hover:text-[#E91E78]" />
-            </button>
-          ) : (
-            <div className="mt-2.5 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-sm font-extrabold text-[#111111]">
-                  {currentWeekPlan.checkpointTitle || 'Контрольное задание недели'}
-                </p>
-                <p className="text-xs text-[#6F686C]">
-                  Сдача до пятницы ({currentWeekPlan.unlockDateLabel})
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  openVideoForm(currentWeekPlan.weekNumber === 12 ? 'point_b' : 'checkpoint')
-                }
-                className="shrink-0 rounded-full bg-[#111111] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#E91E78]"
-              >
-                Сдать →
-              </button>
-            </div>
-          )}
-        </div>
-
-      </section>
-
-      {/* 3. VISUAL 4-WEEK MONTHLY CALENDAR */}
+      {/* 2. VISUAL 4-WEEK MONTHLY CALENDAR */}
       <section>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
