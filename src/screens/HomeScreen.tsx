@@ -205,8 +205,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             className="hhc-tape relative block w-full -rotate-[1.2deg] px-5 pt-4 pb-5 text-left transition-transform duration-100 ease-out active:scale-[0.98]"
           >
             <PrintStar
-              variant="steel"
-              className="pointer-events-none absolute top-2.5 right-3.5 h-10 w-10 rotate-6"
+              variant="leopard-starburst-center"
+              className="pointer-events-none absolute top-2 right-3 h-11 w-11 rotate-6"
             />
             <p className="pr-12 text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
               {hasDraft ? 'Анкета не завершена' : 'Твой первый шаг'}
@@ -234,8 +234,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             className="hhc-tape relative block w-full -rotate-[1.2deg] px-5 pt-4 pb-5 text-left transition-transform duration-100 ease-out active:scale-[0.98]"
           >
             <PrintStar
-              variant="steel"
-              className="pointer-events-none absolute top-2.5 right-3.5 h-10 w-10 rotate-6"
+              variant="leopard-starburst-center"
+              className="pointer-events-none absolute top-2 right-3 h-11 w-11 rotate-6"
             />
             <p className="truncate pr-12 text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
               Твой путь · {directionTitle}

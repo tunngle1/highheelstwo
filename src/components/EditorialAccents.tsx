@@ -174,6 +174,7 @@ export type PrintStarVariant =
   | 'zebra-starburst'
   | 'leopard-pink'
   | 'leopard-starburst-pink'
+  | 'leopard-starburst-center'
   | 'bw-leopard-pink'
   | 'cheetah-pink'
   | 'steel';
@@ -189,6 +190,7 @@ const PRINT_STAR_IMAGE_MAP: Record<Exclude<PrintStarVariant, 'steel'>, string> =
   'zebra-starburst': '/assets/stars/zebra-starburst.png',
   'leopard-pink': '/assets/stars/leopard-pink-outline.png',
   'leopard-starburst-pink': '/assets/stars/leopard-starburst-pink.png',
+  'leopard-starburst-center': '/assets/stars/leopard-starburst-center.png',
   'bw-leopard-pink': '/assets/stars/bw-leopard-pink-outline.png',
   'cheetah-pink': '/assets/stars/bw-leopard-pink-outline.png',
 };
