@@ -80,55 +80,51 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
       <div className="relative z-10 flex flex-1 flex-col overflow-y-auto overscroll-y-contain px-5 pt-3.5 pb-2 space-y-3.5">
         {submitted ? (
           <div className="my-auto space-y-4">
-            <div className="relative rounded-[24px] bg-[#111111] p-6 text-white shadow-club-floating">
-              <PrintStar
-                variant="leopard-starburst-pink"
-                className="pointer-events-none absolute top-2 right-2.5 h-14 w-14 rotate-[16deg] drop-shadow-[0_3px_12px_rgba(233,30,120,0.4)]"
-              />
+            <div className="relative overflow-hidden rounded-[24px] bg-[#111111] p-6 text-white shadow-club-floating">
               <PrintStar
                 variant="steel-burst"
-                className="pointer-events-none absolute right-3.5 bottom-3 h-7 w-7 -rotate-[24deg] drop-shadow-[0_0_8px_rgba(255,255,255,0.45)]"
+                className="pointer-events-none absolute -right-7 -bottom-7 z-0 h-32 w-32 -rotate-[18deg] opacity-[0.28]"
               />
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#E91E78] text-white">
-                <CheckCircle2 className="h-6 w-6" />
+              <div className="relative z-10">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#E91E78] text-white">
+                  <CheckCircle2 className="h-6 w-6" />
+                </div>
+                <h1 className="font-display mt-4 text-[34px] leading-[0.92] uppercase text-white">
+                  ВИДЕО ОТПРАВЛЕНО!
+                </h1>
+                <p className="mt-2.5 text-sm leading-relaxed text-white/85">
+                  Куратор посмотрит твой танец, проверит маршрут и даст обратную связь.
+                </p>
               </div>
-              <h1 className="font-display mt-4 text-[34px] leading-[0.92] uppercase text-white">
-                ВИДЕО ОТПРАВЛЕНО!
-              </h1>
-              <p className="mt-2.5 text-sm leading-relaxed text-white/85">
-                Куратор посмотрит твой танец, проверит маршрут и даст обратную связь.
-              </p>
             </div>
           </div>
         ) : (
           <>
-            <div className="relative rounded-[24px] bg-[#111111] p-5 text-white shadow-club-floating">
-              <PrintStar
-                variant="leopard-starburst-pink"
-                className="pointer-events-none absolute top-2 right-2.5 h-14 w-14 rotate-[16deg] drop-shadow-[0_3px_12px_rgba(233,30,120,0.4)]"
-              />
+            <div className="relative overflow-hidden rounded-[24px] bg-[#111111] p-5 text-white shadow-club-floating">
               <PrintStar
                 variant="steel-burst"
-                className="pointer-events-none absolute right-3.5 bottom-3 h-7 w-7 -rotate-[24deg] drop-shadow-[0_0_8px_rgba(255,255,255,0.45)]"
+                className="pointer-events-none absolute -right-7 -bottom-7 z-0 h-32 w-32 -rotate-[18deg] opacity-[0.28]"
               />
-              <span className="inline-flex items-center gap-2 rounded-full bg-[#E91E78] px-3 py-1 text-[11px] font-bold text-white uppercase">
-                Точка А · Стартовое видео
-              </span>
+              <div className="relative z-10">
+                <span className="inline-flex items-center gap-2 rounded-full bg-[#E91E78] px-3 py-1 text-[11px] font-bold text-white uppercase">
+                  Точка А · Стартовое видео
+                </span>
 
-              <h1 className="font-display mt-3 text-[30px] leading-[0.94] uppercase text-white sm:text-[34px]">
-                ДАВАЙ ЗАФИКСИРУЕМ{' '}
-                <span className="text-[#FCD6E7]">ТВОЮ ТОЧКУ А</span>
-              </h1>
-              <div className="mt-2.5 space-y-2 text-xs leading-relaxed text-white/90">
-                <p>Поделись видео, которое отражает твой танец сейчас.</p>
-                <p>
-                  Это может быть исполнение своего или чужого хорео с недавней тренировки. Если
-                  есть кусочек импровизации — супер!
-                </p>
-                <p>
-                  Не нужно искать самое идеальное видео. Нам важно увидеть твою актуальную
-                  танцевальную форму, чтобы понимать, над чем работать и отслеживать твой рост.
-                </p>
+                <h1 className="font-display mt-3 text-[30px] leading-[0.94] uppercase text-white sm:text-[34px]">
+                  ДАВАЙ ЗАФИКСИРУЕМ{' '}
+                  <span className="text-[#FCD6E7]">ТВОЮ ТОЧКУ А</span>
+                </h1>
+                <div className="mt-2.5 space-y-2 text-xs leading-relaxed text-white/90">
+                  <p>Поделись видео, которое отражает твой танец сейчас.</p>
+                  <p>
+                    Это может быть исполнение своего или чужого хорео с недавней тренировки. Если
+                    есть кусочек импровизации — супер!
+                  </p>
+                  <p>
+                    Не нужно искать самое идеальное видео. Нам важно увидеть твою актуальную
+                    танцевальную форму, чтобы понимать, над чем работать и отслеживать твой рост.
+                  </p>
+                </div>
               </div>
             </div>
 

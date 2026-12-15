@@ -63,6 +63,10 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
 
   return (
     <OrganicScreenShell tone="light">
+      <PrintStar
+        variant="leopard-starburst-center"
+        className="pointer-events-none absolute bottom-20 -left-12 z-0 h-44 w-44 -rotate-[18deg] opacity-[0.15]"
+      />
       <OrganicStepHeader
         stepIndexLabel={stepIndexLabel}
         stepNumber={4}
@@ -81,25 +85,13 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
               {directionTitle}
             </StickerPill>
           )}
-          <div className="mt-2 flex items-center justify-between gap-2">
+          <div className="mt-2 flex items-baseline justify-between gap-2">
             <h1 className="font-display text-[32px] leading-[0.94] uppercase text-[#111111] sm:text-[36px]">
               К ЧЕМУ <span className="text-[#E91E78]">БУДЕМ ИДТИ?</span>
             </h1>
-            <div className="flex shrink-0 items-center gap-2">
-              <span className="text-xs font-extrabold text-[#E91E78] tabular-nums">
-                {selectedGoalIds.length}/3
-              </span>
-              <div className="flex shrink-0 items-start">
-                <PrintStar
-                  variant="leopard-starburst-center"
-                  className="pointer-events-none h-11 w-11 shrink-0 -rotate-[20deg] drop-shadow-[0_2px_6px_rgba(17,17,17,0.16)]"
-                />
-                <PrintStar
-                  variant="zebra-starburst"
-                  className="pointer-events-none -ml-2 mt-4 h-5 w-5 shrink-0 rotate-[30deg] drop-shadow-[0_2px_5px_rgba(17,17,17,0.18)]"
-                />
-              </div>
-            </div>
+            <span className="shrink-0 text-xs font-extrabold text-[#E91E78] tabular-nums">
+              {selectedGoalIds.length}/3
+            </span>
           </div>
           <p className="mt-1.5 text-xs font-medium leading-relaxed text-[#6F686C]">
             Какие цели для тебя важнее всего в ближайшие 1–3 месяца? Выбери до трёх целей и выдели

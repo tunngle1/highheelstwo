@@ -51,10 +51,6 @@ export const IntroWelcomeStep: React.FC<IntroWelcomeStepProps> = ({
             variant="leopard-starburst-pink"
             className="pointer-events-none absolute top-2.5 right-2.5 h-14 w-14 -rotate-[14deg] drop-shadow-[0_4px_12px_rgba(233,30,120,0.4)]"
           />
-          <PrintStar
-            variant="steel-six"
-            className="pointer-events-none absolute right-4 bottom-3 h-6 w-6 rotate-[24deg] drop-shadow-[0_0_8px_rgba(255,255,255,0.45)]"
-          />
           <div className="absolute inset-x-0 bottom-0 p-4">
             <p className="font-display text-[28px] leading-[0.88] uppercase text-white">
               HIGH HEELS <span className="text-[#FCD6E7]">CLUB</span>

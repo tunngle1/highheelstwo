@@ -62,6 +62,10 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
 
   return (
     <OrganicScreenShell tone="light">
+      <PrintStar
+        variant="bw-leopard-pink"
+        className="pointer-events-none absolute -right-12 bottom-16 z-0 h-44 w-44 rotate-[24deg] opacity-[0.15]"
+      />
       <OrganicStepHeader
         stepIndexLabel={stepIndexLabel}
         stepNumber={6}
@@ -80,27 +84,15 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
               ОПРЕДЕЛИМ ТВОЮ <span className="text-[#E91E78]">ТЕКУЩУЮ ТОЧКУ</span>
             </h1>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <span
-              className={`rounded-full px-2.5 py-1 text-[10.5px] font-extrabold tabular-nums ${
-                allSixRated
-                  ? 'bg-[#2F855A]/15 text-[#2F855A]'
-                  : 'bg-[#FCD6E7] text-[#E91E78]'
-              }`}
-            >
-              {allSixRated ? 'Готово 6/6' : `${ratedCount}/6`}
-            </span>
-            <div className="flex shrink-0 items-start">
-              <PrintStar
-                variant="bw-leopard-pink"
-                className="pointer-events-none h-11 w-11 shrink-0 rotate-[19deg] drop-shadow-[0_2px_6px_rgba(17,17,17,0.16)]"
-              />
-              <PrintStar
-                variant="leopard-pink"
-                className="pointer-events-none -ml-2 mt-4 h-5 w-5 shrink-0 -rotate-[25deg] drop-shadow-[0_2px_5px_rgba(17,17,17,0.18)]"
-              />
-            </div>
-          </div>
+          <span
+            className={`shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold tabular-nums ${
+              allSixRated
+                ? 'bg-[#2F855A]/15 text-[#2F855A]'
+                : 'bg-[#FCD6E7] text-[#E91E78]'
+            }`}
+          >
+            {allSixRated ? 'Готово 6/6' : `${ratedCount}/6`}
+          </span>
         </div>
         <p className="mt-1 text-xs font-medium leading-snug text-[#6F686C]">
           Оцени каждый из 6 навыков от 0 до 10. Не нужно сравнивать себя с другими танцорами — нам

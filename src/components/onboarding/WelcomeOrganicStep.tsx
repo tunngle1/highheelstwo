@@ -35,6 +35,10 @@ export const WelcomeOrganicStep: React.FC<WelcomeOrganicStepProps> = ({
 
   return (
     <OrganicScreenShell tone="light">
+      <PrintStar
+        variant="zebra-starburst"
+        className="pointer-events-none absolute top-10 -right-12 z-0 h-44 w-44 rotate-[20deg] opacity-[0.12]"
+      />
       <OrganicStepHeader
         stepIndexLabel="2/8"
         stepNumber={2}
@@ -48,25 +52,13 @@ export const WelcomeOrganicStep: React.FC<WelcomeOrganicStepProps> = ({
       />
 
       <div className="relative z-10 flex flex-1 flex-col overflow-y-auto overscroll-y-contain px-5 pt-4 pb-2 space-y-4">
-        <div className="flex items-start justify-between gap-2.5">
-          <div>
-            <h1 className="font-display text-[32px] leading-[0.92] uppercase text-[#111111] sm:text-[36px]">
-              ДАВАЙ <span className="text-[#E91E78]">ЗНАКОМИТЬСЯ!</span>
-            </h1>
-            <p className="mt-1 text-xs font-medium text-[#6F686C]">
-              Укажи имя и твой текущий этап в танцах.
-            </p>
-          </div>
-          <div className="flex shrink-0 items-start">
-            <PrintStar
-              variant="zebra-pink"
-              className="pointer-events-none h-12 w-12 shrink-0 -rotate-[16deg] drop-shadow-[0_2px_6px_rgba(17,17,17,0.16)]"
-            />
-            <PrintStar
-              variant="leopard-starburst-center"
-              className="pointer-events-none -ml-2 mt-5 h-5 w-5 shrink-0 rotate-[28deg] drop-shadow-[0_2px_5px_rgba(17,17,17,0.18)]"
-            />
-          </div>
+        <div>
+          <h1 className="font-display text-[32px] leading-[0.92] uppercase text-[#111111] sm:text-[36px]">
+            ДАВАЙ <span className="text-[#E91E78]">ЗНАКОМИТЬСЯ!</span>
+          </h1>
+          <p className="mt-1 text-xs font-medium text-[#6F686C]">
+            Укажи имя и твой текущий этап в танцах.
+          </p>
         </div>
 
         {/* Имя */}

@@ -60,16 +60,10 @@ export const DirectionLiquidStep: React.FC<DirectionLiquidStepProps> = ({
               Выбери до двух направлений ({selectedDirections.length}/2).
             </p>
           </div>
-          <div className="flex shrink-0 items-start">
-            <PrintStar
-              variant="zebra-pink-center"
-              className="pointer-events-none h-12 w-12 shrink-0 rotate-[16deg] drop-shadow-[0_2px_6px_rgba(17,17,17,0.16)]"
-            />
-            <PrintStar
-              variant="steel-six"
-              className="pointer-events-none -mt-1 -ml-2 h-5 w-5 shrink-0 -rotate-[24deg] drop-shadow-[0_2px_5px_rgba(17,17,17,0.18)]"
-            />
-          </div>
+          <PrintStar
+            variant="zebra-pink-center"
+            className="pointer-events-none mt-0.5 h-11 w-11 shrink-0 rotate-[16deg] drop-shadow-[0_2px_6px_rgba(17,17,17,0.16)]"
+          />
         </div>
 
         {/* 5 направлений: одно основное, одно дополнительное */}

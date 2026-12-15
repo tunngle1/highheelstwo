@@ -203,8 +203,12 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
 
   return (
     <div className="space-y-4 pb-8 sm:space-y-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
+      <div className="relative overflow-hidden rounded-[20px] py-1">
+        <PrintStar
+          variant="leopard-pink"
+          className="pointer-events-none absolute -top-6 -right-6 z-0 h-32 w-32 rotate-[18deg] opacity-[0.2]"
+        />
+        <div className="relative z-10">
           <p className="text-[10.5px] font-extrabold tracking-[0.14em] text-[#6F686C] uppercase">
             MY LIBRARY
           </p>
@@ -214,16 +218,6 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
           <p className="mt-1 text-xs font-medium text-[#6F686C]">
             Доступные уроки программы, избранное и пройденные занятия
           </p>
-        </div>
-        <div className="flex shrink-0 items-start">
-          <PrintStar
-            variant="leopard-pink"
-            className="pointer-events-none h-13 w-13 shrink-0 rotate-[18deg] drop-shadow-[0_3px_8px_rgba(17,17,17,0.18)]"
-          />
-          <PrintStar
-            variant="steel-six"
-            className="pointer-events-none -ml-2.5 mt-6 h-6 w-6 shrink-0 -rotate-[22deg] drop-shadow-[0_2px_6px_rgba(17,17,17,0.2)]"
-          />
         </div>
       </div>
 
