@@ -4,6 +4,7 @@ import { ArrowRight, Check } from 'lucide-react';
 import { DANCE_STATUS_OPTIONS } from '../../data/lessons';
 import { DanceStatus } from '../../types/club';
 import { hapticSelection } from '../../utils/haptics';
+import { PrintStar } from '../EditorialAccents';
 import { OrganicScreenShell, OrganicStepHeader } from './OrganicDesignKit';
 
 interface WelcomeOrganicStepProps {
@@ -47,13 +48,19 @@ export const WelcomeOrganicStep: React.FC<WelcomeOrganicStepProps> = ({
       />
 
       <div className="relative z-10 flex flex-1 flex-col overflow-y-auto overscroll-y-contain px-5 pt-4 pb-2 space-y-4">
-        <div>
-          <h1 className="font-display text-[32px] leading-[0.92] uppercase text-[#111111] sm:text-[36px]">
-            ДАВАЙ <span className="text-[#E91E78]">ЗНАКОМИТЬСЯ!</span>
-          </h1>
-          <p className="mt-1 text-xs font-medium text-[#6F686C]">
-            Укажи имя и твой текущий этап в танцах.
-          </p>
+        <div className="flex items-start justify-between gap-2.5">
+          <div>
+            <h1 className="font-display text-[32px] leading-[0.92] uppercase text-[#111111] sm:text-[36px]">
+              ДАВАЙ <span className="text-[#E91E78]">ЗНАКОМИТЬСЯ!</span>
+            </h1>
+            <p className="mt-1 text-xs font-medium text-[#6F686C]">
+              Укажи имя и твой текущий этап в танцах.
+            </p>
+          </div>
+          <PrintStar
+            variant="zebra-pink"
+            className="pointer-events-none h-10 w-10 shrink-0 rotate-6 drop-shadow-[0_2px_6px_rgba(17,17,17,0.16)]"
+          />
         </div>
 
         {/* Имя */}

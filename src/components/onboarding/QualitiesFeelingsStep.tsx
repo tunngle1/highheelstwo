@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { ArrowRight, Check } from 'lucide-react';
 import { CLUB_WISHES } from '../../data/lessons';
 import { hapticSelection } from '../../utils/haptics';
+import { PrintStar } from '../EditorialAccents';
 import { OrganicScreenShell, OrganicStepHeader } from './OrganicDesignKit';
 
 interface QualitiesFeelingsStepProps {
@@ -46,15 +47,21 @@ export const QualitiesFeelingsStep: React.FC<QualitiesFeelingsStepProps> = ({
 
       <div className="relative z-10 flex flex-1 flex-col overflow-y-auto overscroll-y-contain px-5 pt-3.5 pb-2">
         <div>
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex items-start justify-between gap-2">
             <h1 className="font-display text-[30px] leading-[0.94] uppercase text-[#111111] sm:text-[34px]">
               ЧТО ХОЧЕТСЯ ПРОКАЧАТЬ
               <br />
               <span className="text-[#E91E78]">В СВОЁМ ТАНЦЕ?</span>
             </h1>
-            <span className="shrink-0 text-xs font-extrabold text-[#E91E78] tabular-nums">
-              {selectedWishes.length}/3
-            </span>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="text-xs font-extrabold text-[#E91E78] tabular-nums">
+                {selectedWishes.length}/3
+              </span>
+              <PrintStar
+                variant="steel-six"
+                className="pointer-events-none h-9 w-9 rotate-12 drop-shadow-[0_2px_6px_rgba(17,17,17,0.18)]"
+              />
+            </div>
           </div>
           <p className="mt-1.5 text-xs font-medium leading-relaxed text-[#6F686C]">
             Выбери до трёх вариантов, которые сейчас для тебя наиболее актуальны.

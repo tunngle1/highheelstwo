@@ -10,7 +10,7 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
-import { StickerPill } from '../components/EditorialAccents';
+import { PrintStar, StickerPill } from '../components/EditorialAccents';
 import { CLUB_EVENTS, CLUB_MEDIA_LIBRARY } from '../data/clubContent';
 import { MemberState } from '../types/club';
 
@@ -87,16 +87,22 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
 
   return (
     <div className="space-y-5 pb-8">
-      <div>
-        <p className="text-[10.5px] font-extrabold tracking-[0.14em] text-[#6F686C] uppercase">
-          CHANNELS · CHATS · EVENTS
-        </p>
-        <h1 className="font-display mt-1 text-[32px] leading-none uppercase text-[#111111] sm:text-[38px]">
-          КЛУБ И ЧАТЫ
-        </h1>
-        <p className="mt-1 text-xs font-medium text-[#6F686C]">
-          Каналы, закрытые чаты Telegram, события и записи клуба
-        </p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[10.5px] font-extrabold tracking-[0.14em] text-[#6F686C] uppercase">
+            CHANNELS · CHATS · EVENTS
+          </p>
+          <h1 className="font-display mt-1 text-[32px] leading-none uppercase text-[#111111] sm:text-[38px]">
+            КЛУБ И ЧАТЫ
+          </h1>
+          <p className="mt-1 text-xs font-medium text-[#6F686C]">
+            Каналы, закрытые чаты Telegram, события и записи клуба
+          </p>
+        </div>
+        <PrintStar
+          variant="bw-leopard-pink"
+          className="pointer-events-none mt-1 h-10 w-10 shrink-0 -rotate-6 drop-shadow-[0_3px_8px_rgba(17,17,17,0.18)]"
+        />
       </div>
 
       {/* Clean 3-Pill Switcher (Чаты и каналы | События | Записи) */}

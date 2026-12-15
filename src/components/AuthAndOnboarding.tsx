@@ -857,6 +857,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
 
     return (
       <RouteResultStep
+        memberName={memberName.trim() || user.firstName}
         directionId={directionId}
         secondaryDirectionTitle={secondaryTitle}
         primaryGoalLabel={resolvedPrimaryGoal.label}

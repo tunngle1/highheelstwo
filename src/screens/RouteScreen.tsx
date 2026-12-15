@@ -213,14 +213,20 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
 
       {/* 2. VISUAL 4-WEEK MONTHLY CALENDAR */}
       <section>
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div>
-            <h2 className="font-display text-[24px] leading-none uppercase text-[#111111]">
-              КАЛЕНДАРЬ ЗАНЯТИЙ
-            </h2>
-            <p className="mt-1 text-[11px] text-[#6F686C]">
-              1–3 нед.: по 2 урока в понедельник · 4-я нед.: контроль и Точка Б
-            </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div>
+              <h2 className="font-display text-[24px] leading-none uppercase text-[#111111]">
+                КАЛЕНДАРЬ ЗАНЯТИЙ
+              </h2>
+              <p className="mt-1 text-[11px] text-[#6F686C]">
+                1–3 нед.: по 2 урока в понедельник · 4-я нед.: контроль и Точка Б
+              </p>
+            </div>
+            <PrintStar
+              variant="zebra-pink-center"
+              className="pointer-events-none h-9 w-9 shrink-0 rotate-6 drop-shadow-[0_2px_6px_rgba(17,17,17,0.16)]"
+            />
           </div>
           <span className="text-xs font-bold text-[#E91E78]">
             {route.methodologyStatus === 'curator_confirmed'

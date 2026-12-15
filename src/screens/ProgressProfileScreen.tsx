@@ -179,8 +179,12 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
   return (
     <div className="space-y-4 pb-8">
       {/* 1. COMPACT HORIZONTAL PROFILE HERO */}
-      <section className="rounded-[20px] border border-[#E2DADD] bg-white p-4">
-        <div className="flex items-center gap-3.5">
+      <section className="relative rounded-[20px] border border-[#E2DADD] bg-white p-4">
+        <PrintStar
+          variant="steel-six"
+          className="pointer-events-none absolute top-3 right-3 h-9 w-9 -rotate-12 drop-shadow-[0_3px_8px_rgba(17,17,17,0.2)]"
+        />
+        <div className="flex items-center gap-3.5 pr-9">
           <div className="relative h-16 w-16 shrink-0">
             <UserAvatar
               photoUrl={user.photoUrl}

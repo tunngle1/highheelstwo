@@ -203,16 +203,22 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
 
   return (
     <div className="space-y-4 pb-8 sm:space-y-5">
-      <div>
-        <p className="text-[10.5px] font-extrabold tracking-[0.14em] text-[#6F686C] uppercase">
-          MY LIBRARY
-        </p>
-        <h1 className="font-display mt-1 text-[32px] leading-none uppercase text-[#111111] sm:text-[38px]">
-          УРОКИ И РУТИНЫ
-        </h1>
-        <p className="mt-1 text-xs font-medium text-[#6F686C]">
-          Доступные уроки программы, избранное и пройденные занятия
-        </p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[10.5px] font-extrabold tracking-[0.14em] text-[#6F686C] uppercase">
+            MY LIBRARY
+          </p>
+          <h1 className="font-display mt-1 text-[32px] leading-none uppercase text-[#111111] sm:text-[38px]">
+            УРОКИ И РУТИНЫ
+          </h1>
+          <p className="mt-1 text-xs font-medium text-[#6F686C]">
+            Доступные уроки программы, избранное и пройденные занятия
+          </p>
+        </div>
+        <PrintStar
+          variant="leopard-pink"
+          className="pointer-events-none mt-1 h-10 w-10 shrink-0 rotate-6 drop-shadow-[0_3px_8px_rgba(17,17,17,0.18)]"
+        />
       </div>
 
       {/* Single flat 3-tab bar (R02) */}

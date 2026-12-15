@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { ArrowRight, Check, CheckCircle2, Upload, Video } from 'lucide-react';
+import { PrintStar } from '../EditorialAccents';
 import { OrganicScreenShell, OrganicStepHeader } from './OrganicDesignKit';
 
 interface DiagnosticVideoOrganicStepProps {
@@ -79,7 +80,11 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
       <div className="relative z-10 flex flex-1 flex-col overflow-y-auto overscroll-y-contain px-5 pt-3.5 pb-2 space-y-3.5">
         {submitted ? (
           <div className="my-auto space-y-4">
-            <div className="rounded-[24px] bg-[#111111] p-6 text-white shadow-club-floating">
+            <div className="relative rounded-[24px] bg-[#111111] p-6 text-white shadow-club-floating">
+              <PrintStar
+                variant="leopard-starburst-pink"
+                className="pointer-events-none absolute top-3.5 right-3.5 h-11 w-11 rotate-6 drop-shadow-[0_3px_12px_rgba(233,30,120,0.4)]"
+              />
               <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#E91E78] text-white">
                 <CheckCircle2 className="h-6 w-6" />
               </div>
@@ -93,7 +98,11 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
           </div>
         ) : (
           <>
-            <div className="rounded-[24px] bg-[#111111] p-5 text-white shadow-club-floating">
+            <div className="relative rounded-[24px] bg-[#111111] p-5 text-white shadow-club-floating">
+              <PrintStar
+                variant="leopard-starburst-pink"
+                className="pointer-events-none absolute top-3.5 right-3.5 h-11 w-11 rotate-6 drop-shadow-[0_3px_12px_rgba(233,30,120,0.4)]"
+              />
               <span className="inline-flex items-center gap-2 rounded-full bg-[#E91E78] px-3 py-1 text-[11px] font-bold text-white uppercase">
                 Точка А · Стартовое видео
               </span>
