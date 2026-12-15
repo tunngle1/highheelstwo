@@ -200,6 +200,10 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
             }}
           />
           <LightGlintFlare className="pointer-events-none absolute top-3.5 right-4 h-11 w-11 sm:h-12 sm:w-12" />
+          <PrintStar
+            variant="steel-six"
+            className="pointer-events-none absolute right-5 bottom-3.5 h-7 w-7 rotate-[26deg] opacity-90 drop-shadow-[0_0_6px_rgba(255,255,255,0.45)]"
+          />
 
           <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 sm:p-6">
             <div className="hhc-tape inline-block -rotate-[1.8deg] px-4 py-1.5">
@@ -223,10 +227,16 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                 1–3 нед.: по 2 урока в понедельник · 4-я нед.: контроль и Точка Б
               </p>
             </div>
-            <PrintStar
-              variant="zebra-pink-center"
-              className="pointer-events-none h-9 w-9 shrink-0 rotate-6 drop-shadow-[0_2px_6px_rgba(17,17,17,0.16)]"
-            />
+            <div className="flex shrink-0 items-start">
+              <PrintStar
+                variant="zebra-pink-center"
+                className="pointer-events-none h-11 w-11 shrink-0 -rotate-[16deg] drop-shadow-[0_2px_6px_rgba(17,17,17,0.16)]"
+              />
+              <PrintStar
+                variant="bw-leopard-pink"
+                className="pointer-events-none -ml-2 mt-5 h-5 w-5 shrink-0 rotate-[28deg] drop-shadow-[0_2px_5px_rgba(17,17,17,0.18)]"
+              />
+            </div>
           </div>
           <span className="text-xs font-bold text-[#E91E78]">
             {route.methodologyStatus === 'curator_confirmed'

@@ -89,10 +89,16 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
               <span className="text-xs font-extrabold text-[#E91E78] tabular-nums">
                 {selectedGoalIds.length}/3
               </span>
-              <PrintStar
-                variant="leopard-starburst-center"
-                className="pointer-events-none h-9 w-9 -rotate-6 drop-shadow-[0_2px_6px_rgba(17,17,17,0.16)]"
-              />
+              <div className="flex shrink-0 items-start">
+                <PrintStar
+                  variant="leopard-starburst-center"
+                  className="pointer-events-none h-11 w-11 shrink-0 -rotate-[20deg] drop-shadow-[0_2px_6px_rgba(17,17,17,0.16)]"
+                />
+                <PrintStar
+                  variant="zebra-starburst"
+                  className="pointer-events-none -ml-2 mt-4 h-5 w-5 shrink-0 rotate-[30deg] drop-shadow-[0_2px_5px_rgba(17,17,17,0.18)]"
+                />
+              </div>
             </div>
           </div>
           <p className="mt-1.5 text-xs font-medium leading-relaxed text-[#6F686C]">

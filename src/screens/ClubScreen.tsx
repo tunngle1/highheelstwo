@@ -99,10 +99,16 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
             Каналы, закрытые чаты Telegram, события и записи клуба
           </p>
         </div>
-        <PrintStar
-          variant="bw-leopard-pink"
-          className="pointer-events-none mt-1 h-10 w-10 shrink-0 -rotate-6 drop-shadow-[0_3px_8px_rgba(17,17,17,0.18)]"
-        />
+        <div className="flex shrink-0 items-start">
+          <PrintStar
+            variant="bw-leopard-pink"
+            className="pointer-events-none h-12 w-12 shrink-0 -rotate-[15deg] drop-shadow-[0_3px_8px_rgba(17,17,17,0.18)]"
+          />
+          <PrintStar
+            variant="zebra-starburst"
+            className="pointer-events-none -mt-1 -ml-2 h-5 w-5 shrink-0 rotate-[28deg] drop-shadow-[0_2px_5px_rgba(17,17,17,0.2)]"
+          />
+        </div>
       </div>
 
       {/* Clean 3-Pill Switcher (Чаты и каналы | События | Записи) */}

@@ -74,7 +74,11 @@ export const RouteResultStep: React.FC<RouteResultStepProps> = ({
         <div className="hhc-tape relative -rotate-[0.7deg] p-4 sm:p-5">
           <PrintStar
             variant="zebra-pink"
-            className="pointer-events-none absolute top-3 right-3 h-12 w-12 rotate-6 drop-shadow-[0_0_10px_rgba(255,255,255,0.92)]"
+            className="pointer-events-none absolute top-1.5 right-2 h-14 w-14 rotate-[15deg] drop-shadow-[0_0_10px_rgba(255,255,255,0.92)]"
+          />
+          <PrintStar
+            variant="steel-six"
+            className="pointer-events-none absolute right-12 bottom-2 h-6 w-6 -rotate-[22deg] drop-shadow-[0_0_6px_rgba(255,255,255,0.92)]"
           />
           <div className="pr-14">
             <StickerPill variant="pink" size="xs">

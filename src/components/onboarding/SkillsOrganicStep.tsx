@@ -90,10 +90,16 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
             >
               {allSixRated ? 'Готово 6/6' : `${ratedCount}/6`}
             </span>
-            <PrintStar
-              variant="bw-leopard-pink"
-              className="pointer-events-none h-9 w-9 rotate-6 drop-shadow-[0_2px_6px_rgba(17,17,17,0.16)]"
-            />
+            <div className="flex shrink-0 items-start">
+              <PrintStar
+                variant="bw-leopard-pink"
+                className="pointer-events-none h-11 w-11 shrink-0 rotate-[19deg] drop-shadow-[0_2px_6px_rgba(17,17,17,0.16)]"
+              />
+              <PrintStar
+                variant="leopard-pink"
+                className="pointer-events-none -ml-2 mt-4 h-5 w-5 shrink-0 -rotate-[25deg] drop-shadow-[0_2px_5px_rgba(17,17,17,0.18)]"
+              />
+            </div>
           </div>
         </div>
         <p className="mt-1 text-xs font-medium leading-snug text-[#6F686C]">

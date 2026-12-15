@@ -215,10 +215,16 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
             Доступные уроки программы, избранное и пройденные занятия
           </p>
         </div>
-        <PrintStar
-          variant="leopard-pink"
-          className="pointer-events-none mt-1 h-10 w-10 shrink-0 rotate-6 drop-shadow-[0_3px_8px_rgba(17,17,17,0.18)]"
-        />
+        <div className="flex shrink-0 items-start">
+          <PrintStar
+            variant="leopard-pink"
+            className="pointer-events-none h-13 w-13 shrink-0 rotate-[18deg] drop-shadow-[0_3px_8px_rgba(17,17,17,0.18)]"
+          />
+          <PrintStar
+            variant="steel-six"
+            className="pointer-events-none -ml-2.5 mt-6 h-6 w-6 shrink-0 -rotate-[22deg] drop-shadow-[0_2px_6px_rgba(17,17,17,0.2)]"
+          />
+        </div>
       </div>
 
       {/* Single flat 3-tab bar (R02) */}

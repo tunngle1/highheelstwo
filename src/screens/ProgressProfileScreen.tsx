@@ -182,7 +182,11 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
       <section className="relative rounded-[20px] border border-[#E2DADD] bg-white p-4">
         <PrintStar
           variant="steel-six"
-          className="pointer-events-none absolute top-3 right-3 h-9 w-9 -rotate-12 drop-shadow-[0_3px_8px_rgba(17,17,17,0.2)]"
+          className="pointer-events-none absolute top-2 right-2.5 h-11 w-11 rotate-[20deg] drop-shadow-[0_3px_8px_rgba(17,17,17,0.2)]"
+        />
+        <PrintStar
+          variant="zebra-pink"
+          className="pointer-events-none absolute top-11 right-1.5 h-5 w-5 -rotate-[18deg] drop-shadow-[0_2px_6px_rgba(17,17,17,0.18)]"
         />
         <div className="flex items-center gap-3.5 pr-9">
           <div className="relative h-16 w-16 shrink-0">

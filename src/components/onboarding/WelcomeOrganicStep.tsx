@@ -57,10 +57,16 @@ export const WelcomeOrganicStep: React.FC<WelcomeOrganicStepProps> = ({
               Укажи имя и твой текущий этап в танцах.
             </p>
           </div>
-          <PrintStar
-            variant="zebra-pink"
-            className="pointer-events-none h-10 w-10 shrink-0 rotate-6 drop-shadow-[0_2px_6px_rgba(17,17,17,0.16)]"
-          />
+          <div className="flex shrink-0 items-start">
+            <PrintStar
+              variant="zebra-pink"
+              className="pointer-events-none h-12 w-12 shrink-0 -rotate-[16deg] drop-shadow-[0_2px_6px_rgba(17,17,17,0.16)]"
+            />
+            <PrintStar
+              variant="leopard-starburst-center"
+              className="pointer-events-none -ml-2 mt-5 h-5 w-5 shrink-0 rotate-[28deg] drop-shadow-[0_2px_5px_rgba(17,17,17,0.18)]"
+            />
+          </div>
         </div>
 
         {/* Имя */}

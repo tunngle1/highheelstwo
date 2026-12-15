@@ -57,10 +57,16 @@ export const QualitiesFeelingsStep: React.FC<QualitiesFeelingsStepProps> = ({
               <span className="text-xs font-extrabold text-[#E91E78] tabular-nums">
                 {selectedWishes.length}/3
               </span>
-              <PrintStar
-                variant="steel-six"
-                className="pointer-events-none h-9 w-9 rotate-12 drop-shadow-[0_2px_6px_rgba(17,17,17,0.18)]"
-              />
+              <div className="flex shrink-0 items-start">
+                <PrintStar
+                  variant="steel-six"
+                  className="pointer-events-none h-12 w-12 shrink-0 rotate-[22deg] drop-shadow-[0_2px_6px_rgba(17,17,17,0.18)]"
+                />
+                <PrintStar
+                  variant="bw-leopard-pink"
+                  className="pointer-events-none -ml-2.5 mt-5 h-6 w-6 shrink-0 -rotate-[18deg] drop-shadow-[0_2px_5px_rgba(17,17,17,0.18)]"
+                />
+              </div>
             </div>
           </div>
           <p className="mt-1.5 text-xs font-medium leading-relaxed text-[#6F686C]">

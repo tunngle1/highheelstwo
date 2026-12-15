@@ -181,8 +181,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               }}
             />
             <PrintStar
+              variant="steel-six"
+              className="pointer-events-none absolute top-3.5 right-5 h-7 w-7 -rotate-[20deg] drop-shadow-[0_0_8px_rgba(255,255,255,0.5)]"
+            />
+            <PrintStar
               variant="leopard-starburst-pink"
-              className="pointer-events-none absolute right-3.5 bottom-3.5 h-16 w-16 rotate-6 drop-shadow-[0_4px_14px_rgba(233,30,120,0.45)]"
+              className="pointer-events-none absolute right-3 bottom-3 h-16 w-16 rotate-[14deg] drop-shadow-[0_4px_14px_rgba(233,30,120,0.45)]"
             />
 
             <div className="relative z-10 flex min-h-[246px] flex-col justify-center p-5 sm:min-h-[300px] sm:p-7">
@@ -204,10 +208,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             onClick={onOpenOnboarding}
             className="hhc-tape relative block w-full -rotate-[1.2deg] px-4 py-4 text-left transition-transform duration-100 ease-out active:scale-[0.98] sm:px-5 sm:py-5"
           >
+            <PrintStar
+              variant="steel-six"
+              className="pointer-events-none absolute top-1.5 right-2.5 h-6 w-6 rotate-[24deg] drop-shadow-[0_0_6px_rgba(255,255,255,0.9)]"
+            />
             <div className="flex items-center gap-3.5">
               <PrintStar
                 variant="zebra-pink"
-                className="pointer-events-none h-14 w-14 shrink-0 -rotate-6 drop-shadow-[0_0_10px_rgba(255,255,255,0.95)]"
+                className="pointer-events-none h-14 w-14 shrink-0 -rotate-[14deg] drop-shadow-[0_0_10px_rgba(255,255,255,0.95)]"
               />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
@@ -233,10 +241,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             onClick={() => onNavigate('route')}
             className="hhc-tape relative block w-full -rotate-[1.2deg] px-4 py-4 text-left transition-transform duration-100 ease-out active:scale-[0.98] sm:px-5 sm:py-5"
           >
+            <PrintStar
+              variant="steel-six"
+              className="pointer-events-none absolute top-1.5 right-2.5 h-6 w-6 rotate-[24deg] drop-shadow-[0_0_6px_rgba(255,255,255,0.9)]"
+            />
             <div className="flex items-center gap-3.5">
               <PrintStar
                 variant="zebra-pink"
-                className="pointer-events-none h-14 w-14 shrink-0 -rotate-6 drop-shadow-[0_0_10px_rgba(255,255,255,0.95)]"
+                className="pointer-events-none h-14 w-14 shrink-0 -rotate-[14deg] drop-shadow-[0_0_10px_rgba(255,255,255,0.95)]"
               />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
