@@ -14,6 +14,19 @@ import type {
   LevelChangeHistoryEntry,
   LevelChangeSource,
 } from '../src/types/club.ts';
+import {
+  applyGetCourseEvent,
+  buildGetCourseCheckoutUrl,
+  claimRecordForTelegram,
+  computeCohortAccess,
+  findSubscriptionByTelegramId,
+  formatRuDateLabel,
+  loadSubscriptionStore,
+  normalizeTelegramId,
+  resolveEffectiveStatus,
+  saveSubscriptionStore,
+  verifyTelegramInitData,
+} from '../api/_subscriptionStore.mjs';
 
 const SESSION_SECRET =
   process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16
@@ -683,6 +696,156 @@ export function createApiApp(): express.Express {
 
     const payload = await resolveKinescopeVideo(mapping);
     res.json(payload);
+  });
+
+  api.all('/getcourse-webhook', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.method !== 'GET' && req.method !== 'POST') {
+      res.status(405).json({ ok: false, error: 'Method not allowed' });
+      return;
+    }
+    const configuredSecret = process.env.GETCOURSE_WEBHOOK_SECRET?.trim();
+    if (!configuredSecret) {
+      res.status(503).json({ ok: false, error: 'GETCOURSE_WEBHOOK_SECRET не настроен на сервере.' });
+      return;
+    }
+    const bodyObj =
+      typeof req.body === 'object' && req.body !== null
+        ? (req.body as Record<string, unknown>)
+        : {};
+    const queryObj = req.query as Record<string, unknown>;
+    const providedSecret = String(
+      req.headers['x-webhook-secret'] ?? queryObj.secret ?? bodyObj.secret ?? ''
+    ).trim();
+    const bufA = Buffer.from(providedSecret, 'utf8');
+    const bufB = Buffer.from(configuredSecret, 'utf8');
+    if (bufA.length === 0 || bufA.length !== bufB.length || !crypto.timingSafeEqual(bufA, bufB)) {
+      res.status(401).json({ ok: false, error: 'Неверный секретный токен вебхука.' });
+      return;
+    }
+    const store = await loadSubscriptionStore();
+    const { store: nextStore, record } = applyGetCourseEvent(store, { ...queryObj, ...bodyObj });
+    await saveSubscriptionStore(nextStore, record);
+    res.json({
+      ok: true,
+      event: record.lastEvent,
+      status: record.status,
+      telegramId: record.telegramId ?? null,
+      gcUserId: record.gcUserId ?? null,
+      email: record.email ?? null,
+      paidUntilIso: record.paidUntilIso ?? null,
+      linked: Boolean(record.telegramId),
+    });
+  });
+
+  api.all('/subscription', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim() || '';
+    const enforced = process.env.ENFORCE_SUBSCRIPTION_GATE === 'true';
+    const initData = String(req.headers['x-telegram-init-data'] ?? '').trim();
+    let telegramId = normalizeTelegramId(
+      req.query.telegramId ??
+        (typeof req.body === 'object' && req.body !== null
+          ? (req.body as Record<string, unknown>).telegramId
+          : '')
+    );
+    let startParam = String(req.query.startParam ?? '').trim();
+    let verified = false;
+
+    if (botToken && initData) {
+      const check = verifyTelegramInitData(initData, botToken);
+      if (!check.valid) {
+        res.status(401).json({ error: 'Не пройдена проверка подписи Telegram initData.' });
+        return;
+      }
+      verified = true;
+      if (check.telegramId) telegramId = check.telegramId;
+      if (check.startParam) startParam = check.startParam;
+    } else if (enforced && botToken) {
+      res.status(401).json({ error: 'Откройте Mini App из Telegram для проверки подписки.' });
+      return;
+    }
+
+    let store = await loadSubscriptionStore();
+    const cohort = computeCohortAccess();
+    const checkoutUrl = buildGetCourseCheckoutUrl(
+      process.env.GETCOURSE_CHECKOUT_URL?.trim(),
+      telegramId
+    );
+    const supportUrl =
+      process.env.CLUB_SUPPORT_URL?.trim() || 'https://t.me/highheelsclub_support';
+
+    if (req.method === 'POST') {
+      const bodyObj =
+        typeof req.body === 'object' && req.body !== null
+          ? (req.body as Record<string, unknown>)
+          : {};
+      const action = String(bodyObj.action || 'claim_by_email').trim();
+      const claimed = claimRecordForTelegram(store, {
+        telegramId,
+        email: action === 'claim_by_email' ? String(bodyObj.email || '') : undefined,
+        claimCode: action === 'claim_by_code' ? String(bodyObj.code || '') : undefined,
+      });
+      if (!claimed.claimed || !claimed.record) {
+        res.status(404).json({
+          error:
+            claimed.reason === 'already_bound_to_other_user'
+              ? 'Эта покупка уже привязана к другому Telegram-аккаунту.'
+              : 'Оплата с этим email не найдена.',
+        });
+        return;
+      }
+      await saveSubscriptionStore(claimed.store, claimed.record);
+      const effectiveStatus = resolveEffectiveStatus(claimed.record);
+      res.json({
+        enforced,
+        verified,
+        subscriptionStatus: !enforced && effectiveStatus === 'none' ? 'active' : effectiveStatus,
+        paidUntilIso: claimed.record.paidUntilIso ?? null,
+        paidUntilLabel: claimed.record.paidUntilIso
+          ? formatRuDateLabel(claimed.record.paidUntilIso)
+          : '20 марта 2027',
+        graceUntilIso: claimed.record.graceUntilIso ?? null,
+        graceUntilLabel: claimed.record.graceUntilIso
+          ? formatRuDateLabel(claimed.record.graceUntilIso)
+          : null,
+        email: claimed.record.email ?? null,
+        gcUserId: claimed.record.gcUserId ?? null,
+        checkoutUrl,
+        supportUrl,
+        ...cohort,
+      });
+      return;
+    }
+
+    if (telegramId && startParam && startParam.startsWith('gc_')) {
+      const claimed = claimRecordForTelegram(store, { telegramId, claimCode: startParam });
+      if (claimed.claimed && claimed.record) {
+        store = claimed.store;
+        await saveSubscriptionStore(store, claimed.record);
+      }
+    }
+    const record = telegramId ? findSubscriptionByTelegramId(store, telegramId) : null;
+    const effectiveStatus = record ? resolveEffectiveStatus(record) : 'none';
+    const exposedStatus = !enforced && effectiveStatus === 'none' ? 'active' : effectiveStatus;
+    res.json({
+      enforced,
+      verified,
+      subscriptionStatus: exposedStatus,
+      paidUntilIso: record?.paidUntilIso ?? null,
+      paidUntilLabel: record?.paidUntilIso
+        ? formatRuDateLabel(record.paidUntilIso)
+        : !enforced
+          ? '20 марта 2027'
+          : 'Доступ ограничен',
+      graceUntilIso: record?.graceUntilIso ?? null,
+      graceUntilLabel: record?.graceUntilIso ? formatRuDateLabel(record.graceUntilIso) : null,
+      email: record?.email ?? null,
+      gcUserId: record?.gcUserId ?? null,
+      checkoutUrl,
+      supportUrl,
+      ...cohort,
+    });
   });
 
   app.use('/api', api);

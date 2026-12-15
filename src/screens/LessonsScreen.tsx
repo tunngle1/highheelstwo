@@ -31,8 +31,11 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
   const assignedMap = useMemo(() => getAssignedLessonWeekMap(state.route), [state.route]);
   const assignedIds = useMemo(() => Object.keys(assignedMap), [assignedMap]);
   const currentWeek = Math.min(4, Math.max(1, state.route?.currentWeek ?? 1));
+  const isPreLaunch = Boolean(state.user?.isPreLaunch);
+  const cohortStartLabel = state.user?.cohortStartLabel || '4 января';
 
   const isLessonUnlocked = (lessonId: string, level: number) => {
+    if (isPreLaunch) return false;
     if (level === 1 && (!state.route || state.route.isPreliminary)) return true;
     const weeks = assignedMap[lessonId] ?? [];
     if (weeks.length === 0) return level === 1;
@@ -40,6 +43,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
   };
 
   const getUnlockLabel = (lessonId: string) => {
+    if (isPreLaunch) return `Откроется ${cohortStartLabel}`;
     const weeks = assignedMap[lessonId] ?? [];
     const futureWeekNum = weeks.find((w) => w > currentWeek);
     if (!futureWeekNum || !state.route) return 'Закрыто до ПН';
@@ -284,18 +288,29 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => item.lessonId && onOpenLesson(item.lessonId)}
-                  className="flex w-full items-stretch gap-3 rounded-[18px] border border-[#E2DADD] bg-white p-2.5 text-left shadow-club-card transition-colors hover:border-[#E91E78]"
+                  disabled={isPreLaunch}
+                  onClick={() => !isPreLaunch && item.lessonId && onOpenLesson(item.lessonId)}
+                  className={`flex w-full items-stretch gap-3 rounded-[18px] border border-[#E2DADD] bg-white p-2.5 text-left shadow-club-card transition-colors ${
+                    isPreLaunch ? 'cursor-not-allowed opacity-75' : 'hover:border-[#E91E78]'
+                  }`}
                 >
                   <div className="relative h-[82px] w-28 shrink-0 overflow-hidden rounded-[14px] bg-[#111111] sm:h-24 sm:w-36">
                     <img
                       src={item.image}
                       alt={item.title}
-                      className="h-full w-full object-cover object-top"
+                      className={`h-full w-full object-cover object-top ${
+                        isPreLaunch ? 'grayscale opacity-45' : ''
+                      }`}
                     />
-                    <span className="absolute right-2 bottom-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white">
-                      <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
-                    </span>
+                    {isPreLaunch ? (
+                      <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-white">
+                        <Lock className="h-4 w-4 text-[#FCD6E7]" />
+                      </span>
+                    ) : (
+                      <span className="absolute right-2 bottom-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white">
+                        <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
+                      </span>
+                    )}
                     {idx === 0 && (
                       <StickerPill variant="lime" size="xs" className="absolute top-1.5 left-1.5">
                         NEW

@@ -13,6 +13,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { openExternalCheckout } from './api/subscriptionApi';
 import {
   hasOnboardingDraft,
   OnboardingWizard,
@@ -53,6 +54,8 @@ export default function App() {
     loginAsNewMember,
     logout,
     setSubscriptionStatus,
+    refreshSubscription,
+    claimSubscriptionByEmail,
     completeOnboarding,
     toggleLessonWatched,
     recordLessonWatchProgress,
@@ -130,12 +133,16 @@ export default function App() {
     );
   }
 
-  // 2. Проверка действующей подписки
-  if (state.user.subscriptionStatus !== 'active') {
+  // 2. Проверка действующей подписки (past_due пускаем в льготный период с баннером)
+  const hasAppAccess =
+    state.user.subscriptionStatus === 'active' || state.user.subscriptionStatus === 'past_due';
+  if (!hasAppAccess) {
     return (
       <SubscriptionGateScreen
         user={state.user}
         onActivateSubscription={setSubscriptionStatus}
+        onRefreshSubscription={refreshSubscription}
+        onClaimByEmail={claimSubscriptionByEmail}
         onLogout={logout}
       />
     );
@@ -269,6 +276,41 @@ export default function App() {
 
       {/* Main Content */}
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-3 sm:px-6 md:pb-12">
+        {state.user.subscriptionStatus === 'past_due' && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-[#D94343]/30 bg-[#D94343]/10 px-3.5 py-2.5 text-xs">
+            <div className="min-w-0 flex-1">
+              <p className="font-extrabold text-[#D94343]">
+                Не прошла оплата продления
+                {state.user.graceUntilLabel ? ` · доступ до ${state.user.graceUntilLabel}` : ''}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#111111]/80">
+                Обнови карту в GetCourse, чтобы обучение не прервалось.
+              </p>
+            </div>
+            {state.user.checkoutUrl && (
+              <button
+                type="button"
+                onClick={() => openExternalCheckout(state.user!.checkoutUrl!)}
+                className="shrink-0 rounded-full bg-[#D94343] px-3.5 py-1.5 text-[11px] font-extrabold text-white uppercase"
+              >
+                Обновить →
+              </button>
+            )}
+          </div>
+        )}
+
+        {state.user.isPreLaunch && (
+          <div className="mb-3 flex items-center justify-between gap-2 rounded-[16px] border border-[#E91E78]/25 bg-[#FCD6E7]/50 px-3.5 py-2.5 text-xs">
+            <p className="font-semibold text-[#111111]">
+              Старт обучения —{' '}
+              <strong className="font-extrabold text-[#E91E78]">
+                {state.user.cohortStartLabel || '4 января'}
+              </strong>
+              . Сейчас открыты онбординг и сдача Точки А.
+            </p>
+          </div>
+        )}
+
         {activeTab === 'home' && (
           <HomeScreen
             state={state}

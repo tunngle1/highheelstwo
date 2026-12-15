@@ -41,7 +41,9 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   onSubmitDiagnostic,
   onStartOnboarding,
 }) => {
-  const { route, onboarding, submissions, watchedLessonIds, confirmedScores } = state;
+  const { route, onboarding, submissions, watchedLessonIds, confirmedScores, user } = state;
+  const isPreLaunch = Boolean(user?.isPreLaunch);
+  const cohortStartLabel = user?.cohortStartLabel || '4 января';
   const [selectedWeek, setSelectedWeek] = useState<number>(
     Math.min(4, Math.max(1, route?.currentWeek ?? 1))
   );
@@ -134,7 +136,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   }
 
   const weekPlan = route.weeks.find((w) => w.weekNumber === selectedWeek) ?? route.weeks[0];
-  const isFutureWeek = weekPlan.weekNumber > route.currentWeek;
+  const isFutureWeek = weekPlan.weekNumber > route.currentWeek || isPreLaunch;
 
   const diagnosticSubmissions = submissions.filter((s) => s.type === 'diagnostic');
   const latestDiag = diagnosticSubmissions[0];
@@ -330,11 +332,14 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
               <Lock className="h-5 w-5 shrink-0 text-[#E91E78]" />
               <div>
                 <p className="font-bold text-[#111111]">
-                  Материалы откроются по календарю ({weekPlan.unlockDateLabel})
+                  {isPreLaunch
+                    ? `Откроется на старте потока (${cohortStartLabel})`
+                    : `Материалы откроются по календарю (${weekPlan.unlockDateLabel})`}
                 </p>
                 <p className="mt-0.5">
-                  Будущие недели видны заранее, чтобы видеть всю программу целиком, а открываются
-                  они по понедельникам.
+                  {isPreLaunch
+                    ? 'Сейчас ты уже можешь посмотреть всю программу на месяц и загрузить видео Точки А.'
+                    : 'Будущие недели видны заранее, чтобы видеть всю программу целиком, а открываются они по понедельникам.'}
                 </p>
               </div>
             </div>

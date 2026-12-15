@@ -1,0 +1,519 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+const DEFAULT_SUBSCRIPTIONS_PATH = process.env.HHC_DATA_DIR
+  ? path.resolve(process.env.HHC_DATA_DIR, 'subscriptions.json')
+  : process.env.VERCEL
+    ? path.resolve('/tmp', 'high-heels-club-data', 'subscriptions.json')
+    : path.resolve(process.cwd(), 'data', 'subscriptions.json');
+
+const MONTHS_RU_GENITIVE = [
+  'января',
+  'февраля',
+  'марта',
+  'апреля',
+  'мая',
+  'июня',
+  'июля',
+  'августа',
+  'сентября',
+  'октября',
+  'ноября',
+  'декабря',
+];
+
+export function normalizeTelegramId(raw) {
+  if (raw === undefined || raw === null) return '';
+  const trimmed = String(raw).trim();
+  if (!trimmed) return '';
+  if (/^tg_\d+$/.test(trimmed)) return trimmed;
+  if (/^\d+$/.test(trimmed)) return `tg_${trimmed}`;
+  return trimmed;
+}
+
+export function normalizeEmail(raw) {
+  if (typeof raw !== 'string') return '';
+  return raw.trim().toLowerCase();
+}
+
+export function formatRuDateLabel(iso) {
+  if (!iso) return 'Без ограничения';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'Без ограничения';
+  const day = d.getUTCDate();
+  const month = MONTHS_RU_GENITIVE[d.getUTCMonth()] ?? '';
+  const year = d.getUTCFullYear();
+  return `${day} ${month} ${year}`;
+}
+
+export function parseDateToIso(raw, fallbackDaysAhead, nowMs = Date.now()) {
+  if (typeof raw === 'string' && raw.trim()) {
+    const trimmed = raw.trim();
+    // DD.MM.YYYY
+    const dmy = trimmed.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+    if (dmy) {
+      const dd = Number(dmy[1]);
+      const mm = Number(dmy[2]) - 1;
+      const yyyy = Number(dmy[3]);
+      const parsed = new Date(Date.UTC(yyyy, mm, dd, 23, 59, 59));
+      if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
+    }
+    const direct = new Date(trimmed);
+    if (!Number.isNaN(direct.getTime())) {
+      return direct.toISOString();
+    }
+  }
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    const ms = raw > 1e12 ? raw : raw * 1000;
+    const d = new Date(ms);
+    if (!Number.isNaN(d.getTime())) return d.toISOString();
+  }
+  if (typeof fallbackDaysAhead === 'number') {
+    return new Date(nowMs + fallbackDaysAhead * 86_400_000).toISOString();
+  }
+  return undefined;
+}
+
+/**
+ * Официальная проверка подписи Telegram Mini App initData (HMAC-SHA256)
+ */
+export function verifyTelegramInitData(initData, botToken, nowMs = Date.now()) {
+  if (!initData || typeof initData !== 'string' || !botToken) {
+    return { valid: false, reason: 'missing_init_data_or_token' };
+  }
+
+  const params = new URLSearchParams(initData);
+  const hash = params.get('hash');
+  if (!hash) {
+    return { valid: false, reason: 'missing_hash' };
+  }
+
+  const authDateSec = Number(params.get('auth_date') || '0');
+  if (authDateSec > 0) {
+    const ageSec = Math.floor(nowMs / 1000) - authDateSec;
+    if (ageSec > 86_400 || ageSec < -300) {
+      return { valid: false, reason: 'expired_auth_date' };
+    }
+  }
+
+  const pairs = [];
+  for (const [key, value] of params.entries()) {
+    if (key === 'hash') continue;
+    pairs.push([key, value]);
+  }
+  pairs.sort((a, b) => a[0].localeCompare(b[0]));
+  const dataCheckString = pairs.map(([k, v]) => `${k}=${v}`).join('\n');
+
+  const secretKey = crypto.createHmac('sha256', 'WebAppData').update(botToken).digest();
+  const computedHash = crypto
+    .createHmac('sha256', secretKey)
+    .update(dataCheckString)
+    .digest('hex');
+
+  const expectedBuf = Buffer.from(computedHash, 'hex');
+  const receivedBuf = Buffer.from(hash, 'hex');
+  if (
+    expectedBuf.length === 0 ||
+    expectedBuf.length !== receivedBuf.length ||
+    !crypto.timingSafeEqual(expectedBuf, receivedBuf)
+  ) {
+    return { valid: false, reason: 'invalid_signature' };
+  }
+
+  let user = null;
+  const userRaw = params.get('user');
+  if (userRaw) {
+    try {
+      user = JSON.parse(userRaw);
+    } catch {
+      user = null;
+    }
+  }
+
+  const telegramId = user?.id ? `tg_${user.id}` : '';
+  const startParam = params.get('start_param') || '';
+
+  return {
+    valid: true,
+    telegramId,
+    startParam,
+    user,
+  };
+}
+
+export function buildGetCourseCheckoutUrl(baseUrl, telegramId) {
+  const trimmed = typeof baseUrl === 'string' ? baseUrl.trim() : '';
+  if (!trimmed) return '';
+  try {
+    const url = new URL(trimmed);
+    if (telegramId) {
+      url.searchParams.set('telegram_id', telegramId);
+    }
+    return url.toString();
+  } catch {
+    if (!telegramId) return trimmed;
+    const sep = trimmed.includes('?') ? '&' : '?';
+    return `${trimmed}${sep}telegram_id=${encodeURIComponent(telegramId)}`;
+  }
+}
+
+export function computeCohortAccess(now = new Date(), env = process.env) {
+  const cohortStartDate = (env.CLUB_COHORT_START_DATE || '2027-01-04').trim();
+  const cohortStartLabel = (env.CLUB_COHORT_START_LABEL || '4 января').trim();
+  const enforceCohortStart = env.ENFORCE_COHORT_START === 'true';
+
+  if (!enforceCohortStart) {
+    return {
+      cohortStartDate,
+      cohortStartLabel,
+      isPreLaunch: false,
+    };
+  }
+
+  const startMs = Date.parse(`${cohortStartDate}T00:00:00+03:00`);
+  const isPreLaunch = Number.isFinite(startMs) ? now.getTime() < startMs : false;
+
+  return {
+    cohortStartDate,
+    cohortStartLabel,
+    isPreLaunch,
+  };
+}
+
+export function resolveEffectiveStatus(record, now = new Date()) {
+  if (!record || !record.status || record.status === 'none') {
+    return 'none';
+  }
+  const nowMs = now.getTime();
+  if (record.status === 'active') {
+    if (record.paidUntilIso) {
+      const paidUntilMs = Date.parse(record.paidUntilIso);
+      if (Number.isFinite(paidUntilMs) && nowMs > paidUntilMs) {
+        return 'expired';
+      }
+    }
+    return 'active';
+  }
+  if (record.status === 'past_due') {
+    if (record.graceUntilIso) {
+      const graceUntilMs = Date.parse(record.graceUntilIso);
+      if (Number.isFinite(graceUntilMs) && nowMs > graceUntilMs) {
+        return 'expired';
+      }
+    }
+    return 'past_due';
+  }
+  if (record.status === 'pending_renewal') {
+    return 'pending_renewal';
+  }
+  return 'expired';
+}
+
+function normalizeGetCourseEventType(raw) {
+  const s = String(raw || 'subscribed').trim().toLowerCase();
+  if (['renewed', 'renewal', 'prolonged', 'recurring_success'].includes(s)) return 'renewed';
+  if (['payment_failed', 'failed', 'past_due', 'charge_failed', 'fail'].includes(s)) {
+    return 'payment_failed';
+  }
+  if (['expired', 'cancelled', 'canceled', 'revoked', 'ended', 'stop'].includes(s)) {
+    return 'expired';
+  }
+  return 'subscribed';
+}
+
+/** @returns {import('./_subscriptionStore.d.ts').SubscriptionStoreData} */
+export function createEmptyStore() {
+  return { records: [] };
+}
+
+export function findSubscriptionByTelegramId(store, telegramId) {
+  const normTg = normalizeTelegramId(telegramId);
+  if (!normTg) return null;
+  return (store.records || []).find((r) => normalizeTelegramId(r.telegramId) === normTg) ?? null;
+}
+
+/**
+ * @param {import('./_subscriptionStore.d.ts').SubscriptionStoreData} store
+ * @param {Record<string, any>} rawPayload
+ * @param {Date} [now]
+ * @returns {{ store: import('./_subscriptionStore.d.ts').SubscriptionStoreData; record: import('./_subscriptionStore.d.ts').SubscriptionRecord }}
+ */
+export function applyGetCourseEvent(store, rawPayload, now = new Date()) {
+  const nextStore = {
+    records: Array.isArray(store?.records) ? [...store.records] : [],
+  };
+
+  const eventType = normalizeGetCourseEventType(rawPayload?.event);
+  const telegramId = normalizeTelegramId(
+    rawPayload?.telegram_id ?? rawPayload?.telegramId ?? rawPayload?.tg_id
+  );
+  const gcUserId = rawPayload?.gc_user_id ?? rawPayload?.user_id ?? rawPayload?.uid;
+  const cleanGcUserId = gcUserId !== undefined && gcUserId !== null ? String(gcUserId).trim() : '';
+  const email = normalizeEmail(rawPayload?.email);
+  const phone = typeof rawPayload?.phone === 'string' ? rawPayload.phone.trim() : '';
+  const name = typeof rawPayload?.name === 'string' ? rawPayload.name.trim() : '';
+  const orderId =
+    rawPayload?.order_id !== undefined && rawPayload?.order_id !== null
+      ? String(rawPayload.order_id).trim()
+      : '';
+
+  // Ищем существующую запись по telegramId, gcUserId или email
+  let existingIndex = nextStore.records.findIndex((r) => {
+    if (telegramId && normalizeTelegramId(r.telegramId) === telegramId) return true;
+    if (cleanGcUserId && r.gcUserId && String(r.gcUserId) === cleanGcUserId) return true;
+    if (email && r.email && normalizeEmail(r.email) === email) return true;
+    return false;
+  });
+
+  const existing = existingIndex >= 0 ? nextStore.records[existingIndex] : null;
+  const nowIso = now.toISOString();
+
+  let status = existing?.status ?? 'none';
+  let paidUntilIso = existing?.paidUntilIso;
+  let graceUntilIso = existing?.graceUntilIso;
+
+  if (eventType === 'subscribed' || eventType === 'renewed') {
+    status = 'active';
+    paidUntilIso =
+      parseDateToIso(rawPayload?.paid_until ?? rawPayload?.paidUntil, 31, now.getTime()) ??
+      new Date(now.getTime() + 31 * 86_400_000).toISOString();
+    graceUntilIso = undefined;
+  } else if (eventType === 'payment_failed') {
+    status = 'past_due';
+    graceUntilIso =
+      parseDateToIso(rawPayload?.grace_until ?? rawPayload?.graceUntil, 3, now.getTime()) ??
+      new Date(now.getTime() + 3 * 86_400_000).toISOString();
+  } else if (eventType === 'expired') {
+    status = 'expired';
+    if (rawPayload?.paid_until || rawPayload?.paidUntil) {
+      paidUntilIso = parseDateToIso(rawPayload?.paid_until ?? rawPayload?.paidUntil);
+    }
+    graceUntilIso = undefined;
+  }
+
+  const record = {
+    id:
+      existing?.id ||
+      (cleanGcUserId ? `gc_${cleanGcUserId}` : telegramId || `sub_${Date.now()}`),
+    telegramId: telegramId || existing?.telegramId || undefined,
+    gcUserId: cleanGcUserId || existing?.gcUserId || undefined,
+    email: email || existing?.email || undefined,
+    phone: phone || existing?.phone || undefined,
+    name: name || existing?.name || undefined,
+    orderId: orderId || existing?.orderId || undefined,
+    status,
+    paidUntilIso,
+    graceUntilIso,
+    lastEvent: eventType,
+    updatedAtIso: nowIso,
+  };
+
+  if (existingIndex >= 0) {
+    nextStore.records[existingIndex] = record;
+  } else {
+    nextStore.records.unshift(record);
+  }
+
+  return { store: nextStore, record };
+}
+
+/**
+ * @param {import('./_subscriptionStore.d.ts').SubscriptionStoreData} store
+ * @param {{ telegramId: string; email?: string; claimCode?: string }} params
+ * @param {Date} [now]
+ */
+export function claimRecordForTelegram(store, { telegramId, email = '', claimCode = '' }, now = new Date()) {
+  const normTg = normalizeTelegramId(telegramId);
+  if (!normTg) {
+    return { claimed: false, reason: 'missing_telegram_id', store, record: null };
+  }
+
+  const nextStore = {
+    records: Array.isArray(store?.records) ? [...store.records] : [],
+  };
+
+  const normEmail = normalizeEmail(email);
+  const cleanCode = String(claimCode || '').trim();
+  const strippedGcId = cleanCode.startsWith('gc_') ? cleanCode.slice(3) : cleanCode;
+
+  const targetIndex = nextStore.records.findIndex((r) => {
+    if (normEmail && normalizeEmail(r.email) === normEmail) return true;
+    if (
+      cleanCode &&
+      ((r.gcUserId && (String(r.gcUserId) === cleanCode || String(r.gcUserId) === strippedGcId)) ||
+        (r.orderId && String(r.orderId) === cleanCode) ||
+        r.id === cleanCode)
+    ) {
+      return true;
+    }
+    return false;
+  });
+
+  if (targetIndex < 0) {
+    return { claimed: false, reason: 'not_found', store: nextStore, record: null };
+  }
+
+  const candidate = nextStore.records[targetIndex];
+  if (candidate.telegramId && normalizeTelegramId(candidate.telegramId) !== normTg) {
+    return { claimed: false, reason: 'already_bound_to_other_user', store: nextStore, record: null };
+  }
+
+  // Удаляем возможную пустую заглушку с тем же telegramId
+  const filtered = nextStore.records.filter(
+    (r, idx) => idx === targetIndex || normalizeTelegramId(r.telegramId) !== normTg
+  );
+  const updatedRecord = {
+    ...candidate,
+    telegramId: normTg,
+    updatedAtIso: now.toISOString(),
+  };
+  const updatedIdx = filtered.findIndex((r) => r.id === candidate.id);
+  if (updatedIdx >= 0) {
+    filtered[updatedIdx] = updatedRecord;
+  }
+
+  return {
+    claimed: true,
+    store: { records: filtered },
+    record: updatedRecord,
+  };
+}
+
+// ==================== STORAGE ADAPTERS (Supabase -> Upstash Redis -> Local JSON) ====================
+
+function hasSupabaseConfig() {
+  return Boolean(process.env.SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
+}
+
+function hasUpstashConfig() {
+  return Boolean(
+    process.env.UPSTASH_REDIS_REST_URL?.trim() && process.env.UPSTASH_REDIS_REST_TOKEN?.trim()
+  );
+}
+
+function supabaseHeaders() {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY.trim();
+  return {
+    apikey: key,
+    Authorization: `Bearer ${key}`,
+    'Content-Type': 'application/json',
+  };
+}
+
+function rowToRecord(row) {
+  return {
+    id: row.id,
+    telegramId: row.telegram_id ?? undefined,
+    gcUserId: row.gc_user_id ?? undefined,
+    email: row.email ?? undefined,
+    phone: row.phone ?? undefined,
+    name: row.name ?? undefined,
+    orderId: row.order_id ?? undefined,
+    status: row.status ?? 'none',
+    paidUntilIso: row.paid_until_iso ?? undefined,
+    graceUntilIso: row.grace_until_iso ?? undefined,
+    lastEvent: row.last_event ?? undefined,
+    updatedAtIso: row.updated_at_iso ?? new Date().toISOString(),
+  };
+}
+
+function recordToRow(rec) {
+  return {
+    id: rec.id,
+    telegram_id: rec.telegramId ?? null,
+    gc_user_id: rec.gcUserId ?? null,
+    email: rec.email ?? null,
+    phone: rec.phone ?? null,
+    name: rec.name ?? null,
+    order_id: rec.orderId ?? null,
+    status: rec.status,
+    paid_until_iso: rec.paidUntilIso ?? null,
+    grace_until_iso: rec.graceUntilIso ?? null,
+    last_event: rec.lastEvent ?? null,
+    updated_at_iso: rec.updatedAtIso,
+  };
+}
+
+export async function loadSubscriptionStore() {
+  if (hasSupabaseConfig()) {
+    const base = process.env.SUPABASE_URL.trim().replace(/\/$/, '');
+    const res = await fetch(`${base}/rest/v1/club_subscriptions?select=*`, {
+      headers: supabaseHeaders(),
+    });
+    if (!res.ok) {
+      throw new Error(`Supabase load failed: ${res.status}`);
+    }
+    const rows = await res.json();
+    return { records: Array.isArray(rows) ? rows.map(rowToRecord) : [] };
+  }
+
+  if (hasUpstashConfig()) {
+    const base = process.env.UPSTASH_REDIS_REST_URL.trim().replace(/\/$/, '');
+    const token = process.env.UPSTASH_REDIS_REST_TOKEN.trim();
+    const res = await fetch(`${base}/get/hhc:subscriptions:v1`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) {
+      throw new Error(`Upstash load failed: ${res.status}`);
+    }
+    const body = await res.json();
+    if (!body?.result) return createEmptyStore();
+    try {
+      const parsed = JSON.parse(body.result);
+      return { records: Array.isArray(parsed?.records) ? parsed.records : [] };
+    } catch {
+      return createEmptyStore();
+    }
+  }
+
+  try {
+    const raw = await fs.readFile(DEFAULT_SUBSCRIPTIONS_PATH, 'utf8');
+    const parsed = JSON.parse(raw);
+    return { records: Array.isArray(parsed?.records) ? parsed.records : [] };
+  } catch {
+    return createEmptyStore();
+  }
+}
+
+export async function saveSubscriptionStore(store, changedRecord) {
+  if (hasSupabaseConfig()) {
+    const base = process.env.SUPABASE_URL.trim().replace(/\/$/, '');
+    const payload = changedRecord
+      ? [recordToRow(changedRecord)]
+      : (store.records || []).map(recordToRow);
+    if (payload.length === 0) return;
+    const res = await fetch(`${base}/rest/v1/club_subscriptions?on_conflict=id`, {
+      method: 'POST',
+      headers: {
+        ...supabaseHeaders(),
+        Prefer: 'resolution=merge-duplicates,return=minimal',
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      throw new Error(`Supabase save failed: ${res.status}`);
+    }
+    return;
+  }
+
+  if (hasUpstashConfig()) {
+    const base = process.env.UPSTASH_REDIS_REST_URL.trim().replace(/\/$/, '');
+    const token = process.env.UPSTASH_REDIS_REST_TOKEN.trim();
+    const res = await fetch(`${base}/set/hhc:subscriptions:v1`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(JSON.stringify(store)),
+    });
+    if (!res.ok) {
+      throw new Error(`Upstash save failed: ${res.status}`);
+    }
+    return;
+  }
+
+  await fs.mkdir(path.dirname(DEFAULT_SUBSCRIPTIONS_PATH), { recursive: true });
+  await fs.writeFile(DEFAULT_SUBSCRIPTIONS_PATH, JSON.stringify(store, null, 2), 'utf8');
+}

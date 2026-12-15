@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Lock } from 'lucide-react';
+import { ArrowRight, ExternalLink, Lock, Mail, RefreshCw } from 'lucide-react';
 import { evaluateLevelOnServer, saveMemberAssessmentOnServer } from '../api/levelApi';
+import { openExternalCheckout } from '../api/subscriptionApi';
 import {
   CLUB_GOALS,
   CLUB_WISHES,
@@ -171,14 +172,64 @@ export const TelegramEntryScreen: React.FC<TelegramEntryProps> = ({
 interface SubscriptionPaywallProps {
   user: TelegramUserProfile;
   onActivateSubscription: (status: SubscriptionStatus) => void;
+  onRefreshSubscription?: () => Promise<boolean>;
+  onClaimByEmail?: (email: string) => Promise<{ ok: boolean; error?: string }>;
   onLogout: () => void;
 }
 
 export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
   user,
   onActivateSubscription,
+  onRefreshSubscription,
+  onClaimByEmail,
   onLogout,
 }) => {
+  const [checking, setChecking] = useState(false);
+  const [showEmailForm, setShowEmailForm] = useState(user.subscriptionStatus === 'none');
+  const [emailInput, setEmailInput] = useState(user.email || '');
+  const [claimError, setClaimError] = useState<string | null>(null);
+  const [claimNotice, setClaimNotice] = useState<string | null>(null);
+
+  const isNone = user.subscriptionStatus === 'none';
+  const headline = isNone
+    ? 'ПОДПИСКА ЕЩЁ НЕ НАЙДЕНА'
+    : user.subscriptionStatus === 'pending_renewal'
+      ? 'ОЖИДАЕТСЯ ПРОДЛЕНИЕ ПОДПИСКИ'
+      : 'ДОСТУП К КЛУБУ ПРИОСТАНОВЛЕН';
+
+  const description = isNone
+    ? `${user.firstName} (${user.username}), мы не нашли активную оплату для твоего Telegram. Если ты уже оплатила на сайте GetCourse, привяжи покупку по email или открой страницу оплаты.`
+    : `${user.firstName} (${user.username}), текущая подписка неактивна (${user.subscriptionValidUntil}). Анкета, маршрут и все разборы куратора сохранены.`;
+
+  const handleRefresh = async () => {
+    if (!onRefreshSubscription) return;
+    setChecking(true);
+    setClaimError(null);
+    setClaimNotice(null);
+    const active = await onRefreshSubscription();
+    setChecking(false);
+    if (!active) {
+      setClaimNotice('Оплата пока не поступила. Попробуй снова через пару секунд или привяжи по email.');
+    }
+  };
+
+  const handleEmailSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onClaimByEmail || !emailInput.trim()) return;
+    setChecking(true);
+    setClaimError(null);
+    setClaimNotice(null);
+    const res = await onClaimByEmail(emailInput.trim());
+    setChecking(false);
+    if (!res.ok) {
+      setClaimError(res.error || 'Оплата с этим email не найдена.');
+    } else {
+      setClaimNotice('Оплата подтверждена! Открываем доступ...');
+    }
+  };
+
+  const supportUrl = user.supportUrl || 'https://t.me/highheelsclub_support';
+
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-[#120F10] sm:p-6">
       <div className="relative flex min-h-[100dvh] w-full max-w-[430px] flex-col justify-between overflow-hidden bg-[#0D090B] px-6 py-8 pt-safe pb-safe text-white sm:min-h-[780px] sm:rounded-[36px] sm:border sm:border-white/10">
@@ -200,39 +251,113 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
           <SketchStar className="h-11 w-11" />
         </div>
 
-        <div className="relative z-10 my-auto py-8">
+        <div className="relative z-10 my-auto py-6">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#F20A83] text-white">
             <Lock className="h-5 w-5" />
           </div>
-          <h1 className="font-display mt-4 text-4xl leading-[0.94] uppercase">
-            ДОСТУП К КЛУБУ ПРИОСТАНОВЛЕН
-          </h1>
-          <p className="mt-3 text-sm leading-relaxed text-white/80">
-            {user.firstName} ({user.username}), подписка неактивна ({user.subscriptionValidUntil}).
-            Анкета, маршрут и все разборы куратора сохранены.
-          </p>
+          <h1 className="font-display mt-4 text-4xl leading-[0.94] uppercase">{headline}</h1>
+          <p className="mt-3 text-sm leading-relaxed text-white/80">{description}</p>
 
-          <div className="mt-5 rounded-[20px] border border-white/15 bg-white/12 p-4 text-xs leading-relaxed text-white/80">
-            Способ оплаты и автопродления подключается на этапе релиза. В прототипе ты можешь
-            активировать подписку одним нажатием.
-          </div>
+          {showEmailForm && onClaimByEmail && (
+            <form
+              onSubmit={handleEmailSubmit}
+              className="mt-4 space-y-2.5 rounded-[20px] border border-white/15 bg-white/10 p-3.5"
+            >
+              <label className="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-white/85 uppercase">
+                <Mail className="h-3.5 w-3.5 text-[#FCD6E7]" />
+                <span>Email из заказа GetCourse</span>
+              </label>
+              <input
+                type="email"
+                required
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+                placeholder="you@example.com"
+                className="min-h-[42px] w-full rounded-xl border border-white/20 bg-black/45 px-3.5 text-xs font-semibold text-white placeholder:text-white/45 focus:border-[#F20A83] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={checking}
+                className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-full bg-white text-xs font-extrabold text-[#111111] uppercase transition-colors hover:bg-[#FCD6E7] disabled:opacity-50"
+              >
+                {checking ? 'Проверяем...' : 'Найти и привязать оплату'}
+              </button>
+            </form>
+          )}
+
+          {claimError && (
+            <p className="mt-3 rounded-xl bg-[#D94343]/25 px-3 py-2 text-xs font-semibold text-[#FCA5A5]">
+              {claimError}
+            </p>
+          )}
+          {claimNotice && (
+            <p className="mt-3 rounded-xl bg-white/12 px-3 py-2 text-xs font-semibold text-[#FCD6E7]">
+              {claimNotice}
+            </p>
+          )}
         </div>
 
-        <div className="relative z-10 space-y-3">
-          <button
-            type="button"
-            onClick={() => onActivateSubscription('active')}
-            className="min-h-[52px] w-full rounded-full bg-[#F20A83] px-6 text-sm font-extrabold text-white uppercase shadow-[0_8px_24px_rgba(242,10,131,0.4)] hover:bg-[#d80774]"
-          >
-            Продлить и открыть доступ (демо)
-          </button>
-          <button
-            type="button"
-            onClick={onLogout}
-            className="min-h-[44px] w-full text-center text-xs font-semibold text-white/80 underline underline-offset-4 hover:text-white"
-          >
-            Сменить Telegram-аккаунт
-          </button>
+        <div className="relative z-10 space-y-2.5">
+          {user.checkoutUrl ? (
+            <button
+              type="button"
+              onClick={() => openExternalCheckout(user.checkoutUrl!)}
+              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#F20A83] px-6 text-sm font-extrabold text-white uppercase shadow-[0_8px_24px_rgba(242,10,131,0.4)] hover:bg-[#d80774]"
+            >
+              <span>{isNone ? 'Оплатить подписку' : 'Продлить подписку'}</span>
+              <ExternalLink className="h-4 w-4" />
+            </button>
+          ) : (
+            !user.subscriptionEnforced && (
+              <button
+                type="button"
+                onClick={() => onActivateSubscription('active')}
+                className="min-h-[52px] w-full rounded-full bg-[#F20A83] px-6 text-sm font-extrabold text-white uppercase shadow-[0_8px_24px_rgba(242,10,131,0.4)] hover:bg-[#d80774]"
+              >
+                Продлить и открыть доступ (демо)
+              </button>
+            )
+          )}
+
+          {onRefreshSubscription && (
+            <button
+              type="button"
+              disabled={checking}
+              onClick={handleRefresh}
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-5 text-xs font-bold text-white uppercase hover:bg-white/20 disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${checking ? 'animate-spin' : ''}`} />
+              <span>Я уже оплатила — проверить доступ</span>
+            </button>
+          )}
+
+          {!showEmailForm && onClaimByEmail && (
+            <button
+              type="button"
+              onClick={() => setShowEmailForm(true)}
+              className="min-h-[38px] w-full text-center text-xs font-semibold text-[#FCD6E7] underline underline-offset-4 hover:text-white"
+            >
+              Покупала с сайта GetCourse — привязать по email
+            </button>
+          )}
+
+          <div className="flex items-center justify-between pt-1 text-xs">
+            <a
+              href={supportUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-white/75 underline underline-offset-4 hover:text-white"
+            >
+              Написать в поддержку
+            </a>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="font-semibold text-white/75 underline underline-offset-4 hover:text-white"
+            >
+              Сменить аккаунт
+            </button>
+          </div>
         </div>
       </div>
     </div>

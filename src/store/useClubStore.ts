@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ensureMemberSession, fetchMemberAssessment } from '../api/levelApi';
 import {
+  claimSubscriptionByEmailApi,
+  fetchServerSubscription,
+  type ServerSubscriptionState,
+} from '../api/subscriptionApi';
+import {
   CURATORS_BY_LEVEL,
   DEMO_CURATOR_MESSAGES,
   DEMO_EXISTING_USER,
@@ -59,12 +64,15 @@ declare global {
         };
         setHeaderColor?: (color: string) => void;
         setBackgroundColor?: (color: string) => void;
+        openLink?: (url: string) => void;
+        initData?: string;
         HapticFeedback?: {
           impactOccurred: (style: 'light' | 'medium' | 'heavy' | 'rigid' | 'soft') => void;
           notificationOccurred: (type: 'error' | 'success' | 'warning') => void;
           selectionChanged: () => void;
         };
         initDataUnsafe?: {
+          start_param?: string;
           user?: {
             id: number;
             first_name: string;
@@ -440,6 +448,27 @@ function formatNowRu(): string {
   return `Сегодня, ${hh}:${mm}`;
 }
 
+function applyServerSubscriptionToUser(
+  user: TelegramUserProfile,
+  sub: ServerSubscriptionState
+): TelegramUserProfile {
+  return {
+    ...user,
+    subscriptionStatus: sub.subscriptionStatus,
+    subscriptionValidUntil: sub.paidUntilLabel || user.subscriptionValidUntil,
+    paidUntilIso: sub.paidUntilIso ?? user.paidUntilIso,
+    graceUntilLabel: sub.graceUntilLabel ?? undefined,
+    email: sub.email ?? user.email,
+    gcUserId: sub.gcUserId ?? user.gcUserId,
+    checkoutUrl: sub.checkoutUrl || user.checkoutUrl,
+    supportUrl: sub.supportUrl || user.supportUrl,
+    cohortStartDate: sub.cohortStartDate,
+    cohortStartLabel: sub.cohortStartLabel,
+    isPreLaunch: sub.isPreLaunch,
+    subscriptionEnforced: sub.enforced,
+  };
+}
+
 export function useClubStore() {
   const [state, setState] = useState<MemberState>(() => {
     if (typeof window === 'undefined') return UNAUTHENTICATED_STATE;
@@ -545,14 +574,26 @@ export function useClubStore() {
     }
   }, [state]);
 
-  // Синхронизация сессии и оценки уровня с Express backend
+  // Синхронизация сессии, подписки GetCourse и оценки уровня с backend
   const activeTelegramId = state.user?.telegramId;
   const activeDisplayName = state.user?.firstName;
   useEffect(() => {
     if (!activeTelegramId || !activeDisplayName) return;
     let cancelled = false;
     (async () => {
-      await ensureMemberSession(activeTelegramId, activeDisplayName);
+      const [, remoteSub] = await Promise.all([
+        ensureMemberSession(activeTelegramId, activeDisplayName),
+        fetchServerSubscription(activeTelegramId),
+      ]);
+      if (!cancelled && remoteSub) {
+        setState((prev) => {
+          if (!prev.user || prev.user.telegramId !== activeTelegramId) return prev;
+          return {
+            ...prev,
+            user: applyServerSubscriptionToUser(prev.user, remoteSub),
+          };
+        });
+      }
       const remote = await fetchMemberAssessment(activeTelegramId, activeDisplayName);
       if (cancelled || !remote) return;
       setState((prev) => {
@@ -654,6 +695,46 @@ export function useClubStore() {
       };
     });
   }, []);
+
+  const refreshSubscription = useCallback(async (): Promise<boolean> => {
+    const tgId = state.user?.telegramId;
+    if (!tgId) return false;
+    const remoteSub = await fetchServerSubscription(tgId);
+    if (!remoteSub) return false;
+    setState((prev) => {
+      if (!prev.user || prev.user.telegramId !== tgId) return prev;
+      return {
+        ...prev,
+        user: applyServerSubscriptionToUser(prev.user, remoteSub),
+      };
+    });
+    return (
+      remoteSub.subscriptionStatus === 'active' ||
+      remoteSub.subscriptionStatus === 'past_due'
+    );
+  }, [state.user?.telegramId]);
+
+  const claimSubscriptionByEmail = useCallback(
+    async (email: string): Promise<{ ok: boolean; error?: string }> => {
+      const tgId = state.user?.telegramId;
+      if (!tgId) {
+        return { ok: false, error: 'Сначала выполните вход через Telegram.' };
+      }
+      const result = await claimSubscriptionByEmailApi(tgId, email);
+      if (!result.ok || !result.data) {
+        return { ok: false, error: result.error };
+      }
+      setState((prev) => {
+        if (!prev.user || prev.user.telegramId !== tgId) return prev;
+        return {
+          ...prev,
+          user: applyServerSubscriptionToUser(prev.user, result.data!),
+        };
+      });
+      return { ok: true };
+    },
+    [state.user?.telegramId]
+  );
 
   // Завершение онбординга и построение предварительного месячного маршрута (ТЗ ред. 4)
   const completeOnboarding = useCallback(
@@ -1371,6 +1452,8 @@ export function useClubStore() {
     loginAsNewMember,
     logout,
     setSubscriptionStatus,
+    refreshSubscription,
+    claimSubscriptionByEmail,
     completeOnboarding,
     toggleLessonWatched,
     recordLessonWatchProgress,

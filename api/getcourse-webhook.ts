@@ -1,0 +1,108 @@
+import crypto from 'node:crypto';
+import {
+  applyGetCourseEvent,
+  loadSubscriptionStore,
+  saveSubscriptionStore,
+} from './_subscriptionStore.mjs';
+
+interface VercelReq {
+  method?: string;
+  query?: Record<string, string | string[] | undefined>;
+  headers?: Record<string, string | string[] | undefined>;
+  body?: unknown;
+}
+
+interface VercelRes {
+  setHeader?: (name: string, value: string) => void;
+  status: (code: number) => VercelRes;
+  json: (body: unknown) => void;
+}
+
+function readSingle(val: unknown): string {
+  if (Array.isArray(val)) return String(val[0] ?? '').trim();
+  if (val === undefined || val === null) return '';
+  return String(val).trim();
+}
+
+function parseBodyObject(rawBody: unknown): Record<string, unknown> {
+  if (!rawBody) return {};
+  if (typeof rawBody === 'object' && !Buffer.isBuffer(rawBody)) {
+    return rawBody as Record<string, unknown>;
+  }
+  const str = Buffer.isBuffer(rawBody) ? rawBody.toString('utf8') : String(rawBody);
+  const trimmed = str.trim();
+  if (!trimmed) return {};
+  if (trimmed.startsWith('{')) {
+    try {
+      return JSON.parse(trimmed) as Record<string, unknown>;
+    } catch {
+      return {};
+    }
+  }
+  return Object.fromEntries(new URLSearchParams(trimmed).entries());
+}
+
+function constantTimeEquals(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length === 0 || bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+export default async function handler(req: VercelReq, res: VercelRes) {
+  res.setHeader?.('Cache-Control', 'no-store');
+
+  const method = String(req.method || 'GET').toUpperCase();
+  if (method !== 'GET' && method !== 'POST') {
+    res.status(405).json({ ok: false, error: 'Method not allowed' });
+    return;
+  }
+
+  const configuredSecret = process.env.GETCOURSE_WEBHOOK_SECRET?.trim();
+  if (!configuredSecret) {
+    res.status(503).json({
+      ok: false,
+      error: 'GETCOURSE_WEBHOOK_SECRET не настроен на сервере.',
+    });
+    return;
+  }
+
+  const bodyObj = parseBodyObject(req.body);
+  const queryObj = req.query ?? {};
+  const payload: Record<string, unknown> = {
+    ...queryObj,
+    ...bodyObj,
+  };
+
+  const providedSecret =
+    readSingle(req.headers?.['x-webhook-secret']) ||
+    readSingle(queryObj.secret) ||
+    readSingle(bodyObj.secret);
+
+  if (!constantTimeEquals(providedSecret, configuredSecret)) {
+    res.status(401).json({ ok: false, error: 'Неверный секретный токен вебхука.' });
+    return;
+  }
+
+  try {
+    const store = await loadSubscriptionStore();
+    const { store: nextStore, record } = applyGetCourseEvent(store, payload);
+    await saveSubscriptionStore(nextStore, record);
+
+    res.status(200).json({
+      ok: true,
+      event: record.lastEvent,
+      status: record.status,
+      telegramId: record.telegramId ?? null,
+      gcUserId: record.gcUserId ?? null,
+      email: record.email ?? null,
+      paidUntilIso: record.paidUntilIso ?? null,
+      linked: Boolean(record.telegramId),
+    });
+  } catch (err) {
+    res.status(500).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Ошибка сохранения статуса подписки.',
+    });
+  }
+}

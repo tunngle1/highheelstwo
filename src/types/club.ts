@@ -22,7 +22,12 @@ export type LegacyDirectionId =
   | 'sensual_flow'
   | 'freestyle_freedom';
 
-export type SubscriptionStatus = 'active' | 'expired' | 'pending_renewal';
+export type SubscriptionStatus =
+  | 'active'
+  | 'past_due'
+  | 'expired'
+  | 'pending_renewal'
+  | 'none';
 
 export type DanceStatus =
   | 'beginner_dancer'
@@ -372,12 +377,22 @@ export interface TelegramUserProfile {
   firstName: string;
   lastName: string;
   photoUrl?: string;
+  email?: string;
+  gcUserId?: string;
   cohortNumber: number; // e.g., 42 из 150
   cohortTotal: number; // 150
   launchDateLabel: string; // 20 декабря 2026
   tariffLabel: string; // Единый стартовый тариф
   subscriptionStatus: SubscriptionStatus;
   subscriptionValidUntil: string;
+  paidUntilIso?: string;
+  graceUntilLabel?: string;
+  checkoutUrl?: string;
+  supportUrl?: string;
+  cohortStartDate?: string;
+  cohortStartLabel?: string;
+  isPreLaunch?: boolean;
+  subscriptionEnforced?: boolean;
   curatorName: string;
   curatorHandle: string;
   curatorGroupLabel?: string;
