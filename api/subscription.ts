@@ -1,3 +1,4 @@
+import { isGetCourseApiConfigured } from './_getcourseApi.mjs';
 import {
   buildGetCourseCheckoutUrl,
   claimRecordForTelegram,
@@ -82,6 +83,7 @@ function buildSubscriptionResponse(params: {
     email: record?.email ?? null,
     gcUserId: record?.gcUserId ?? null,
     checkoutUrl,
+    apiCheckoutEnabled: isGetCourseApiConfigured(),
     supportUrl,
     cohortStartDate: cohort.cohortStartDate,
     cohortStartLabel: cohort.cohortStartLabel,

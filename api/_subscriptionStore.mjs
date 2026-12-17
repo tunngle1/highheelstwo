@@ -380,6 +380,67 @@ export function claimRecordForTelegram(store, { telegramId, email = '', claimCod
   };
 }
 
+/**
+ * Регистрирует предварительно созданный через GetCourse Import API заказ,
+ * не понижая уже активный статус подписки, чтобы вебхук об оплате сразу связался с telegramId.
+ *
+ * @param {import('./_subscriptionStore.d.ts').SubscriptionStoreData} store
+ * @param {{ telegramId?: string; email?: string; gcUserId?: string; orderId?: string; name?: string }} params
+ * @param {Date} [now]
+ * @returns {{ store: import('./_subscriptionStore.d.ts').SubscriptionStoreData; record: import('./_subscriptionStore.d.ts').SubscriptionRecord }}
+ */
+export function registerPendingCheckout(
+  store,
+  { telegramId = '', email = '', gcUserId = '', orderId = '', name = '' },
+  now = new Date()
+) {
+  const nextStore = {
+    records: Array.isArray(store?.records) ? [...store.records] : [],
+  };
+
+  const normTg = normalizeTelegramId(telegramId);
+  const normEmail = normalizeEmail(email);
+  const cleanGcUserId = gcUserId !== undefined && gcUserId !== null ? String(gcUserId).trim() : '';
+  const cleanOrderId = orderId !== undefined && orderId !== null ? String(orderId).trim() : '';
+  const cleanName = typeof name === 'string' ? name.trim() : '';
+
+  const existingIndex = nextStore.records.findIndex((r) => {
+    if (normTg && normalizeTelegramId(r.telegramId) === normTg) return true;
+    if (cleanGcUserId && r.gcUserId && String(r.gcUserId) === cleanGcUserId) return true;
+    if (normEmail && r.email && normalizeEmail(r.email) === normEmail) return true;
+    return false;
+  });
+
+  const existing = existingIndex >= 0 ? nextStore.records[existingIndex] : null;
+  const keepExistingStatus =
+    existing?.status === 'active' || existing?.status === 'past_due';
+
+  const record = {
+    id:
+      existing?.id ||
+      (cleanGcUserId ? `gc_${cleanGcUserId}` : normTg || `pending_${Date.now()}`),
+    telegramId: existing?.telegramId || normTg || undefined,
+    gcUserId: cleanGcUserId || existing?.gcUserId || undefined,
+    email: normEmail || existing?.email || undefined,
+    phone: existing?.phone || undefined,
+    name: cleanName || existing?.name || undefined,
+    orderId: cleanOrderId || existing?.orderId || undefined,
+    status: existing?.status ?? 'none',
+    paidUntilIso: existing?.paidUntilIso,
+    graceUntilIso: existing?.graceUntilIso,
+    lastEvent: keepExistingStatus ? existing?.lastEvent || 'checkout_created' : 'checkout_created',
+    updatedAtIso: now.toISOString(),
+  };
+
+  if (existingIndex >= 0) {
+    nextStore.records[existingIndex] = record;
+  } else {
+    nextStore.records.unshift(record);
+  }
+
+  return { store: nextStore, record };
+}
+
 // ==================== STORAGE ADAPTERS (Supabase -> Upstash Redis -> Local JSON) ====================
 
 function hasSupabaseConfig() {

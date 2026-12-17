@@ -11,6 +11,7 @@ export interface ServerSubscriptionState {
   email: string | null;
   gcUserId: string | null;
   checkoutUrl: string;
+  apiCheckoutEnabled?: boolean;
   supportUrl: string;
   cohortStartDate: string;
   cohortStartLabel: string;
@@ -85,6 +86,57 @@ export async function claimSubscriptionByEmailApi(
       return { ok: false, error: body.error || 'Оплата с этим email не найдена.' };
     }
     return { ok: true, data: body };
+  } catch {
+    return { ok: false, error: 'Не удалось связаться с сервером. Проверьте сеть.' };
+  }
+}
+
+export async function createGetCourseCheckoutApi(params: {
+  telegramId: string;
+  email: string;
+  phone?: string;
+  firstName?: string;
+  lastName?: string;
+}): Promise<{
+  ok: boolean;
+  paymentLink?: string;
+  dealId?: string;
+  dealNumber?: string;
+  error?: string;
+}> {
+  try {
+    const { initData } = getTelegramContext();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    if (initData) {
+      headers['x-telegram-init-data'] = initData;
+    }
+    const res = await fetch('/api/getcourse-checkout', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(params),
+    });
+    const ct = res.headers.get('content-type') || '';
+    if (!ct.includes('application/json')) {
+      return { ok: false, error: 'Сервер создания заказа недоступен. Попробуйте позже.' };
+    }
+    const body = (await res.json()) as {
+      ok?: boolean;
+      paymentLink?: string;
+      dealId?: string;
+      dealNumber?: string;
+      error?: string;
+    };
+    if (!res.ok || !body.ok || !body.paymentLink) {
+      return { ok: false, error: body.error || 'Не удалось создать заказ в GetCourse.' };
+    }
+    return {
+      ok: true,
+      paymentLink: body.paymentLink,
+      dealId: body.dealId,
+      dealNumber: body.dealNumber,
+    };
   } catch {
     return { ok: false, error: 'Не удалось связаться с сервером. Проверьте сеть.' };
   }

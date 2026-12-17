@@ -14,6 +14,7 @@ import type {
   LevelChangeHistoryEntry,
   LevelChangeSource,
 } from '../src/types/club.ts';
+import { createGetCourseDeal, isGetCourseApiConfigured } from '../api/_getcourseApi.mjs';
 import {
   applyGetCourseEvent,
   buildGetCourseCheckoutUrl,
@@ -23,6 +24,7 @@ import {
   formatRuDateLabel,
   loadSubscriptionStore,
   normalizeTelegramId,
+  registerPendingCheckout,
   resolveEffectiveStatus,
   saveSubscriptionStore,
   verifyTelegramInitData,
@@ -812,6 +814,7 @@ export function createApiApp(): express.Express {
         email: claimed.record.email ?? null,
         gcUserId: claimed.record.gcUserId ?? null,
         checkoutUrl,
+        apiCheckoutEnabled: isGetCourseApiConfigured(),
         supportUrl,
         ...cohort,
       });
@@ -843,8 +846,83 @@ export function createApiApp(): express.Express {
       email: record?.email ?? null,
       gcUserId: record?.gcUserId ?? null,
       checkoutUrl,
+      apiCheckoutEnabled: isGetCourseApiConfigured(),
       supportUrl,
       ...cohort,
+    });
+  });
+
+  api.post('/getcourse-checkout', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim() || '';
+    const enforced = process.env.ENFORCE_SUBSCRIPTION_GATE === 'true';
+    const initData = String(req.headers['x-telegram-init-data'] ?? '').trim();
+    const bodyObj =
+      typeof req.body === 'object' && req.body !== null
+        ? (req.body as Record<string, unknown>)
+        : {};
+
+    let telegramId = normalizeTelegramId(bodyObj.telegramId);
+    let firstName = typeof bodyObj.firstName === 'string' ? bodyObj.firstName.trim() : '';
+    let lastName = typeof bodyObj.lastName === 'string' ? bodyObj.lastName.trim() : '';
+
+    if (botToken && initData) {
+      const check = verifyTelegramInitData(initData, botToken);
+      if (!check.valid) {
+        res
+          .status(401)
+          .json({ ok: false, error: 'Не пройдена проверка подписи Telegram initData.' });
+        return;
+      }
+      if (check.telegramId) telegramId = check.telegramId;
+      if (!firstName && check.user?.first_name) firstName = String(check.user.first_name).trim();
+      if (!lastName && check.user?.last_name) lastName = String(check.user.last_name).trim();
+    } else if (enforced && botToken) {
+      res
+        .status(401)
+        .json({ ok: false, error: 'Откройте Mini App из Telegram для создания заказа.' });
+      return;
+    }
+
+    const email = typeof bodyObj.email === 'string' ? bodyObj.email.trim() : '';
+    const phone = typeof bodyObj.phone === 'string' ? bodyObj.phone.trim() : '';
+
+    const result = await createGetCourseDeal({
+      email,
+      phone,
+      firstName,
+      lastName,
+      telegramId,
+    });
+
+    if (!result.ok) {
+      res.status(result.statusCode || 400).json({
+        ok: false,
+        error: result.error || 'Не удалось создать заказ в GetCourse.',
+      });
+      return;
+    }
+
+    try {
+      const store = await loadSubscriptionStore();
+      const { store: nextStore, record } = registerPendingCheckout(store, {
+        telegramId,
+        email,
+        gcUserId: result.gcUserId,
+        orderId: result.dealNumber || result.dealId,
+        name: [firstName, lastName].filter(Boolean).join(' '),
+      });
+      await saveSubscriptionStore(nextStore, record);
+    } catch {
+      // Non-fatal storage error
+    }
+
+    res.json({
+      ok: true,
+      paymentLink: result.paymentLink,
+      dealId: result.dealId,
+      dealNumber: result.dealNumber,
+      gcUserId: result.gcUserId,
     });
   });
 

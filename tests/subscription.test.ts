@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {
+  buildGetCourseDealPayload,
+  createGetCourseDeal,
+  encodeGetCourseParams,
+  resolveGetCourseBaseUrl,
+} from '../api/_getcourseApi.mjs';
+import {
   applyGetCourseEvent,
   buildGetCourseCheckoutUrl,
   claimRecordForTelegram,
   computeCohortAccess,
   createEmptyStore,
   findSubscriptionByTelegramId,
+  registerPendingCheckout,
   resolveEffectiveStatus,
   verifyTelegramInitData,
 } from '../api/_subscriptionStore.mjs';
@@ -153,6 +160,124 @@ test('Checkout URL appends telegram_id & Cohort Pre-Launch locks lessons until J
     CLUB_COHORT_START_LABEL: '4 января',
   });
   assert.equal(launched.isPreLaunch, false);
+});
+
+test('GetCourse Import API resolves URLs, encodes Base64 params, and creates deals cleanly', async () => {
+  assert.equal(resolveGetCourseBaseUrl('myschool'), 'https://myschool.getcourse.ru');
+  assert.equal(resolveGetCourseBaseUrl('myschool.getcourse.ru/'), 'https://myschool.getcourse.ru');
+  assert.equal(resolveGetCourseBaseUrl('https://club.example.ru/'), 'https://club.example.ru');
+
+  const payload = buildGetCourseDealPayload({
+    email: ' Dasha@Dance.ru ',
+    firstName: 'Дарья',
+    telegramId: '774411',
+    offerCode: 'CLUB_BASE',
+    dealCost: '2990',
+    telegramFieldName: 'telegram_id',
+  });
+  assert.equal(payload.user.email, 'dasha@dance.ru');
+  assert.equal(payload.user.addfields?.telegram_id, 'tg_774411');
+  assert.equal(payload.system.return_payment_link, 1);
+  assert.equal(payload.system.refresh_if_exists, 1);
+  assert.equal(payload.deal.offer_code, 'CLUB_BASE');
+  assert.equal(payload.deal.deal_cost, 2990);
+
+  const decoded = JSON.parse(Buffer.from(encodeGetCourseParams(payload), 'base64').toString('utf8'));
+  assert.equal(decoded.user.addfields.telegram_id, 'tg_774411');
+
+  let capturedUrl = '';
+  let capturedBody = '';
+  const fakeSecret = 'TEST_SECRET_DO_NOT_LEAK';
+  const okResult = await createGetCourseDeal({
+    email: 'dasha@dance.ru',
+    telegramId: '774411',
+    env: {
+      GETCOURSE_API_KEY: fakeSecret,
+      GETCOURSE_ACCOUNT_NAME: 'testclub',
+      GETCOURSE_OFFER_CODE: 'CLUB_BASE',
+    },
+    fetchImpl: (async (url: string, init?: RequestInit) => {
+      capturedUrl = String(url);
+      capturedBody = String(init?.body || '');
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            success: 'true',
+            action: 'add',
+            result: {
+              success: 'true',
+              deal_id: 45123,
+              deal_number: '100-45',
+              user_id: 889900,
+              payment_link: 'https://testclub.getcourse.ru/pay/rc/abc123',
+            },
+          }),
+      } as unknown as Response;
+    }) as typeof fetch,
+  });
+
+  assert.equal(capturedUrl, 'https://testclub.getcourse.ru/pl/api/deals');
+  const form = new URLSearchParams(capturedBody);
+  assert.equal(form.get('action'), 'add');
+  assert.equal(form.get('key'), fakeSecret);
+  assert.equal(okResult.ok, true);
+  assert.equal(okResult.paymentLink, 'https://testclub.getcourse.ru/pay/rc/abc123');
+  assert.equal(okResult.dealId, '45123');
+  assert.equal(okResult.gcUserId, '889900');
+
+  const failResult = await createGetCourseDeal({
+    email: 'dasha@dance.ru',
+    telegramId: '774411',
+    env: {
+      GETCOURSE_API_KEY: fakeSecret,
+      GETCOURSE_ACCOUNT_NAME: 'testclub',
+    },
+    fetchImpl: (async () =>
+      ({
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            success: true,
+            result: {
+              success: false,
+              error_message: 'Предложение не найдено',
+            },
+          }),
+      }) as unknown as Response) as typeof fetch,
+  });
+  assert.equal(failResult.ok, false);
+  assert.equal(failResult.error, 'Предложение не найдено');
+  assert.equal(failResult.error?.includes(fakeSecret), false);
+});
+
+test('Pending API checkout pre-links telegramId and does not downgrade active subscriptions', () => {
+  let store = createEmptyStore();
+  store = registerPendingCheckout(store, {
+    telegramId: '881199',
+    email: 'Kira@Heels.ru',
+    gcUserId: '5001',
+    orderId: 'ORD-55',
+  }).store;
+
+  const afterWebhook = applyGetCourseEvent(store, {
+    event: 'subscribed',
+    email: 'kira@heels.ru',
+    paid_until: '2027-02-10T23:59:59Z',
+  });
+  assert.equal(afterWebhook.record.telegramId, 'tg_881199');
+  assert.equal(afterWebhook.record.status, 'active');
+
+  // Повторный вызов registerPendingCheckout для уже активной участницы не сбрасывает статус
+  const preserved = registerPendingCheckout(afterWebhook.store, {
+    telegramId: '881199',
+    email: 'kira@heels.ru',
+    orderId: 'ORD-56',
+  });
+  assert.equal(preserved.record.status, 'active');
+  assert.equal(preserved.record.paidUntilIso, '2027-02-10T23:59:59.000Z');
 });
 
 console.log('ALL GETCOURSE SUBSCRIPTION & TELEGRAM AUTH TESTS PASSED');

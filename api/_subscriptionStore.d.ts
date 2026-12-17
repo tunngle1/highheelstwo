@@ -83,6 +83,20 @@ export function claimRecordForTelegram(
   store: SubscriptionStoreData;
   record: SubscriptionRecord | null;
 };
+export function registerPendingCheckout(
+  store: SubscriptionStoreData,
+  params: {
+    telegramId?: string;
+    email?: string;
+    gcUserId?: string;
+    orderId?: string;
+    name?: string;
+  },
+  now?: Date
+): {
+  store: SubscriptionStoreData;
+  record: SubscriptionRecord;
+};
 export function loadSubscriptionStore(): Promise<SubscriptionStoreData>;
 export function saveSubscriptionStore(
   store: SubscriptionStoreData,

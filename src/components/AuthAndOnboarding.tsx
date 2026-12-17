@@ -174,6 +174,16 @@ interface SubscriptionPaywallProps {
   onActivateSubscription: (status: SubscriptionStatus) => void;
   onRefreshSubscription?: () => Promise<boolean>;
   onClaimByEmail?: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  onStartApiCheckout?: (
+    email: string,
+    phone?: string
+  ) => Promise<{
+    ok: boolean;
+    paymentLink?: string;
+    dealId?: string;
+    dealNumber?: string;
+    error?: string;
+  }>;
   onLogout: () => void;
 }
 
@@ -182,10 +192,16 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
   onActivateSubscription,
   onRefreshSubscription,
   onClaimByEmail,
+  onStartApiCheckout,
   onLogout,
 }) => {
+  const useApiCheckout = Boolean(user.apiCheckoutEnabled && onStartApiCheckout);
   const [checking, setChecking] = useState(false);
-  const [showEmailForm, setShowEmailForm] = useState(user.subscriptionStatus === 'none');
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [lastPaymentLink, setLastPaymentLink] = useState<string | null>(null);
+  const [showEmailForm, setShowEmailForm] = useState(
+    !useApiCheckout && user.subscriptionStatus === 'none'
+  );
   const [emailInput, setEmailInput] = useState(user.email || '');
   const [claimError, setClaimError] = useState<string | null>(null);
   const [claimNotice, setClaimNotice] = useState<string | null>(null);
@@ -198,7 +214,11 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
       : 'ДОСТУП К КЛУБУ ПРИОСТАНОВЛЕН';
 
   const description = isNone
-    ? `${user.firstName} (${user.username}), мы не нашли активную оплату для твоего Telegram. Если ты уже оплатила на сайте GetCourse, привяжи покупку по email или открой страницу оплаты.`
+    ? `${user.firstName} (${user.username}), мы не нашли активную оплату для твоего Telegram. ${
+        useApiCheckout
+          ? 'Введи свой email — мы сразу создадим заказ в GetCourse и откроем оплату.'
+          : 'Если ты уже оплатила на сайте GetCourse, привяжи покупку по email или открой страницу оплаты.'
+      }`
     : `${user.firstName} (${user.username}), текущая подписка неактивна (${user.subscriptionValidUntil}). Анкета, маршрут и все разборы куратора сохранены.`;
 
   const handleRefresh = async () => {
@@ -209,8 +229,29 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
     const active = await onRefreshSubscription();
     setChecking(false);
     if (!active) {
-      setClaimNotice('Оплата пока не поступила. Попробуй снова через пару секунд или привяжи по email.');
+      setClaimNotice(
+        'Оплата пока не поступила. Попробуй снова через пару секунд или привяжи по email.'
+      );
     }
+  };
+
+  const handleApiCheckoutSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onStartApiCheckout || !emailInput.trim()) return;
+    setCheckoutLoading(true);
+    setClaimError(null);
+    setClaimNotice(null);
+    const res = await onStartApiCheckout(emailInput.trim());
+    setCheckoutLoading(false);
+    if (!res.ok || !res.paymentLink) {
+      setClaimError(res.error || 'Не удалось создать заказ в GetCourse.');
+      return;
+    }
+    setLastPaymentLink(res.paymentLink);
+    setClaimNotice(
+      'Ссылка на оплату готова! Оплати заказ в открывшемся окне, а затем нажми «Я уже оплатила».'
+    );
+    openExternalCheckout(res.paymentLink);
   };
 
   const handleEmailSubmit = async (e: React.FormEvent) => {
@@ -258,14 +299,15 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
           <h1 className="font-display mt-4 text-4xl leading-[0.94] uppercase">{headline}</h1>
           <p className="mt-3 text-sm leading-relaxed text-white/80">{description}</p>
 
-          {showEmailForm && onClaimByEmail && (
+          {useApiCheckout && !showEmailForm ? (
             <form
-              onSubmit={handleEmailSubmit}
+              id="gc-api-checkout-form"
+              onSubmit={handleApiCheckoutSubmit}
               className="mt-4 space-y-2.5 rounded-[20px] border border-white/15 bg-white/10 p-3.5"
             >
               <label className="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-white/85 uppercase">
                 <Mail className="h-3.5 w-3.5 text-[#FCD6E7]" />
-                <span>Email из заказа GetCourse</span>
+                <span>Твой email для заказа и чека</span>
               </label>
               <input
                 type="email"
@@ -275,14 +317,56 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
                 placeholder="you@example.com"
                 className="min-h-[42px] w-full rounded-xl border border-white/20 bg-black/45 px-3.5 text-xs font-semibold text-white placeholder:text-white/45 focus:border-[#F20A83] focus:outline-none"
               />
-              <button
-                type="submit"
-                disabled={checking}
-                className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-full bg-white text-xs font-extrabold text-[#111111] uppercase transition-colors hover:bg-[#FCD6E7] disabled:opacity-50"
-              >
-                {checking ? 'Проверяем...' : 'Найти и привязать оплату'}
-              </button>
+              {lastPaymentLink && (
+                <button
+                  type="button"
+                  onClick={() => openExternalCheckout(lastPaymentLink)}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#FCD6E7] underline underline-offset-4 hover:text-white"
+                >
+                  <span>Ссылка на оплату создана — открыть снова</span>
+                  <ExternalLink className="h-3 w-3" />
+                </button>
+              )}
             </form>
+          ) : (
+            showEmailForm &&
+            onClaimByEmail && (
+              <form
+                onSubmit={handleEmailSubmit}
+                className="mt-4 space-y-2.5 rounded-[20px] border border-white/15 bg-white/10 p-3.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-white/85 uppercase">
+                    <Mail className="h-3.5 w-3.5 text-[#FCD6E7]" />
+                    <span>Email из заказа GetCourse</span>
+                  </label>
+                  {useApiCheckout && (
+                    <button
+                      type="button"
+                      onClick={() => setShowEmailForm(false)}
+                      className="text-[11px] font-semibold text-[#FCD6E7] underline underline-offset-2 hover:text-white"
+                    >
+                      К оплате
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="email"
+                  required
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  placeholder="you@example.com"
+                  className="min-h-[42px] w-full rounded-xl border border-white/20 bg-black/45 px-3.5 text-xs font-semibold text-white placeholder:text-white/45 focus:border-[#F20A83] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={checking}
+                  className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-full bg-white text-xs font-extrabold text-[#111111] uppercase transition-colors hover:bg-[#FCD6E7] disabled:opacity-50"
+                >
+                  {checking ? 'Проверяем...' : 'Найти и привязать оплату'}
+                </button>
+              </form>
+            )
           )}
 
           {claimError && (
@@ -298,7 +382,38 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
         </div>
 
         <div className="relative z-10 space-y-2.5">
-          {user.checkoutUrl ? (
+          {useApiCheckout ? (
+            showEmailForm ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowEmailForm(false);
+                  setClaimError(null);
+                  setClaimNotice(null);
+                }}
+                className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#F20A83] px-6 text-sm font-extrabold text-white uppercase shadow-[0_8px_24px_rgba(242,10,131,0.4)] hover:bg-[#d80774]"
+              >
+                <span>{isNone ? 'Перейти к оплате' : 'Продлить подписку'}</span>
+                <ExternalLink className="h-4 w-4" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                form="gc-api-checkout-form"
+                disabled={checkoutLoading || checking}
+                className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#F20A83] px-6 text-sm font-extrabold text-white uppercase shadow-[0_8px_24px_rgba(242,10,131,0.4)] hover:bg-[#d80774] disabled:opacity-50"
+              >
+                <span>
+                  {checkoutLoading
+                    ? 'Создаём заказ...'
+                    : isNone
+                      ? 'Оплатить подписку'
+                      : 'Продлить подписку'}
+                </span>
+                <ExternalLink className="h-4 w-4" />
+              </button>
+            )
+          ) : user.checkoutUrl ? (
             <button
               type="button"
               onClick={() => openExternalCheckout(user.checkoutUrl!)}
@@ -322,7 +437,7 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
           {onRefreshSubscription && (
             <button
               type="button"
-              disabled={checking}
+              disabled={checking || checkoutLoading}
               onClick={handleRefresh}
               className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-5 text-xs font-bold text-white uppercase hover:bg-white/20 disabled:opacity-50"
             >

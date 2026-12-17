@@ -388,6 +388,7 @@ export interface TelegramUserProfile {
   paidUntilIso?: string;
   graceUntilLabel?: string;
   checkoutUrl?: string;
+  apiCheckoutEnabled?: boolean;
   supportUrl?: string;
   cohortStartDate?: string;
   cohortStartLabel?: string;

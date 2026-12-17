@@ -56,6 +56,7 @@ export default function App() {
     setSubscriptionStatus,
     refreshSubscription,
     claimSubscriptionByEmail,
+    startApiCheckout,
     completeOnboarding,
     toggleLessonWatched,
     recordLessonWatchProgress,
@@ -143,6 +144,7 @@ export default function App() {
         onActivateSubscription={setSubscriptionStatus}
         onRefreshSubscription={refreshSubscription}
         onClaimByEmail={claimSubscriptionByEmail}
+        onStartApiCheckout={startApiCheckout}
         onLogout={logout}
       />
     );

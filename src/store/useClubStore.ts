@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ensureMemberSession, fetchMemberAssessment } from '../api/levelApi';
 import {
   claimSubscriptionByEmailApi,
+  createGetCourseCheckoutApi,
   fetchServerSubscription,
   type ServerSubscriptionState,
 } from '../api/subscriptionApi';
@@ -461,6 +462,7 @@ function applyServerSubscriptionToUser(
     email: sub.email ?? user.email,
     gcUserId: sub.gcUserId ?? user.gcUserId,
     checkoutUrl: sub.checkoutUrl || user.checkoutUrl,
+    apiCheckoutEnabled: Boolean(sub.apiCheckoutEnabled),
     supportUrl: sub.supportUrl || user.supportUrl,
     cohortStartDate: sub.cohortStartDate,
     cohortStartLabel: sub.cohortStartLabel,
@@ -734,6 +736,37 @@ export function useClubStore() {
       return { ok: true };
     },
     [state.user?.telegramId]
+  );
+
+  const startApiCheckout = useCallback(
+    async (email: string, phone?: string) => {
+      const currentUser = state.user;
+      if (!currentUser?.telegramId) {
+        return { ok: false, error: 'Сначала выполните вход через Telegram.' };
+      }
+      const res = await createGetCourseCheckoutApi({
+        telegramId: currentUser.telegramId,
+        email,
+        phone,
+        firstName: currentUser.firstName,
+        lastName: currentUser.lastName,
+      });
+      if (res.ok) {
+        const cleanEmail = email.trim().toLowerCase();
+        setState((prev) => {
+          if (!prev.user || prev.user.telegramId !== currentUser.telegramId) return prev;
+          return {
+            ...prev,
+            user: {
+              ...prev.user,
+              email: cleanEmail || prev.user.email,
+            },
+          };
+        });
+      }
+      return res;
+    },
+    [state.user]
   );
 
   // Завершение онбординга и построение предварительного месячного маршрута (ТЗ ред. 4)
@@ -1454,6 +1487,7 @@ export function useClubStore() {
     setSubscriptionStatus,
     refreshSubscription,
     claimSubscriptionByEmail,
+    startApiCheckout,
     completeOnboarding,
     toggleLessonWatched,
     recordLessonWatchProgress,
