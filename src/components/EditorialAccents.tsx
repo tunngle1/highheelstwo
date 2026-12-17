@@ -305,3 +305,278 @@ export const LightGlintFlare: React.FC<{ className?: string }> = ({
     </svg>
   );
 };
+
+interface OrbitStarProps {
+  variant?: PrintStarVariant;
+  orbitStyle?: 'swirl' | 'ribbon';
+  className?: string;
+  starClassName?: string;
+}
+
+/**
+ * Фирменная звезда с тонкой розовой орбитой или мягкой лентой на фоне (как в референсе)
+ */
+export const OrbitStar: React.FC<OrbitStarProps> = ({
+  variant = 'zebra-pink',
+  orbitStyle = 'swirl',
+  className = '',
+  starClassName,
+}) => {
+  const uid = React.useId().replace(/:/g, '');
+  const ribbonGradId = `orbit-ribbon-${uid}`;
+
+  if (orbitStyle === 'ribbon') {
+    return (
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none relative inline-flex items-center justify-center select-none ${className}`}
+      >
+        <svg
+          viewBox="0 0 180 120"
+          fill="none"
+          className="pointer-events-none absolute -bottom-2 -left-16 z-0 h-24 w-40 sm:-bottom-2 sm:-left-20 sm:h-28 sm:w-48"
+        >
+          <defs>
+            <linearGradient id={ribbonGradId} x1="8" y1="92" x2="174" y2="28" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#FCD6E7" stopOpacity="0" />
+              <stop offset="35%" stopColor="#F7A7CA" stopOpacity="0.45" />
+              <stop offset="72%" stopColor="#E91E78" stopOpacity="0.32" />
+              <stop offset="100%" stopColor="#FCD6E7" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M8 92 C48 64, 96 42, 174 36"
+            stroke={`url(#${ribbonGradId})`}
+            strokeWidth="12"
+            strokeLinecap="round"
+          />
+          <path
+            d="M16 98 C64 72, 118 62, 172 86"
+            stroke="#E91E78"
+            strokeOpacity="0.22"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+          />
+        </svg>
+        <PrintStar
+          variant={variant}
+          className={`relative z-10 drop-shadow-[0_6px_14px_rgba(17,17,17,0.2)] ${
+            starClassName ?? 'h-20 w-20 rotate-[6deg] sm:h-24 sm:w-24'
+          }`}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none relative inline-flex items-center justify-center px-3 py-1 select-none ${className}`}
+    >
+      {/* Back orbit arc */}
+      <svg
+        viewBox="0 0 120 90"
+        fill="none"
+        className="pointer-events-none absolute inset-0 z-0 h-full w-full overflow-visible"
+      >
+        <path
+          d="M12 66 C18 38, 68 10, 108 26"
+          stroke="#E91E78"
+          strokeOpacity="0.65"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+        />
+        <path
+          d="M18 58 C24 30, 74 16, 106 34"
+          stroke="#F472B6"
+          strokeOpacity="0.55"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+        />
+      </svg>
+
+      <PrintStar
+        variant={variant}
+        className={`relative z-10 drop-shadow-[0_4px_10px_rgba(233,30,120,0.16)] ${
+          starClassName ?? 'h-14 w-14 -rotate-[6deg] sm:h-[68px] sm:w-[68px]'
+        }`}
+      />
+
+      {/* Front orbit arc */}
+      <svg
+        viewBox="0 0 120 90"
+        fill="none"
+        className="pointer-events-none absolute inset-0 z-20 h-full w-full overflow-visible"
+      >
+        <path
+          d="M12 66 C34 80, 96 58, 108 26"
+          stroke="#E91E78"
+          strokeOpacity="0.88"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+        />
+      </svg>
+    </div>
+  );
+};
+
+interface EmptyStateStarProps {
+  variant?: PrintStarVariant;
+  size?: 'lg' | 'md';
+  className?: string;
+}
+
+/**
+ * Большая акцентная звезда для пустых окон с розовой орбитой и серебристыми бликами
+ */
+export const EmptyStateStar: React.FC<EmptyStateStarProps> = ({
+  variant = 'leopard-pink',
+  size = 'lg',
+  className = '',
+}) => {
+  const uid = React.useId().replace(/:/g, '');
+  const leftChromeId = `empty-glint-l-${uid}`;
+  const rightChromeId = `empty-glint-r-${uid}`;
+
+  const containerDimensions =
+    size === 'lg'
+      ? 'h-32 w-56 sm:h-36 sm:w-64'
+      : 'h-24 w-44 sm:h-28 sm:w-48';
+
+  const starDimensions =
+    size === 'lg'
+      ? 'h-28 w-28 sm:h-32 sm:w-32'
+      : 'h-20 w-20 sm:h-24 sm:w-24';
+
+  return (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none relative mx-auto flex items-center justify-center select-none ${containerDimensions} ${className}`}
+    >
+      {/* Back orbit upper half */}
+      <svg
+        viewBox="0 0 220 130"
+        fill="none"
+        className="pointer-events-none absolute inset-0 z-0 h-full w-full overflow-visible"
+      >
+        <g transform="rotate(-15 110 65)">
+          <path
+            d="M28 65 A82 24 0 0 1 192 65"
+            stroke="#E91E78"
+            strokeOpacity="0.72"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+        </g>
+      </svg>
+
+      {/* Main full-opacity star */}
+      <PrintStar
+        variant={variant}
+        className={`relative z-10 -rotate-[4deg] drop-shadow-[0_8px_18px_rgba(233,30,120,0.22)] ${starDimensions}`}
+      />
+
+      {/* Front orbit lower half + crisp silver 4-point sparkles */}
+      <svg
+        viewBox="0 0 220 130"
+        fill="none"
+        className="pointer-events-none absolute inset-0 z-20 h-full w-full overflow-visible"
+      >
+        <defs>
+          <linearGradient id={leftChromeId} x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="55%" stopColor="#D9D4DD" />
+            <stop offset="100%" stopColor="#A69FA9" />
+          </linearGradient>
+          <linearGradient id={rightChromeId} x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="50%" stopColor="#D9D4DD" />
+            <stop offset="100%" stopColor="#9C939E" />
+          </linearGradient>
+        </defs>
+
+        <g transform="rotate(-15 110 65)">
+          <path
+            d="M28 65 A82 24 0 0 0 192 65"
+            stroke="#E91E78"
+            strokeOpacity="0.92"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        </g>
+
+        {/* Left flanking silver 4-point sparkle */}
+        <g transform="translate(22, 34)">
+          <path
+            d="M12 1 C13.2 8.2 15.8 10.8 23 12 C15.8 13.2 13.2 15.8 12 23 C10.8 15.8 8.2 13.2 1 12 C8.2 10.8 10.8 8.2 12 1 Z"
+            fill={`url(#${leftChromeId})`}
+            stroke="#9C939E"
+            strokeWidth="1.1"
+          />
+        </g>
+
+        {/* Right flanking silver 4-point sparkle */}
+        <g transform="translate(174, 70)">
+          <path
+            d="M14 1.2 C15.4 9.6 18.4 12.6 26.8 14 C18.4 15.4 15.4 18.4 14 26.8 C12.6 18.4 9.6 15.4 1.2 14 C9.6 12.6 12.6 9.6 14 1.2 Z"
+            fill={`url(#${rightChromeId})`}
+            stroke="#9C939E"
+            strokeWidth="1.1"
+          />
+        </g>
+      </svg>
+    </div>
+  );
+};
+
+/**
+ * Деликатный розовый росчерк с серебристо-розовой звездой для карточки недели («Мой путь»)
+ */
+export const WeekCardSwooshStar: React.FC<{ className?: string }> = ({
+  className = '',
+}) => {
+  const uid = React.useId().replace(/:/g, '');
+  const chromeGradId = `week-star-chrome-${uid}`;
+
+  return (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none inline-flex items-center gap-1 select-none ${className}`}
+    >
+      <svg
+        viewBox="0 0 96 36"
+        fill="none"
+        className="h-9 w-16 overflow-visible sm:h-10 sm:w-24"
+      >
+        <path
+          d="M4 22 C18 8, 42 8, 34 23 C28 32, 16 26, 26 16 C39 5, 68 11, 93 17"
+          stroke="#E91E78"
+          strokeOpacity="0.65"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <svg
+        viewBox="0 0 40 40"
+        fill="none"
+        className="h-8 w-8 rotate-[8deg] drop-shadow-[0_2px_6px_rgba(233,30,120,0.2)] sm:h-9 sm:w-9"
+      >
+        <defs>
+          <linearGradient id={chromeGradId} x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="48%" stopColor="#DCD6E0" />
+            <stop offset="100%" stopColor="#ABA3B0" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M20 3.2 L24.6 13.4 L35.8 14.8 L27.5 22.5 L29.7 33.6 L20 28.1 L10.3 33.6 L12.5 22.5 L4.2 14.8 L15.4 13.4 Z"
+          fill={`url(#${chromeGradId})`}
+          stroke="#E91E78"
+          strokeWidth="1.35"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </div>
+  );
+};

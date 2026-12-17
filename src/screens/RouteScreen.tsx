@@ -10,7 +10,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { LightGlintFlare, PrintStar, StickerPill } from '../components/EditorialAccents';
+import { PrintStar, StickerPill, WeekCardSwooshStar } from '../components/EditorialAccents';
 import { getStatusLabel } from '../components/LessonDetailModal';
 import { LESSON_MAP, SKILL_MAP } from '../data/lessons';
 import { getBaseStarterLessons } from '../engine/routeEngine';
@@ -201,7 +201,10 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                 'linear-gradient(180deg, rgba(17,17,17,0.18) 0%, rgba(17,17,17,0.88) 100%)',
             }}
           />
-          <LightGlintFlare className="pointer-events-none absolute top-3.5 right-4 h-11 w-11 sm:h-12 sm:w-12" />
+          <PrintStar
+            variant="leopard-pink"
+            className="pointer-events-none absolute right-2 -bottom-2 z-10 h-24 w-24 rotate-[8deg] drop-shadow-[0_6px_16px_rgba(233,30,120,0.35)] sm:right-3 sm:-bottom-2.5 sm:h-28 sm:w-28"
+          />
 
           <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 sm:p-6">
             <div className="hhc-tape inline-block -rotate-[1.8deg] px-4 py-1.5">
@@ -214,12 +217,8 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
       </section>
 
       {/* 2. VISUAL 4-WEEK MONTHLY CALENDAR */}
-      <section className="relative overflow-hidden rounded-[20px]">
-        <PrintStar
-          variant="zebra-starburst"
-          className="pointer-events-none absolute -top-6 -right-8 z-0 h-36 w-36 rotate-[22deg] opacity-[0.12]"
-        />
-        <div className="relative z-10 flex flex-wrap items-baseline justify-between gap-2">
+      <section>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <h2 className="font-display text-[24px] leading-none uppercase text-[#111111]">
               КАЛЕНДАРЬ ЗАНЯТИЙ
@@ -311,8 +310,9 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
         </div>
 
         {/* Selected Week Detailed Card */}
-        <div className="mt-3 rounded-[18px] border border-[#E2DADD] bg-white p-4 sm:p-5">
-          <div>
+        <div className="relative mt-3 overflow-hidden rounded-[18px] border border-[#E2DADD] bg-white p-4 sm:p-5">
+          <WeekCardSwooshStar className="pointer-events-none absolute top-3 right-3 z-0 sm:top-3.5 sm:right-4" />
+          <div className="relative z-10 pr-24 sm:pr-32">
             <p className="text-[11px] font-bold text-[#E91E78] uppercase">
               Неделя {weekPlan.weekNumber} из 4 · {weekPlan.unlockDateLabel}
             </p>

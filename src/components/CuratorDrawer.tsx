@@ -44,6 +44,7 @@ import {
   SkillId,
   TelegramUserProfile,
 } from '../types/club';
+import { EmptyStateStar } from './EditorialAccents';
 import { getStatusLabel } from './LessonDetailModal';
 
 interface CuratorDrawerProps {
@@ -734,9 +735,15 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
               </h3>
 
               {pendingSubmissions.length === 0 ? (
-                <p className="mt-2 text-xs text-[#6F686C]">
-                  Нет видео в очереди. Отправь видео в разделе «Мой путь» или из урока.
-                </p>
+                <div className="mt-3 rounded-[16px] border border-[#EAE3E6] bg-white px-4 py-6 text-center">
+                  <EmptyStateStar variant="zebra-pink" size="md" />
+                  <p className="mt-2 text-xs font-extrabold text-[#111111]">
+                    Очередь видео пуста
+                  </p>
+                  <p className="mt-1 text-[11px] text-[#6F686C]">
+                    Отправь видео в разделе «Мой путь» или из урока — оно появится здесь.
+                  </p>
+                </div>
               ) : (
                 <div className="mt-3 space-y-4">
                   {pendingSubmissions.map((sub) => {

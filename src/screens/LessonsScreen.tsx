@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Bookmark, Check, Clock, Lock, Play } from 'lucide-react';
-import { PrintStar, StickerPill } from '../components/EditorialAccents';
+import { EmptyStateStar, OrbitStar, StickerPill } from '../components/EditorialAccents';
 import { getStatusLabel } from '../components/LessonDetailModal';
 import {
   CHOREO_AND_ROUTINES,
@@ -205,14 +205,14 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
     );
   };
 
+  const isShowingEmptyState =
+    (scope === 'saved' && savedLessons.length === 0) ||
+    (scope === 'completed' && completedLessons.length === 0);
+
   return (
     <div className="space-y-4 pb-8 sm:space-y-5">
-      <div className="relative overflow-hidden rounded-[20px] py-1">
-        <PrintStar
-          variant="leopard-pink"
-          className="pointer-events-none absolute -top-6 -right-6 z-0 h-32 w-32 rotate-[18deg] opacity-[0.2]"
-        />
-        <div className="relative z-10">
+      <div className="flex items-center justify-between gap-3 py-1">
+        <div className="min-w-0">
           <p className="text-[10.5px] font-extrabold tracking-[0.14em] text-[#6F686C] uppercase">
             MY LIBRARY
           </p>
@@ -223,6 +223,14 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
             Доступные уроки программы, избранное и пройденные занятия
           </p>
         </div>
+        {!isShowingEmptyState && (
+          <OrbitStar
+            variant="zebra-pink"
+            orbitStyle="swirl"
+            className="shrink-0"
+            starClassName="h-14 w-14 -rotate-[6deg] sm:h-[68px] sm:w-[68px]"
+          />
+        )}
       </div>
 
       {/* Single flat 3-tab bar (R02) */}
@@ -345,8 +353,8 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
       {/* TAB 2: ИЗБРАННОЕ */}
       {scope === 'saved' &&
         (savedLessons.length === 0 ? (
-          <div className="rounded-[20px] border border-[#E2DADD] bg-white p-8 text-center">
-            <PrintStar variant="leopard-starburst-pink" className="mx-auto h-14 w-14" />
+          <div className="rounded-[20px] border border-[#E2DADD] bg-white px-6 py-8 text-center sm:py-10">
+            <EmptyStateStar variant="leopard-pink" size="lg" />
             <p className="mt-3 text-sm font-extrabold text-[#111111]">
               В избранном пока нет уроков
             </p>
@@ -363,8 +371,8 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
       {/* TAB 3: ПРОЙДЕННОЕ */}
       {scope === 'completed' &&
         (completedLessons.length === 0 ? (
-          <div className="rounded-[20px] border border-[#E2DADD] bg-white p-8 text-center">
-            <PrintStar variant="leopard-starburst-pink" className="mx-auto h-14 w-14" />
+          <div className="rounded-[20px] border border-[#E2DADD] bg-white px-6 py-8 text-center sm:py-10">
+            <EmptyStateStar variant="zebra-pink" size="lg" />
             <p className="mt-3 text-sm font-extrabold text-[#111111]">
               Пройденных уроков пока нет
             </p>

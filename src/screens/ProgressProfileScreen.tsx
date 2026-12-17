@@ -9,7 +9,7 @@ import {
   RefreshCw,
   Sparkles,
 } from 'lucide-react';
-import { PrintStar, StickerPill } from '../components/EditorialAccents';
+import { EmptyStateStar, OrbitStar, PrintStar, StickerPill } from '../components/EditorialAccents';
 import { getStatusLabel } from '../components/LessonDetailModal';
 import { SkillRadar } from '../components/SkillRadar';
 import { UserAvatar } from '../components/UserAvatar';
@@ -108,8 +108,14 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
   if (!onboarding || !route) {
     return (
       <div className="space-y-4 pb-8">
-        <section className="rounded-[20px] border border-[#E2DADD] bg-white p-4">
-          <div className="flex items-center gap-3.5">
+        <section className="relative overflow-hidden rounded-[20px] border border-[#E2DADD] bg-white p-4">
+          <OrbitStar
+            variant="steel-six"
+            orbitStyle="ribbon"
+            className="pointer-events-none absolute top-1.5 right-2 z-0 sm:top-2 sm:right-3"
+            starClassName="h-20 w-20 rotate-[6deg] sm:h-24 sm:w-24"
+          />
+          <div className="relative z-10 flex items-center gap-3.5 pr-20 sm:pr-24">
             <UserAvatar
               photoUrl={user.photoUrl}
               firstName={user.firstName}
@@ -180,11 +186,13 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
     <div className="space-y-4 pb-8">
       {/* 1. COMPACT HORIZONTAL PROFILE HERO */}
       <section className="relative overflow-hidden rounded-[20px] border border-[#E2DADD] bg-white p-4">
-        <PrintStar
+        <OrbitStar
           variant="steel-six"
-          className="pointer-events-none absolute -top-6 -right-7 z-0 h-32 w-32 rotate-[22deg] opacity-[0.24]"
+          orbitStyle="ribbon"
+          className="pointer-events-none absolute top-1.5 right-2 z-0 sm:top-2 sm:right-3"
+          starClassName="h-20 w-20 rotate-[6deg] sm:h-24 sm:w-24"
         />
-        <div className="relative z-10 flex items-center gap-3.5">
+        <div className="relative z-10 flex items-center gap-3.5 pr-20 sm:pr-24">
           <div className="relative h-16 w-16 shrink-0">
             <UserAvatar
               photoUrl={user.photoUrl}
@@ -212,7 +220,7 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
           </div>
         </div>
 
-        <div className="mt-3.5 grid grid-cols-3 divide-x divide-[#EAE3E6] rounded-[14px] border border-[#EAE3E6] bg-[#FAF8F6] py-2.5 text-center">
+        <div className="relative z-10 mt-3.5 grid grid-cols-3 divide-x divide-[#EAE3E6] rounded-[14px] border border-[#EAE3E6] bg-[#FAF8F6] py-2.5 text-center">
           <div className="px-2">
             <p className="text-[19px] font-extrabold leading-none text-[#111111] tabular-nums">
               {watchedLessonIds.length}
@@ -484,7 +492,15 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
                   })}
                 </div>
               ) : (
-                <p className="text-[#6F686C]">Отправленных видео пока нет.</p>
+                <div className="rounded-[16px] border border-[#EAE3E6] bg-white px-4 py-6 text-center">
+                  <EmptyStateStar variant="leopard-pink" size="md" />
+                  <p className="mt-2 text-xs font-extrabold text-[#111111]">
+                    Отправленных видео пока нет
+                  </p>
+                  <p className="mt-1 text-[11px] text-[#6F686C]">
+                    Загрузи видео Точки А или практики в уроке — здесь появится разбор куратора.
+                  </p>
+                </div>
               )}
 
               {completedCycles.length > 0 && (
