@@ -9,6 +9,10 @@ interface DiagnosticVideoOrganicStepProps {
   videoFileName: string;
   videoDurationLabel?: string;
   videoError?: string | null;
+  videoUploadError?: string | null;
+  uploading?: boolean;
+  uploadProgress?: number;
+  uploadStage?: string;
   videoPreviewUrl?: string;
   videoLink: string;
   videoComment: string;
@@ -19,6 +23,7 @@ interface DiagnosticVideoOrganicStepProps {
   onChangeVideoLink: (value: string) => void;
   onChangeVideoComment: (value: string) => void;
   onSubmitVideo: () => void;
+  onFallbackLocalSubmit?: () => void;
   onFinishToRoute: () => void;
   onSkipToRoute: () => void;
   onBack: () => void;
@@ -33,6 +38,10 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
   videoFileName,
   videoDurationLabel,
   videoError,
+  videoUploadError,
+  uploading = false,
+  uploadProgress = 0,
+  uploadStage = '',
   videoPreviewUrl,
   videoLink,
   videoComment,
@@ -43,6 +52,7 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
   onChangeVideoLink,
   onChangeVideoComment,
   onSubmitVideo,
+  onFallbackLocalSubmit,
   onFinishToRoute,
   onSkipToRoute,
   onBack,
@@ -185,6 +195,36 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
                   </p>
                 )}
 
+                {uploading && (
+                  <div className="space-y-1.5 rounded-xl border border-[#E91E78]/30 bg-[#FCD6E7]/40 p-3">
+                    <div className="flex items-center justify-between text-[11px] font-bold text-[#111111]">
+                      <span>{uploadStage || 'Загружаем в Kinescope...'}</span>
+                      <span className="tabular-nums text-[#E91E78]">{uploadProgress}%</span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-white">
+                      <div
+                        className="h-full rounded-full bg-[#E91E78] transition-all duration-200"
+                        style={{ width: `${uploadProgress}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {videoUploadError && (
+                  <div className="space-y-2 rounded-xl bg-[#D94343]/10 px-3 py-2.5 text-xs text-[#D94343]">
+                    <p className="font-bold">{videoUploadError}</p>
+                    {onFallbackLocalSubmit && (
+                      <button
+                        type="button"
+                        onClick={onFallbackLocalSubmit}
+                        className="text-[11px] font-extrabold text-[#111111] underline underline-offset-2"
+                      >
+                        Отправить локально без Kinescope →
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 {missingError && !hasAttachment && (
                   <p className="rounded-xl bg-[#D94343]/10 px-3 py-2 text-xs font-bold text-[#D94343]">
                     Сначала добавь видео или вставь ссылку, чтобы отправить куратору.
@@ -229,17 +269,19 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
           <>
             <motion.button
               type="button"
+              disabled={uploading}
               whileTap={{ scale: 0.98 }}
               onClick={handleSubmitClick}
-              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#E91E78] px-6 text-sm font-extrabold text-white transition-colors hover:bg-[#c91666]"
+              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#E91E78] px-6 text-sm font-extrabold text-white transition-colors hover:bg-[#c91666] disabled:opacity-50"
             >
-              <span>Отправить куратору</span>
+              <span>{uploading ? `Загрузка в Kinescope (${uploadProgress}%)` : 'Отправить куратору'}</span>
               <ArrowRight className="h-4 w-4" />
             </motion.button>
             <button
               type="button"
+              disabled={uploading}
               onClick={onSkipToRoute}
-              className="flex min-h-[38px] w-full items-center justify-center text-xs font-bold text-[#6F686C] underline underline-offset-4 hover:text-[#111111]"
+              className="flex min-h-[38px] w-full items-center justify-center text-xs font-bold text-[#6F686C] underline underline-offset-4 hover:text-[#111111] disabled:opacity-50"
             >
               Отправить позже и перейти в клуб
             </button>

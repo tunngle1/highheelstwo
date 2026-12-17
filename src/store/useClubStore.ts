@@ -7,6 +7,11 @@ import {
   type ServerSubscriptionState,
 } from '../api/subscriptionApi';
 import {
+  createSubmissionOnServer,
+  fetchSubmissionsFromServer,
+  updateSubmissionOnServer,
+} from '../api/videoUploadApi';
+import {
   CURATORS_BY_LEVEL,
   DEMO_CURATOR_MESSAGES,
   DEMO_EXISTING_USER,
@@ -640,16 +645,32 @@ export function useClubStore() {
     if (!activeTelegramId || !activeDisplayName) return;
     let cancelled = false;
     (async () => {
-      const [, remoteSub] = await Promise.all([
+      const [, remoteSub, remoteSubmissions] = await Promise.all([
         ensureMemberSession(activeTelegramId, activeDisplayName),
         fetchServerSubscription(activeTelegramId),
+        fetchSubmissionsFromServer({ scope: 'member', telegramId: activeTelegramId }),
       ]);
-      if (!cancelled && remoteSub) {
+      if (!cancelled && (remoteSub || remoteSubmissions)) {
         setState((prev) => {
           if (!prev.user || prev.user.telegramId !== activeTelegramId) return prev;
+          let nextSubmissions = prev.submissions;
+          if (remoteSubmissions && remoteSubmissions.length > 0) {
+            const byId = new Map<string, PracticeSubmission>();
+            prev.submissions.forEach((s) => byId.set(s.id, s));
+            remoteSubmissions.forEach((rs) => {
+              const existing = byId.get(rs.id);
+              byId.set(rs.id, {
+                ...existing,
+                ...rs,
+                videoUrl: rs.kinescopePlayUrl || rs.kinescopeEmbedUrl || rs.videoUrl || existing?.videoUrl,
+              });
+            });
+            nextSubmissions = Array.from(byId.values());
+          }
           return {
             ...prev,
-            user: applyServerSubscriptionToUser(prev.user, remoteSub),
+            user: remoteSub ? applyServerSubscriptionToUser(prev.user, remoteSub) : prev.user,
+            submissions: nextSubmissions,
           };
         });
       }
@@ -1041,9 +1062,18 @@ export function useClubStore() {
       videoTitle: string;
       videoSourceType: 'file' | 'link' | 'demo';
       videoUrl?: string;
+      kinescopeVideoId?: string;
+      kinescopeEmbedUrl?: string;
+      kinescopePlayUrl?: string;
+      kinescopeStatus?: string;
+      posterUrl?: string;
       durationLabel?: string;
       memberComment: string;
     }) => {
+      const submissionId = `sub-${Date.now()}`;
+      const currentUser = state.user;
+      const submittedAtLabel = formatNowRu();
+
       setState((prev) => {
         const previousSame = prev.submissions.filter(
           (s) =>
@@ -1056,16 +1086,24 @@ export function useClubStore() {
         const attemptNumber = previousSame.length + 1;
 
         const newSub: PracticeSubmission = {
-          id: `sub-${Date.now()}`,
+          id: submissionId,
+          memberTelegramId: prev.user?.telegramId,
+          memberName: prev.user?.firstName,
+          memberUsername: prev.user?.username,
           type: params.type,
           disciplineId: params.disciplineId,
           lessonId: params.lessonId,
           weekNumber: params.weekNumber,
           attemptNumber,
-          submittedAt: formatNowRu(),
+          submittedAt: submittedAtLabel,
           videoTitle: params.videoTitle,
           videoSourceType: params.videoSourceType,
-          videoUrl: params.videoUrl,
+          videoUrl: params.kinescopePlayUrl || params.kinescopeEmbedUrl || params.videoUrl,
+          kinescopeVideoId: params.kinescopeVideoId,
+          kinescopeEmbedUrl: params.kinescopeEmbedUrl,
+          kinescopePlayUrl: params.kinescopePlayUrl,
+          kinescopeStatus: params.kinescopeStatus,
+          posterUrl: params.posterUrl,
           durationLabel: params.durationLabel || '00:56',
           memberComment: params.memberComment,
           status: 'submitted',
@@ -1095,7 +1133,7 @@ export function useClubStore() {
               title: titleByType,
               body: `Куратор ${prev.user?.curatorName || 'Мария'} возьмёт видео в проверку и пришлёт структурированный разбор.`,
               category: 'check',
-              createdAt: formatNowRu(),
+              createdAt: submittedAtLabel,
               read: false,
               targetTab: 'route',
             },
@@ -1103,25 +1141,96 @@ export function useClubStore() {
           ],
         };
       });
+
+      if (currentUser?.telegramId) {
+        const cleanRemoteVideoUrl =
+          params.videoUrl && !params.videoUrl.startsWith('blob:') ? params.videoUrl : undefined;
+        void createSubmissionOnServer({
+          id: submissionId,
+          memberTelegramId: currentUser.telegramId,
+          memberName: `${currentUser.firstName}${currentUser.lastName ? ` ${currentUser.lastName}` : ''}`,
+          memberUsername: currentUser.username,
+          type: params.type,
+          disciplineId: params.disciplineId,
+          lessonId: params.lessonId,
+          weekNumber: params.weekNumber,
+          submittedAt: submittedAtLabel,
+          videoTitle: params.videoTitle,
+          videoSourceType: params.videoSourceType,
+          videoUrl: params.kinescopePlayUrl || params.kinescopeEmbedUrl || cleanRemoteVideoUrl,
+          kinescopeVideoId: params.kinescopeVideoId,
+          kinescopeEmbedUrl: params.kinescopeEmbedUrl,
+          kinescopePlayUrl: params.kinescopePlayUrl,
+          kinescopeStatus: params.kinescopeStatus,
+          posterUrl: params.posterUrl,
+          durationLabel: params.durationLabel || '00:56',
+          memberComment: params.memberComment,
+        }).then((saved) => {
+          if (!saved) return;
+          setState((prev) => ({
+            ...prev,
+            submissions: prev.submissions.map((s) =>
+              s.id === saved.id
+                ? {
+                    ...s,
+                    ...saved,
+                    videoUrl: saved.kinescopePlayUrl || saved.kinescopeEmbedUrl || saved.videoUrl || s.videoUrl,
+                  }
+                : s
+            ),
+          }));
+        });
+      }
     },
-    []
+    [state.user]
   );
 
-  // Фиксация начала проверки куратором (DIAG-08: отдельно от «Ожидает проверки»)
-  const curatorStartReview = useCallback((submissionId: string) => {
-    setState((prev) => ({
-      ...prev,
-      submissions: prev.submissions.map((s) =>
-        s.id === submissionId && s.status === 'submitted'
-          ? {
-              ...s,
-              status: 'in_review',
-              reviewStartedAt: formatNowRu(),
-            }
-          : s
-      ),
-    }));
+  const syncSubmissionFromServer = useCallback((serverSub: PracticeSubmission) => {
+    setState((prev) => {
+      const exists = prev.submissions.some((s) => s.id === serverSub.id);
+      const nextSubmissions = exists
+        ? prev.submissions.map((s) =>
+            s.id === serverSub.id
+              ? {
+                  ...s,
+                  ...serverSub,
+                  videoUrl:
+                    serverSub.kinescopePlayUrl ||
+                    serverSub.kinescopeEmbedUrl ||
+                    serverSub.videoUrl ||
+                    s.videoUrl,
+                }
+              : s
+          )
+        : [serverSub, ...prev.submissions];
+      return { ...prev, submissions: nextSubmissions };
+    });
   }, []);
+
+  // Фиксация начала проверки куратором (DIAG-08: отдельно от «Ожидает проверки»)
+  const curatorStartReview = useCallback(
+    (submissionId: string) => {
+      const curatorName = state.user?.curatorName || 'Мария Громова';
+      setState((prev) => ({
+        ...prev,
+        submissions: prev.submissions.map((s) =>
+          s.id === submissionId && s.status === 'submitted'
+            ? {
+                ...s,
+                status: 'in_review',
+                reviewStartedAt: formatNowRu(),
+              }
+            : s
+        ),
+      }));
+      void updateSubmissionOnServer({
+        submissionId,
+        action: 'start_review',
+        curatorName,
+      });
+    },
+    [state.user?.curatorName]
+  );
 
   // Действие куратора: структурированная проверка видео (Зачтено, На доработку или Нужно ещё видео)
   const curatorReviewSubmission = useCallback(
@@ -1132,6 +1241,7 @@ export function useClubStore() {
       structuredFeedback?: CuratorStructuredFeedback;
       timecodeNote?: string;
     }) => {
+      const curatorName = state.user?.curatorName || 'Мария Громова';
       setState((prev) => {
         const target = prev.submissions.find((s) => s.id === params.submissionId);
         if (!target) return prev;
@@ -1228,8 +1338,18 @@ export function useClubStore() {
           ],
         };
       });
+
+      void updateSubmissionOnServer({
+        submissionId: params.submissionId,
+        action: 'review',
+        curatorName,
+        decision: params.decision,
+        feedback: params.feedback,
+        structuredFeedback: params.structuredFeedback,
+        timecodeNote: params.timecodeNote,
+      });
     },
-    []
+    [state.user?.curatorName]
   );
 
   // Действие куратора: корректировка приоритетов, сложности и фактических оценок (Точка А и Точка Б)
@@ -1555,6 +1675,7 @@ export function useClubStore() {
     toggleMoodboardSaved,
     toggleEventBooking,
     submitVideo,
+    syncSubmissionFromServer,
     curatorStartReview,
     curatorReviewSubmission,
     curatorUpdateRoute,

@@ -16,6 +16,18 @@ import type {
 } from '../src/types/club.ts';
 import { createGetCourseDeal, isGetCourseApiConfigured } from '../api/_getcourseApi.mjs';
 import {
+  fetchKinescopeVideoInfo,
+  initKinescopeTusUpload,
+} from '../api/_kinescopeSubmissions.mjs';
+import {
+  addSubmissionRecord,
+  listSubmissions,
+  loadSubmissionsStore,
+  notifyCuratorTelegram,
+  saveSubmissionsStore,
+  updateSubmissionRecord,
+} from '../api/_submissionsStore.mjs';
+import {
   applyGetCourseEvent,
   buildGetCourseCheckoutUrl,
   claimRecordForTelegram,
@@ -924,6 +936,189 @@ export function createApiApp(): express.Express {
       dealNumber: result.dealNumber,
       gcUserId: result.gcUserId,
     });
+  });
+
+  api.get('/kinescope-upload', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const videoId = String(req.query.videoId ?? '').trim();
+    const info = await fetchKinescopeVideoInfo({ videoId });
+    res.status(info.statusCode || (info.ok ? 200 : 400)).json(info);
+  });
+
+  api.post('/kinescope-upload', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const bodyObj =
+      typeof req.body === 'object' && req.body !== null
+        ? (req.body as Record<string, unknown>)
+        : {};
+    const init = await initKinescopeTusUpload({
+      filename: typeof bodyObj.filename === 'string' ? bodyObj.filename : '',
+      filesize: Number(bodyObj.filesize ?? 0),
+      title: typeof bodyObj.title === 'string' ? bodyObj.title : '',
+      description: typeof bodyObj.description === 'string' ? bodyObj.description : '',
+    });
+    res.status(init.statusCode || (init.ok ? 200 : 400)).json(init);
+  });
+
+  api.get('/submissions', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const store = await loadSubmissionsStore();
+      const scope = String(req.query.scope ?? '') === 'curator' ? 'curator' : 'member';
+      const telegramId = normalizeTelegramId(req.query.telegramId ?? '');
+      const submissions = listSubmissions(store, { scope, telegramId });
+      res.json({ ok: true, submissions });
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'Ошибка загрузки очереди работ.',
+      });
+    }
+  });
+
+  api.post('/submissions', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const store = await loadSubmissionsStore();
+      const bodyObj =
+        typeof req.body === 'object' && req.body !== null
+          ? (req.body as Record<string, unknown>)
+          : {};
+      const { store: nextStore, submission } = addSubmissionRecord(store, {
+        id: typeof bodyObj.id === 'string' ? bodyObj.id : undefined,
+        memberTelegramId:
+          normalizeTelegramId(bodyObj.memberTelegramId) || 'tg_member',
+        memberName: typeof bodyObj.memberName === 'string' ? bodyObj.memberName : 'Участница',
+        memberUsername:
+          typeof bodyObj.memberUsername === 'string' ? bodyObj.memberUsername : undefined,
+        type:
+          bodyObj.type === 'diagnostic' ||
+          bodyObj.type === 'checkpoint' ||
+          bodyObj.type === 'point_b'
+            ? bodyObj.type
+            : 'practice',
+        disciplineId:
+          typeof bodyObj.disciplineId === 'string' ? bodyObj.disciplineId : undefined,
+        lessonId: typeof bodyObj.lessonId === 'string' ? bodyObj.lessonId : undefined,
+        weekNumber: typeof bodyObj.weekNumber === 'number' ? bodyObj.weekNumber : undefined,
+        submittedAt: typeof bodyObj.submittedAt === 'string' ? bodyObj.submittedAt : undefined,
+        videoTitle:
+          typeof bodyObj.videoTitle === 'string' ? bodyObj.videoTitle : 'Видео на проверку',
+        videoSourceType:
+          bodyObj.videoSourceType === 'link' || bodyObj.videoSourceType === 'demo'
+            ? bodyObj.videoSourceType
+            : 'file',
+        videoUrl: typeof bodyObj.videoUrl === 'string' ? bodyObj.videoUrl : undefined,
+        kinescopeVideoId:
+          typeof bodyObj.kinescopeVideoId === 'string' ? bodyObj.kinescopeVideoId : undefined,
+        kinescopeEmbedUrl:
+          typeof bodyObj.kinescopeEmbedUrl === 'string' ? bodyObj.kinescopeEmbedUrl : undefined,
+        kinescopePlayUrl:
+          typeof bodyObj.kinescopePlayUrl === 'string' ? bodyObj.kinescopePlayUrl : undefined,
+        kinescopeStatus:
+          typeof bodyObj.kinescopeStatus === 'string' ? bodyObj.kinescopeStatus : undefined,
+        posterUrl: typeof bodyObj.posterUrl === 'string' ? bodyObj.posterUrl : undefined,
+        durationLabel:
+          typeof bodyObj.durationLabel === 'string' ? bodyObj.durationLabel : '00:45',
+        memberComment:
+          typeof bodyObj.memberComment === 'string' ? bodyObj.memberComment : '',
+      });
+      await saveSubmissionsStore(nextStore, submission);
+      void notifyCuratorTelegram(submission);
+      res.json({ ok: true, submission });
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'Ошибка сохранения работы.',
+      });
+    }
+  });
+
+  api.patch('/submissions', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const store = await loadSubmissionsStore();
+      const bodyObj =
+        typeof req.body === 'object' && req.body !== null
+          ? (req.body as Record<string, unknown>)
+          : {};
+      const submissionId =
+        typeof bodyObj.submissionId === 'string' ? bodyObj.submissionId.trim() : '';
+      const action =
+        bodyObj.action === 'start_review' ||
+        bodyObj.action === 'refresh_video' ||
+        bodyObj.action === 'review'
+          ? bodyObj.action
+          : 'review';
+
+      if (!submissionId) {
+        res.status(400).json({ ok: false, error: 'Не указан submissionId.' });
+        return;
+      }
+
+      let videoMeta:
+        | { embedUrl?: string; playUrl?: string; status?: string; posterUrl?: string }
+        | undefined;
+      if (action === 'refresh_video') {
+        const existing = store.submissions.find((s) => s.id === submissionId);
+        const videoId =
+          (typeof bodyObj.videoId === 'string' && bodyObj.videoId.trim()) ||
+          existing?.kinescopeVideoId ||
+          '';
+        if (!videoId) {
+          res.status(400).json({ ok: false, error: 'У работы нет videoId в Kinescope.' });
+          return;
+        }
+        const info = await fetchKinescopeVideoInfo({ videoId });
+        if (!info.ok) {
+          res.status(info.statusCode || 502).json({ ok: false, error: info.error });
+          return;
+        }
+        videoMeta = {
+          embedUrl: info.embedUrl,
+          playUrl: info.playUrl,
+          status: info.status,
+          posterUrl: info.posterUrl,
+        };
+      }
+
+      const updated = updateSubmissionRecord(store, {
+        submissionId,
+        action,
+        curatorName: typeof bodyObj.curatorName === 'string' ? bodyObj.curatorName : undefined,
+        decision:
+          bodyObj.decision === 'approved' ||
+          bodyObj.decision === 'revision_needed' ||
+          bodyObj.decision === 'more_video_needed'
+            ? bodyObj.decision
+            : undefined,
+        feedback: typeof bodyObj.feedback === 'string' ? bodyObj.feedback : undefined,
+        structuredFeedback:
+          typeof bodyObj.structuredFeedback === 'object' && bodyObj.structuredFeedback !== null
+            ? (bodyObj.structuredFeedback as {
+                whatWorked: string;
+                whatToImprove: string;
+                nextStep: string;
+              })
+            : undefined,
+        timecodeNote:
+          typeof bodyObj.timecodeNote === 'string' ? bodyObj.timecodeNote : undefined,
+        videoMeta,
+      });
+
+      if (!updated.found || !updated.submission) {
+        res.status(404).json({ ok: false, error: 'Работа не найдена.' });
+        return;
+      }
+
+      await saveSubmissionsStore(updated.store, updated.submission);
+      res.json({ ok: true, submission: updated.submission });
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'Ошибка обновления работы.',
+      });
+    }
   });
 
   app.use('/api', api);

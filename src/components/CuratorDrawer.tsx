@@ -13,8 +13,13 @@ import {
   RefreshCw,
   Send,
   SlidersHorizontal,
+  Video,
   X,
 } from 'lucide-react';
+import {
+  fetchSubmissionsFromServer,
+  updateSubmissionOnServer,
+} from '../api/videoUploadApi';
 import {
   checkCuratorAuthStatus,
   clearCuratorSession,
@@ -60,6 +65,7 @@ interface CuratorDrawerProps {
   messages: CuratorMessage[];
   submissions: PracticeSubmission[];
   onClose: () => void;
+  onSyncSubmission?: (submission: PracticeSubmission) => void;
   onSendMessage: (text: string) => void;
   onStartReview: (submissionId: string) => void;
   onReviewSubmission: (params: {
@@ -100,6 +106,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   messages,
   submissions,
   onClose,
+  onSyncSubmission,
   onSendMessage,
   onStartReview,
   onReviewSubmission,
@@ -108,6 +115,20 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
 }) => {
   const [mode, setMode] = useState<'chat' | 'studio' | 'stats'>(initialMode);
   const [draft, setDraft] = useState('');
+  const [studioUnlocked, setStudioUnlocked] = useState<boolean>(() => {
+    if (allowStaffTabs) return true;
+    try {
+      return sessionStorage.getItem('hhc_curator_pin_unlocked') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [pinBusy, setPinBusy] = useState(false);
+  const [remoteSubmissions, setRemoteSubmissions] = useState<PracticeSubmission[]>([]);
+  const [queueLoading, setQueueLoading] = useState(false);
+  const [refreshingVideoId, setRefreshingVideoId] = useState<string | null>(null);
 
   const [diagnosticScores, setDiagnosticScores] = useState<Record<SkillId, number>>(
     () =>
@@ -186,7 +207,8 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   >({});
 
   useEffect(() => {
-    setMode(allowStaffTabs ? initialMode : 'chat');
+    setMode(allowStaffTabs || initialMode === 'studio' ? initialMode : 'chat');
+    if (allowStaffTabs) setStudioUnlocked(true);
   }, [allowStaffTabs, initialMode, open]);
 
   useEffect(() => {
@@ -211,6 +233,20 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
     }
   }, [levelAssessment]);
 
+  const loadCuratorQueue = async () => {
+    setQueueLoading(true);
+    const list = await fetchSubmissionsFromServer({ scope: 'curator' });
+    setQueueLoading(false);
+    if (list) {
+      setRemoteSubmissions(list);
+      list.forEach((item) => {
+        if (submissions.some((localSub) => localSub.id === item.id)) {
+          onSyncSubmission?.(item);
+        }
+      });
+    }
+  };
+
   useEffect(() => {
     if (!open || mode !== 'studio') return;
     let cancelled = false;
@@ -218,20 +254,38 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
       if (!cancelled) setCuratorStatus(st);
     });
     setAuthInfo(getCuratorAuthInfo());
+    if (studioUnlocked || allowStaffTabs) {
+      void fetchSubmissionsFromServer({ scope: 'curator' }).then((list) => {
+        if (!cancelled && list) setRemoteSubmissions(list);
+      });
+    }
     return () => {
       cancelled = true;
     };
-  }, [open, mode]);
+  }, [open, mode, studioUnlocked, allowStaffTabs]);
 
   if (!open) return null;
 
-  const pendingSubmissions = submissions.filter(
+  const mergedSubmissionsMap = new Map<string, PracticeSubmission>();
+  submissions.forEach((s) => mergedSubmissionsMap.set(s.id, s));
+  remoteSubmissions.forEach((rs) => {
+    const local = mergedSubmissionsMap.get(rs.id);
+    mergedSubmissionsMap.set(rs.id, {
+      ...local,
+      ...rs,
+      videoUrl: rs.kinescopePlayUrl || rs.kinescopeEmbedUrl || rs.videoUrl || local?.videoUrl,
+    });
+  });
+  const allQueueSubmissions = Array.from(mergedSubmissionsMap.values());
+
+  const pendingSubmissions = allQueueSubmissions.filter(
     (s) =>
       s.status === 'in_review' ||
       s.status === 'submitted' ||
       s.status === 'revision_needed' ||
       s.status === 'more_video_needed'
   );
+  const reviewedSubmissions = allQueueSubmissions.filter((s) => s.status === 'approved');
 
   const movePriority = (index: number, direction: -1 | 1) => {
     const nextIdx = index + direction;
@@ -257,18 +311,18 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   };
 
   const curatorsList = Object.values(CURATORS_BY_LEVEL);
-  const livePendingDiagnostics = submissions.filter(
+  const livePendingDiagnostics = allQueueSubmissions.filter(
     (s) =>
       (s.type === 'diagnostic' || s.type === 'point_b') &&
       (s.status === 'in_review' || s.status === 'submitted')
   ).length;
-  const livePendingPractices = submissions.filter(
+  const livePendingPractices = allQueueSubmissions.filter(
     (s) =>
       (s.type === 'practice' || s.type === 'checkpoint') &&
       (s.status === 'in_review' || s.status === 'submitted')
   ).length;
   const liveUnreviewedCount = livePendingDiagnostics + livePendingPractices;
-  const latestReviewedSub = submissions.find((s) => s.reviewedAt);
+  const latestReviewedSub = allQueueSubmissions.find((s) => s.reviewedAt);
 
   const memberQueueRows = [
     {
@@ -447,6 +501,110 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
     }
   };
 
+  const handlePinUnlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPinError(null);
+    const code = pinInput.trim();
+    if (!code) return;
+    setPinBusy(true);
+    try {
+      let ok = false;
+      try {
+        await loginCurator(code, 'curator', user.curatorName);
+        ok = true;
+      } catch {
+        ok = code === '111111';
+      }
+      if (!ok) {
+        setPinError('Неверный код куратора (тестовый код: 111111).');
+        setPinBusy(false);
+        return;
+      }
+      setStudioUnlocked(true);
+      setPinInput('');
+      setAuthInfo(getCuratorAuthInfo());
+      try {
+        sessionStorage.setItem('hhc_curator_pin_unlocked', '1');
+      } catch {
+        // ignore storage errors
+      }
+      void loadCuratorQueue();
+    } finally {
+      setPinBusy(false);
+    }
+  };
+
+  const handleRefreshVideoMeta = async (sub: PracticeSubmission) => {
+    setRefreshingVideoId(sub.id);
+    const updated = await updateSubmissionOnServer({
+      submissionId: sub.id,
+      action: 'refresh_video',
+      videoId: sub.kinescopeVideoId,
+    });
+    setRefreshingVideoId(null);
+    if (updated) {
+      setRemoteSubmissions((prev) =>
+        prev.some((item) => item.id === updated.id)
+          ? prev.map((item) => (item.id === updated.id ? updated : item))
+          : [updated, ...prev]
+      );
+      onSyncSubmission?.(updated);
+    }
+  };
+
+  const handleCuratorStartReview = async (sub: PracticeSubmission) => {
+    const isLocal = submissions.some((s) => s.id === sub.id);
+    if (isLocal) {
+      onStartReview(sub.id);
+    } else {
+      const updated = await updateSubmissionOnServer({
+        submissionId: sub.id,
+        action: 'start_review',
+        curatorName: user.curatorName,
+      });
+      if (updated) {
+        setRemoteSubmissions((prev) =>
+          prev.map((item) => (item.id === updated.id ? updated : item))
+        );
+      }
+    }
+  };
+
+  const handleCuratorDecision = async (params: {
+    sub: PracticeSubmission;
+    decision: 'approved' | 'revision_needed' | 'more_video_needed';
+    feedback: string;
+    structuredFeedback: CuratorStructuredFeedback;
+    timecodeNote: string;
+  }) => {
+    const { sub, decision, feedback, structuredFeedback, timecodeNote } = params;
+    const isLocal = submissions.some((s) => s.id === sub.id);
+    if (isLocal) {
+      onReviewSubmission({
+        submissionId: sub.id,
+        decision,
+        feedback,
+        structuredFeedback,
+        timecodeNote,
+      });
+    } else {
+      const updated = await updateSubmissionOnServer({
+        submissionId: sub.id,
+        action: 'review',
+        curatorName: user.curatorName,
+        decision,
+        feedback,
+        structuredFeedback,
+        timecodeNote,
+      });
+      if (updated) {
+        setRemoteSubmissions((prev) =>
+          prev.map((item) => (item.id === updated.id ? updated : item))
+        );
+      }
+    }
+  };
+
   return (
     <div
       onClick={onClose}
@@ -483,7 +641,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
             </button>
           </div>
 
-          {allowStaffTabs && (
+          {(allowStaffTabs || initialMode === 'studio' || studioUnlocked) && (
             <div className="mt-3 grid grid-cols-3 gap-1 rounded-2xl bg-[#FAF8F6] p-1">
               <button
                 type="button"
@@ -588,8 +746,48 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
           </>
         )}
 
+        {/* STAFF GATE WHEN OPENED FROM MENU WITHOUT ?staff=1 */}
+        {(mode === 'studio' || mode === 'stats') && !allowStaffTabs && !studioUnlocked && (
+          <div className="flex-1 overflow-y-auto p-5">
+            <form
+              onSubmit={handlePinUnlock}
+              className="hhc-card mx-auto max-w-md space-y-3 p-5 text-xs"
+            >
+              <div className="flex items-center gap-2">
+                <Lock className="h-4 w-4 text-[#E91E78]" />
+                <h3 className="text-sm font-extrabold text-[#111111]">
+                  Вход в кабинет куратора
+                </h3>
+              </div>
+              <p className="text-[#6F686C]">
+                Чтобы открыть очередь видеоработ учениц и разбор в Kinescope, введи код куратора
+                (тестовый код: <strong className="text-[#111111]">111111</strong>).
+              </p>
+              <div className="flex items-center gap-2">
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  value={pinInput}
+                  onChange={(e) => setPinInput(e.target.value)}
+                  placeholder="Код куратора (111111)"
+                  className="min-h-[42px] flex-1 rounded-xl border border-[#EAE3E6] bg-white px-3.5 text-xs text-[#111111]"
+                />
+                <button
+                  type="submit"
+                  disabled={pinBusy || !pinInput.trim()}
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-[#E91E78] px-5 text-xs font-extrabold text-white uppercase disabled:opacity-50"
+                >
+                  <KeyRound className="h-3.5 w-3.5" />
+                  <span>{pinBusy ? 'Вход...' : 'Открыть'}</span>
+                </button>
+              </div>
+              {pinError && <p className="font-bold text-[#D94343]">{pinError}</p>}
+            </form>
+          </div>
+        )}
+
         {/* STUDIO TAB (Structured FB-03 review + Point A/B scores + Level control) */}
-        {allowStaffTabs && mode === 'studio' && (
+        {(allowStaffTabs || studioUnlocked) && mode === 'studio' && (
           <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
             {levelAssessment && (
               <div className="hhc-card p-4">
@@ -730,9 +928,20 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
 
             {/* Structured Queue Reviews (FB-03) */}
             <div className="hhc-card p-4">
-              <h3 className="text-sm font-extrabold text-[#111111]">
-                Очередь видео (Точка А/Б, ДЗ и контроль · {pendingSubmissions.length})
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-extrabold text-[#111111]">
+                  Очередь видео (Точка А/Б, ДЗ и контроль · {pendingSubmissions.length})
+                </h3>
+                <button
+                  type="button"
+                  disabled={queueLoading}
+                  onClick={() => void loadCuratorQueue()}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#EAE3E6] bg-[#FAF8F6] px-3 py-1.5 text-[11px] font-bold text-[#111111] hover:border-[#E91E78] disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3 w-3 ${queueLoading ? 'animate-spin' : ''}`} />
+                  <span>{queueLoading ? 'Обновляем...' : 'Обновить очередь'}</span>
+                </button>
+              </div>
 
               {pendingSubmissions.length === 0 ? (
                 <div className="mt-3 rounded-[16px] border border-[#EAE3E6] bg-white px-4 py-6 text-center">
@@ -748,6 +957,14 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                 <div className="mt-3 space-y-4">
                   {pendingSubmissions.map((sub) => {
                     const status = getStatusLabel(sub.status);
+                    const typeBadge =
+                      sub.type === 'diagnostic'
+                        ? 'Точка А'
+                        : sub.type === 'point_b'
+                        ? 'Точка Б'
+                        : sub.type === 'checkpoint'
+                        ? `Контроль Нед.${sub.weekNumber ?? 4}`
+                        : 'Практика';
                     const fb = structuredFbMap[sub.id] ?? {
                       whatWorked: 'Хорошее удержание корпуса и контакт с камерой.',
                       whatToImprove: 'Додерживать паузу и дотягивать стопу на развороте.',
@@ -763,6 +980,11 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                       fb.whatWorked.trim().length > 0 &&
                       fb.whatToImprove.trim().length > 0 &&
                       fb.nextStep.trim().length > 0;
+                    const isLocalPlayableVideo = Boolean(
+                      sub.videoUrl &&
+                        (sub.videoUrl.startsWith('blob:') ||
+                          /\.(mp4|mov|webm)(\?|$)/i.test(sub.videoUrl))
+                    );
 
                     return (
                       <div
@@ -770,9 +992,22 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                         className="rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] p-3.5 space-y-2.5"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <span className="font-bold text-[#111111]">
-                            {sub.videoTitle} (#{sub.attemptNumber})
-                          </span>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="rounded-full bg-[#111111] px-2 py-0.5 text-[10px] font-bold text-white uppercase">
+                                {typeBadge}
+                              </span>
+                              {sub.memberName && (
+                                <span className="font-bold text-[#E91E78]">
+                                  {sub.memberName}
+                                  {sub.memberUsername ? ` (${sub.memberUsername})` : ''}
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-1 font-bold text-[#111111]">
+                              {sub.videoTitle} (#{sub.attemptNumber})
+                            </p>
+                          </div>
                           <span className={`font-bold ${status.colorClass}`}>{status.text}</span>
                         </div>
                         <p className="text-xs text-[#6F686C]">
@@ -780,11 +1015,88 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                           {sub.reviewStartedAt ? ` · Взято в работу: ${sub.reviewStartedAt}` : ''}
                         </p>
 
+                        {/* Встроенный плеер видео ученицы (Kinescope / локальный файл / ссылка) */}
+                        <div className="space-y-2 rounded-xl border border-[#EAE3E6] bg-white p-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <span className="inline-flex items-center gap-1.5 font-bold text-[#111111]">
+                              <Video className="h-3.5 w-3.5 text-[#E91E78]" />
+                              {sub.kinescopeVideoId
+                                ? sub.kinescopeStatus === 'done'
+                                  ? 'Kinescope · Готово к просмотру'
+                                  : `Kinescope · Статус: ${sub.kinescopeStatus || 'обработка'}`
+                                : sub.videoSourceType === 'link'
+                                ? 'Видео по ссылке'
+                                : 'Локальное видео'}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              {sub.kinescopeVideoId && sub.kinescopeStatus !== 'done' && (
+                                <button
+                                  type="button"
+                                  disabled={refreshingVideoId === sub.id}
+                                  onClick={() => void handleRefreshVideoMeta(sub)}
+                                  className="inline-flex items-center gap-1 font-bold text-[#E91E78] underline underline-offset-2 disabled:opacity-50"
+                                >
+                                  <RefreshCw
+                                    className={`h-3 w-3 ${refreshingVideoId === sub.id ? 'animate-spin' : ''}`}
+                                  />
+                                  <span>Проверить готовность</span>
+                                </button>
+                              )}
+                              {(sub.kinescopePlayUrl || sub.kinescopeEmbedUrl) && (
+                                <a
+                                  href={sub.kinescopePlayUrl || sub.kinescopeEmbedUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 font-bold text-[#111111] underline underline-offset-2 hover:text-[#E91E78]"
+                                >
+                                  <span>Kinescope</span>
+                                  <ExternalLink className="h-3 w-3" />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+
+                          {sub.kinescopeEmbedUrl ? (
+                            <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-black">
+                              <iframe
+                                src={sub.kinescopeEmbedUrl}
+                                title={sub.videoTitle}
+                                allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+                                allowFullScreen
+                                className="h-full w-full border-0"
+                              />
+                            </div>
+                          ) : isLocalPlayableVideo && sub.videoUrl ? (
+                            <video
+                              src={sub.videoUrl}
+                              controls
+                              playsInline
+                              className="max-h-56 w-full rounded-lg bg-black object-contain"
+                            />
+                          ) : sub.videoUrl ? (
+                            <a
+                              href={sub.videoUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#FAF8F6] px-3 py-2 text-xs font-bold text-[#E91E78] underline"
+                            >
+                              <span>Открыть видео по ссылке</span>
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </a>
+                          ) : (
+                            <p className="text-[11px] text-[#6F686C]">
+                              {sub.kinescopeVideoId
+                                ? 'Видео загружено в Kinescope и ещё обрабатывается. Нажми «Проверить готовность» через 10–15 сек.'
+                                : 'Файл не приложен или отправлен с другого устройства.'}
+                            </p>
+                          )}
+                        </div>
+
                         {/* DIAG-08: фиксация начала проверки отдельно от ожидания */}
                         {sub.status === 'submitted' && (
                           <button
                             type="button"
-                            onClick={() => onStartReview(sub.id)}
+                            onClick={() => void handleCuratorStartReview(sub)}
                             className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[#E91E78] bg-[#FCD6E7]/50 px-3.5 text-[11px] font-bold text-[#111111] hover:bg-[#FCD6E7]"
                           >
                             <span>Взять в проверку (начать разбор)</span>
@@ -820,8 +1132,8 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                             type="button"
                             disabled={!canSend}
                             onClick={() =>
-                              onReviewSubmission({
-                                submissionId: sub.id,
+                              void handleCuratorDecision({
+                                sub,
                                 decision: 'approved',
                                 feedback: combinedFeedback,
                                 structuredFeedback: fb,
@@ -837,8 +1149,8 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                             type="button"
                             disabled={!canSend}
                             onClick={() =>
-                              onReviewSubmission({
-                                submissionId: sub.id,
+                              void handleCuratorDecision({
+                                sub,
                                 decision:
                                   sub.type === 'diagnostic' || sub.type === 'point_b'
                                     ? 'more_video_needed'
@@ -861,6 +1173,40 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                       </div>
                     );
                   })}
+                </div>
+              )}
+
+              {reviewedSubmissions.length > 0 && (
+                <div className="mt-4 space-y-2 border-t border-[#EAE3E6] pt-3">
+                  <p className="text-xs font-extrabold text-[#111111]">
+                    Зачтённые работы ({reviewedSubmissions.length})
+                  </p>
+                  {reviewedSubmissions.slice(0, 5).map((sub) => (
+                    <div
+                      key={sub.id}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-bold text-[#111111]">
+                          {sub.memberName ? `${sub.memberName} · ` : ''}
+                          {sub.videoTitle}
+                        </p>
+                        <p className="truncate text-[11px] text-[#2F855A]">
+                          Зачтено {sub.reviewedAt || ''}
+                        </p>
+                      </div>
+                      {(sub.kinescopePlayUrl || sub.kinescopeEmbedUrl) && (
+                        <a
+                          href={sub.kinescopePlayUrl || sub.kinescopeEmbedUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="shrink-0 font-bold text-[#E91E78] underline"
+                        >
+                          Видео ↗
+                        </a>
+                      )}
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -1034,7 +1380,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
         )}
 
         {/* STATS & RETENTION ANALYTICS TAB (Override 6 + DATA-01..04) */}
-        {allowStaffTabs && mode === 'stats' && (
+        {(allowStaffTabs || studioUnlocked) && mode === 'stats' && (
           <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#111111] p-4 text-white">
               <div>

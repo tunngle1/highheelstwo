@@ -10,6 +10,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { uploadVideoToKinescope } from '../api/videoUploadApi';
 import { PrintStar, StickerPill, WeekCardSwooshStar } from '../components/EditorialAccents';
 import { getStatusLabel } from '../components/LessonDetailModal';
 import { LESSON_MAP, SKILL_MAP } from '../data/lessons';
@@ -28,6 +29,11 @@ interface RouteScreenProps {
     videoTitle: string;
     videoSourceType: 'file' | 'link' | 'demo';
     videoUrl?: string;
+    kinescopeVideoId?: string;
+    kinescopeEmbedUrl?: string;
+    kinescopePlayUrl?: string;
+    kinescopeStatus?: string;
+    posterUrl?: string;
     durationLabel?: string;
     memberComment: string;
   }) => void;
@@ -49,10 +55,15 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   );
   const [showDiagForm, setShowDiagForm] = useState(false);
   const [diagMode, setDiagMode] = useState<'diagnostic' | 'point_b' | 'checkpoint'>('diagnostic');
+  const [diagFile, setDiagFile] = useState<File | null>(null);
   const [diagFileName, setDiagFileName] = useState('');
   const [diagDurationLabel, setDiagDurationLabel] = useState<string | undefined>(undefined);
   const [diagVideoError, setDiagVideoError] = useState<string | null>(null);
   const [diagPreviewUrl, setDiagPreviewUrl] = useState<string | undefined>(undefined);
+  const [diagUploading, setDiagUploading] = useState(false);
+  const [diagUploadProgress, setDiagUploadProgress] = useState(0);
+  const [diagUploadStage, setDiagUploadStage] = useState('');
+  const [diagUploadError, setDiagUploadError] = useState<string | null>(null);
   const [diagLink, setDiagLink] = useState('');
   const [diagComment, setDiagComment] = useState('');
   const [diagExpanded, setDiagExpanded] = useState<boolean>(
@@ -155,8 +166,13 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
     setShowDiagForm(true);
   };
 
-  const handleDiagSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const finalizeDiagSubmission = (kinescopeMeta?: {
+    videoId?: string;
+    embedUrl?: string;
+    playUrl?: string;
+    status?: string;
+    posterUrl?: string;
+  }) => {
     const defaultTitle =
       diagMode === 'point_b'
         ? 'Точка Б · Контрольное видео месяца'
@@ -169,19 +185,70 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
       weekNumber: diagMode === 'checkpoint' ? weekPlan.weekNumber : undefined,
       videoTitle: diagFileName || (diagLink ? `${defaultTitle} (ссылка)` : defaultTitle),
       videoSourceType: diagFileName ? 'file' : diagLink ? 'link' : 'demo',
-      videoUrl: diagPreviewUrl || diagLink || undefined,
+      videoUrl: kinescopeMeta?.playUrl || kinescopeMeta?.embedUrl || diagPreviewUrl || diagLink || undefined,
+      kinescopeVideoId: kinescopeMeta?.videoId,
+      kinescopeEmbedUrl: kinescopeMeta?.embedUrl,
+      kinescopePlayUrl: kinescopeMeta?.playUrl,
+      kinescopeStatus: kinescopeMeta?.status,
+      posterUrl: kinescopeMeta?.posterUrl,
       durationLabel: diagDurationLabel,
       memberComment:
         diagComment.trim() ||
         'Отправляю актуальное видео танца для проверки куратором.',
     });
     setShowDiagForm(false);
+    setDiagFile(null);
     setDiagFileName('');
     setDiagDurationLabel(undefined);
     setDiagVideoError(null);
+    setDiagUploadError(null);
+    setDiagUploadProgress(0);
+    setDiagUploadStage('');
     setDiagPreviewUrl(undefined);
     setDiagLink('');
     setDiagComment('');
+  };
+
+  const handleDiagSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (diagUploading) return;
+    setDiagUploadError(null);
+
+    if (diagFile) {
+      setDiagUploading(true);
+      setDiagUploadProgress(2);
+      setDiagUploadStage('Загружаем видео в Kinescope...');
+      const modeTitle =
+        diagMode === 'point_b'
+          ? 'Точка Б'
+          : diagMode === 'checkpoint'
+          ? `Контроль Нед.${weekPlan.weekNumber}`
+          : 'Точка А';
+      const uploadRes = await uploadVideoToKinescope({
+        file: diagFile,
+        title: `${user?.firstName || 'Участница'} · ${modeTitle} · ${diagFile.name}`,
+        description: diagComment.trim(),
+        onProgress: (pct, stage) => {
+          setDiagUploadProgress(pct);
+          if (stage) setDiagUploadStage(stage);
+        },
+      });
+      setDiagUploading(false);
+      if (!uploadRes.ok) {
+        setDiagUploadError(uploadRes.error || 'Не удалось загрузить видео в Kinescope.');
+        return;
+      }
+      finalizeDiagSubmission({
+        videoId: uploadRes.videoId,
+        embedUrl: uploadRes.embedUrl,
+        playUrl: uploadRes.playUrl,
+        status: uploadRes.status,
+        posterUrl: uploadRes.posterUrl,
+      });
+      return;
+    }
+
+    finalizeDiagSubmission();
   };
 
   return (
@@ -583,14 +650,17 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                           const file = e.target.files?.[0];
                           if (!file) return;
                           setDiagVideoError(null);
+                          setDiagUploadError(null);
                           const check = await validateVideoFileDuration(file);
                           if (!check.valid) {
                             setDiagVideoError(check.error || 'Видео длиннее 120 секунд.');
+                            setDiagFile(null);
                             setDiagFileName('');
                             setDiagDurationLabel(undefined);
                             setDiagPreviewUrl(undefined);
                             return;
                           }
+                          setDiagFile(file);
                           setDiagFileName(file.name);
                           setDiagDurationLabel(check.durationLabel);
                           setDiagPreviewUrl(URL.createObjectURL(file));
@@ -619,18 +689,48 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                       placeholder="Комментарий куратору..."
                       className="w-full rounded-xl border border-[#EAE3E6] bg-white p-3 text-xs text-[#111111]"
                     />
+                    {diagUploading && (
+                      <div className="space-y-1.5 rounded-xl border border-[#E91E78]/30 bg-[#FCD6E7]/40 p-3">
+                        <div className="flex items-center justify-between text-[11px] font-bold text-[#111111]">
+                          <span>{diagUploadStage || 'Загружаем в Kinescope...'}</span>
+                          <span className="tabular-nums text-[#E91E78]">{diagUploadProgress}%</span>
+                        </div>
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-white">
+                          <div
+                            className="h-full rounded-full bg-[#E91E78] transition-all duration-200"
+                            style={{ width: `${diagUploadProgress}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {diagUploadError && (
+                      <div className="space-y-2 rounded-xl bg-[#D94343]/10 px-3 py-2.5 text-xs text-[#D94343]">
+                        <p className="font-bold">{diagUploadError}</p>
+                        <button
+                          type="button"
+                          onClick={() => finalizeDiagSubmission()}
+                          className="text-[11px] font-extrabold text-[#111111] underline underline-offset-2"
+                        >
+                          Отправить локально без Kinescope →
+                        </button>
+                      </div>
+                    )}
+
                     <div className="flex items-center gap-2">
                       <button
                         type="submit"
-                        className="flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-full bg-[#E91E78] text-xs font-bold text-white uppercase hover:bg-[#c91666]"
+                        disabled={diagUploading}
+                        className="flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-full bg-[#E91E78] text-xs font-bold text-white uppercase hover:bg-[#c91666] disabled:opacity-50"
                       >
                         <Send className="h-3.5 w-3.5" />
-                        <span>Отправить куратору</span>
+                        <span>{diagUploading ? `Загрузка ${diagUploadProgress}%` : 'Отправить куратору'}</span>
                       </button>
                       <button
                         type="button"
+                        disabled={diagUploading}
                         onClick={() => setShowDiagForm(false)}
-                        className="min-h-[42px] rounded-full border border-[#EAE3E6] bg-white px-4 text-xs font-bold text-[#6F686C]"
+                        className="min-h-[42px] rounded-full border border-[#EAE3E6] bg-white px-4 text-xs font-bold text-[#6F686C] disabled:opacity-50"
                       >
                         Отмена
                       </button>

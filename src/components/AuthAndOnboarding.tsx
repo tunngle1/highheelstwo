@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Calendar, Clock, ExternalLink, Lock, Mail, RefreshCw, Sparkles } from 'lucide-react';
+import { uploadVideoToKinescope } from '../api/videoUploadApi';
 import { evaluateLevelOnServer, saveMemberAssessmentOnServer } from '../api/levelApi';
 import { openExternalCheckout } from '../api/subscriptionApi';
 import {
@@ -725,6 +726,11 @@ export interface OnboardingCompletionPayload {
     title: string;
     sourceType: 'file' | 'link' | 'demo';
     videoUrl?: string;
+    kinescopeVideoId?: string;
+    kinescopeEmbedUrl?: string;
+    kinescopePlayUrl?: string;
+    kinescopeStatus?: string;
+    posterUrl?: string;
     durationLabel?: string;
     comment: string;
   } | null;
@@ -734,6 +740,11 @@ export interface DiagnosticVideoPayload {
   title: string;
   sourceType: 'file' | 'link' | 'demo';
   videoUrl?: string;
+  kinescopeVideoId?: string;
+  kinescopeEmbedUrl?: string;
+  kinescopePlayUrl?: string;
+  kinescopeStatus?: string;
+  posterUrl?: string;
   durationLabel?: string;
   comment: string;
 }
@@ -897,9 +908,14 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   const [evaluatingLevel, setEvaluatingLevel] = useState(false);
   const [evalError, setEvalError] = useState<string | null>(null);
 
+  const [introVideoFile, setIntroVideoFile] = useState<File | null>(null);
   const [videoFileName, setVideoFileName] = useState('');
   const [videoDurationLabel, setVideoDurationLabel] = useState<string | undefined>(undefined);
   const [videoError, setVideoError] = useState<string | null>(null);
+  const [videoUploadError, setVideoUploadError] = useState<string | null>(null);
+  const [uploadingIntroVideo, setUploadingIntroVideo] = useState(false);
+  const [introUploadProgress, setIntroUploadProgress] = useState(0);
+  const [introUploadStage, setIntroUploadStage] = useState('');
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | undefined>(undefined);
   const [videoLink, setVideoLink] = useState('');
   const [videoComment, setVideoComment] = useState('');
@@ -1081,15 +1097,18 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     setVideoError(null);
+    setVideoUploadError(null);
     const check = await validateVideoFileDuration(file);
     if (!check.valid) {
       hapticNotification('warning');
       setVideoError(check.error || 'Видео превышает допустимую длительность.');
+      setIntroVideoFile(null);
       setVideoFileName('');
       setVideoPreviewUrl(undefined);
       setVideoDurationLabel(undefined);
       return;
     }
+    setIntroVideoFile(file);
     setVideoFileName(file.name);
     setVideoDurationLabel(check.durationLabel);
     setVideoPreviewUrl(URL.createObjectURL(file));
@@ -1154,12 +1173,28 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     }
   };
 
-  const handleVideoSubmitOnStep8 = () => {
+  const finalizeStep8VideoSubmit = (kinescopeMeta?: {
+    videoId?: string;
+    embedUrl?: string;
+    playUrl?: string;
+    status?: string;
+    posterUrl?: string;
+  }) => {
     persistOnboardingNow();
     const video: DiagnosticVideoPayload = {
       title: videoFileName || 'Точка А · Стартовое видео (ссылка)',
       sourceType: videoFileName ? 'file' : 'link',
-      videoUrl: videoPreviewUrl || videoLink.trim() || undefined,
+      videoUrl:
+        kinescopeMeta?.playUrl ||
+        kinescopeMeta?.embedUrl ||
+        videoPreviewUrl ||
+        videoLink.trim() ||
+        undefined,
+      kinescopeVideoId: kinescopeMeta?.videoId,
+      kinescopeEmbedUrl: kinescopeMeta?.embedUrl,
+      kinescopePlayUrl: kinescopeMeta?.playUrl,
+      kinescopeStatus: kinescopeMeta?.status,
+      posterUrl: kinescopeMeta?.posterUrl,
       durationLabel: videoDurationLabel || '01:00',
       comment:
         videoComment.trim() ||
@@ -1171,6 +1206,42 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     }
     hapticNotification('success');
     setVideoSubmitted(true);
+  };
+
+  const handleVideoSubmitOnStep8 = async (skipCloudUpload = false) => {
+    if (uploadingIntroVideo) return;
+    setVideoUploadError(null);
+
+    if (introVideoFile && !skipCloudUpload) {
+      setUploadingIntroVideo(true);
+      setIntroUploadProgress(2);
+      setIntroUploadStage('Загружаем видео в Kinescope...');
+      const uploadRes = await uploadVideoToKinescope({
+        file: introVideoFile,
+        title: `${memberName.trim() || user.firstName} · Точка А · ${introVideoFile.name}`,
+        description: videoComment.trim(),
+        onProgress: (pct, stage) => {
+          setIntroUploadProgress(pct);
+          if (stage) setIntroUploadStage(stage);
+        },
+      });
+      setUploadingIntroVideo(false);
+      if (!uploadRes.ok) {
+        hapticNotification('warning');
+        setVideoUploadError(uploadRes.error || 'Не удалось загрузить видео в Kinescope.');
+        return;
+      }
+      finalizeStep8VideoSubmit({
+        videoId: uploadRes.videoId,
+        embedUrl: uploadRes.embedUrl,
+        playUrl: uploadRes.playUrl,
+        status: uploadRes.status,
+        posterUrl: uploadRes.posterUrl,
+      });
+      return;
+    }
+
+    finalizeStep8VideoSubmit();
   };
 
   const exitWizardToClub = () => {
@@ -1358,6 +1429,10 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       videoFileName={videoFileName}
       videoDurationLabel={videoDurationLabel}
       videoError={videoError}
+      videoUploadError={videoUploadError}
+      uploading={uploadingIntroVideo}
+      uploadProgress={introUploadProgress}
+      uploadStage={introUploadStage}
       videoPreviewUrl={videoPreviewUrl}
       videoLink={videoLink}
       videoComment={videoComment}
@@ -1370,7 +1445,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         setVideoError(null);
       }}
       onChangeVideoComment={setVideoComment}
-      onSubmitVideo={handleVideoSubmitOnStep8}
+      onSubmitVideo={() => void handleVideoSubmitOnStep8(false)}
+      onFallbackLocalSubmit={() => void handleVideoSubmitOnStep8(true)}
       onFinishToRoute={() => {
         hapticImpact('medium');
         exitWizardToClub();

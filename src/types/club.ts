@@ -236,6 +236,9 @@ export interface CuratorStructuredFeedback {
 
 export interface PracticeSubmission {
   id: string;
+  memberTelegramId?: string;
+  memberName?: string;
+  memberUsername?: string;
   type: 'diagnostic' | 'practice' | 'checkpoint' | 'point_b';
   disciplineId?: SkillId;
   lessonId?: string;
@@ -245,6 +248,11 @@ export interface PracticeSubmission {
   videoTitle: string;
   videoSourceType: 'file' | 'link' | 'demo';
   videoUrl?: string;
+  kinescopeVideoId?: string;
+  kinescopeEmbedUrl?: string;
+  kinescopePlayUrl?: string;
+  kinescopeStatus?: string;
+  posterUrl?: string;
   durationLabel: string;
   memberComment: string;
   status: SubmissionStatus;

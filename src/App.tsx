@@ -65,6 +65,7 @@ export default function App() {
     toggleMoodboardSaved,
     toggleEventBooking,
     submitVideo,
+    syncSubmissionFromServer,
     curatorStartReview,
     curatorReviewSubmission,
     curatorUpdateRoute,
@@ -198,6 +199,11 @@ export default function App() {
             videoTitle: video.title,
             videoSourceType: video.sourceType,
             videoUrl: video.videoUrl,
+            kinescopeVideoId: video.kinescopeVideoId,
+            kinescopeEmbedUrl: video.kinescopeEmbedUrl,
+            kinescopePlayUrl: video.kinescopePlayUrl,
+            kinescopeStatus: video.kinescopeStatus,
+            posterUrl: video.posterUrl,
             durationLabel: video.durationLabel,
             memberComment: video.comment,
           });
@@ -524,16 +530,16 @@ export default function App() {
                   <span>Чат с куратором ({state.user.curatorName})</span>
                 </button>
 
-                {isStaffMode && (
-                  <div className="mt-3 space-y-1 border-t border-[#EAE3E6] pt-3">
-                    <button
-                      type="button"
-                      onClick={() => openCurator('studio')}
-                      className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 py-2 text-left text-xs font-bold leading-snug text-[#111111] hover:bg-white"
-                    >
-                      <SlidersHorizontal className="h-4 w-4 shrink-0 text-[#E91E78]" />
-                      <span>Кабинет куратора</span>
-                    </button>
+                <div className="mt-3 space-y-1 border-t border-[#EAE3E6] pt-3">
+                  <button
+                    type="button"
+                    onClick={() => openCurator('studio')}
+                    className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 py-2 text-left text-xs font-bold leading-snug text-[#111111] hover:bg-white"
+                  >
+                    <SlidersHorizontal className="h-4 w-4 shrink-0 text-[#E91E78]" />
+                    <span>Кабинет куратора</span>
+                  </button>
+                  {isStaffMode && (
                     <button
                       type="button"
                       onClick={() => openCurator('stats')}
@@ -542,8 +548,8 @@ export default function App() {
                       <BarChart3 className="h-4 w-4 shrink-0 text-[#E91E78]" />
                       <span>Аналитика PM</span>
                     </button>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             </div>
 
@@ -625,10 +631,10 @@ export default function App() {
         onSubmitPractice={submitVideo}
       />
 
-      {/* Curator Chat (& Staff Studio when ?staff=1) */}
+      {/* Curator Chat (& Staff Studio via ?staff=1 or PIN 111111) */}
       <CuratorDrawer
         open={curatorOpen}
-        initialMode={isStaffMode ? curatorMode : 'chat'}
+        initialMode={curatorMode}
         allowStaffTabs={isStaffMode}
         user={state.user}
         route={state.route}
@@ -639,6 +645,7 @@ export default function App() {
         messages={state.curatorMessages}
         submissions={state.submissions}
         onClose={() => setCuratorOpen(false)}
+        onSyncSubmission={syncSubmissionFromServer}
         onSendMessage={sendCuratorMessage}
         onStartReview={curatorStartReview}
         onReviewSubmission={curatorReviewSubmission}

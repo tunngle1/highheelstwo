@@ -476,6 +476,16 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
                           <span className="truncate font-bold text-[#111111]">{sub.videoTitle}</span>
                           <span className={`shrink-0 font-bold ${st.colorClass}`}>{st.text}</span>
                         </div>
+                        {(sub.kinescopePlayUrl || sub.kinescopeEmbedUrl) && (
+                          <a
+                            href={sub.kinescopePlayUrl || sub.kinescopeEmbedUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-[#E91E78] underline underline-offset-2"
+                          >
+                            Видео в Kinescope ↗
+                          </a>
+                        )}
                         {sub.curatorFeedback && (
                           <p className="mt-1 line-clamp-2 text-[#6F686C]">{sub.curatorFeedback}</p>
                         )}

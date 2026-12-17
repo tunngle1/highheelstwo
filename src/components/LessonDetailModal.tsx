@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Bookmark,
   Check,
+  ExternalLink,
   Film,
   Pause,
   Play,
@@ -11,6 +12,7 @@ import {
   Send,
   Upload,
 } from 'lucide-react';
+import { uploadVideoToKinescope } from '../api/videoUploadApi';
 import { getLessonCoverImage, SKILL_MAP } from '../data/lessons';
 import { PrintStar, StickerPill } from './EditorialAccents';
 import {
@@ -45,6 +47,11 @@ interface LessonDetailModalProps {
     videoTitle: string;
     videoSourceType: 'file' | 'link' | 'demo';
     videoUrl?: string;
+    kinescopeVideoId?: string;
+    kinescopeEmbedUrl?: string;
+    kinescopePlayUrl?: string;
+    kinescopeStatus?: string;
+    posterUrl?: string;
     durationLabel?: string;
     memberComment: string;
   }) => void;
@@ -94,10 +101,15 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
   const [isPlaying, setIsPlaying] = useState(false);
   const [progressPct, setProgressPct] = useState(14);
   const [showSubmitForm, setShowSubmitForm] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileName, setFileName] = useState('');
   const [durationLabel, setDurationLabel] = useState<string | undefined>(undefined);
   const [videoError, setVideoError] = useState<string | null>(null);
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | undefined>(undefined);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadStage, setUploadStage] = useState('');
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [videoLink, setVideoLink] = useState('');
   const [comment, setComment] = useState('');
   const [playback, setPlayback] = useState<{
@@ -219,21 +231,29 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     setVideoError(null);
+    setUploadError(null);
     const check = await validateVideoFileDuration(file);
     if (!check.valid) {
       setVideoError(check.error || 'Видео превышает допустимую длительность (до 120 сек).');
+      setSelectedFile(null);
       setFileName('');
       setDurationLabel(undefined);
       setVideoPreviewUrl(undefined);
       return;
     }
+    setSelectedFile(file);
     setFileName(file.name);
     setDurationLabel(check.durationLabel);
     setVideoPreviewUrl(URL.createObjectURL(file));
   };
 
-  const handlePracticeSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const finalizePracticeSubmit = (kinescopeMeta?: {
+    videoId?: string;
+    embedUrl?: string;
+    playUrl?: string;
+    status?: string;
+    posterUrl?: string;
+  }) => {
     onSubmitPractice({
       type: 'practice',
       lessonId: lesson.id,
@@ -244,18 +264,63 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
           ? `Практика ${lesson.issueCode} (ссылка)`
           : `Практика ${lesson.issueCode} — ${lesson.title.slice(0, 28)}`),
       videoSourceType: fileName ? 'file' : videoLink ? 'link' : 'demo',
-      videoUrl: videoPreviewUrl || videoLink || undefined,
+      videoUrl: kinescopeMeta?.playUrl || kinescopeMeta?.embedUrl || videoPreviewUrl || videoLink || undefined,
+      kinescopeVideoId: kinescopeMeta?.videoId,
+      kinescopeEmbedUrl: kinescopeMeta?.embedUrl,
+      kinescopePlayUrl: kinescopeMeta?.playUrl,
+      kinescopeStatus: kinescopeMeta?.status,
+      posterUrl: kinescopeMeta?.posterUrl,
       durationLabel,
       memberComment:
         comment.trim() || 'Отправляю видео практического задания на проверку куратору.',
     });
     setShowSubmitForm(false);
+    setSelectedFile(null);
     setFileName('');
     setDurationLabel(undefined);
     setVideoError(null);
+    setUploadError(null);
+    setUploadProgress(0);
+    setUploadStage('');
     setVideoPreviewUrl(undefined);
     setVideoLink('');
     setComment('');
+  };
+
+  const handlePracticeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (uploading) return;
+    setUploadError(null);
+
+    if (selectedFile) {
+      setUploading(true);
+      setUploadProgress(2);
+      setUploadStage('Загружаем видео в Kinescope...');
+      const uploadRes = await uploadVideoToKinescope({
+        file: selectedFile,
+        title: `Практика ${lesson.issueCode} · ${lesson.title.slice(0, 32)} · ${selectedFile.name}`,
+        description: comment.trim(),
+        onProgress: (pct, stage) => {
+          setUploadProgress(pct);
+          if (stage) setUploadStage(stage);
+        },
+      });
+      setUploading(false);
+      if (!uploadRes.ok) {
+        setUploadError(uploadRes.error || 'Не удалось загрузить видео в Kinescope.');
+        return;
+      }
+      finalizePracticeSubmit({
+        videoId: uploadRes.videoId,
+        embedUrl: uploadRes.embedUrl,
+        playUrl: uploadRes.playUrl,
+        status: uploadRes.status,
+        posterUrl: uploadRes.posterUrl,
+      });
+      return;
+    }
+
+    finalizePracticeSubmit();
   };
 
   return (
@@ -595,12 +660,41 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
                     className="w-full rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] p-3 text-xs text-[#111111]"
                   />
 
+                  {uploading && (
+                    <div className="space-y-1.5 rounded-xl border border-[#E91E78]/30 bg-[#FCD6E7]/40 p-3">
+                      <div className="flex items-center justify-between text-[11px] font-bold text-[#111111]">
+                        <span>{uploadStage || 'Загружаем в Kinescope...'}</span>
+                        <span className="tabular-nums text-[#E91E78]">{uploadProgress}%</span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-white">
+                        <div
+                          className="h-full rounded-full bg-[#E91E78] transition-all duration-200"
+                          style={{ width: `${uploadProgress}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {uploadError && (
+                    <div className="space-y-2 rounded-xl bg-[#D94343]/10 px-3 py-2.5 text-xs text-[#D94343]">
+                      <p className="font-bold">{uploadError}</p>
+                      <button
+                        type="button"
+                        onClick={() => finalizePracticeSubmit()}
+                        className="text-[11px] font-extrabold text-[#111111] underline underline-offset-2"
+                      >
+                        Отправить локально без Kinescope →
+                      </button>
+                    </div>
+                  )}
+
                   <button
                     type="submit"
-                    className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[#E91E78] text-xs font-extrabold text-white uppercase hover:bg-[#c91666]"
+                    disabled={uploading}
+                    className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[#E91E78] text-xs font-extrabold text-white uppercase hover:bg-[#c91666] disabled:opacity-50"
                   >
                     <Send className="h-3.5 w-3.5" />
-                    <span>Отправить куратору</span>
+                    <span>{uploading ? `Загрузка ${uploadProgress}%` : 'Отправить куратору'}</span>
                   </button>
                 </form>
               )}
@@ -623,6 +717,17 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
                           </span>
                           <span className={`font-bold ${st.colorClass}`}>{st.text}</span>
                         </div>
+                        {(sub.kinescopePlayUrl || sub.kinescopeEmbedUrl) && (
+                          <a
+                            href={sub.kinescopePlayUrl || sub.kinescopeEmbedUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-[#E91E78] underline underline-offset-2"
+                          >
+                            <span>Видео в Kinescope</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
                         {sub.curatorStructuredFeedback ? (
                           <div className="mt-2.5 space-y-1.5 rounded-xl bg-[#FAF8F6] p-3">
                             <p>
