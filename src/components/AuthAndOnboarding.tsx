@@ -446,6 +446,16 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
             </button>
           )}
 
+          <button
+            type="button"
+            disabled={checking || checkoutLoading}
+            onClick={() => onActivateSubscription('active')}
+            className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-[#FCD6E7]/55 bg-[#F20A83]/15 px-5 text-xs font-extrabold text-[#FCD6E7] uppercase transition-colors hover:bg-[#F20A83]/25 disabled:opacity-50"
+          >
+            <span>Тест: оплата прошла</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+
           {!showEmailForm && onClaimByEmail && (
             <button
               type="button"
@@ -492,6 +502,7 @@ interface PreAccessCountdownProps {
   user: TelegramUserProfile;
   canBypassPreview?: boolean;
   onBypassPreview?: () => void;
+  onBackToPaywallTest?: () => void;
   onRefreshSubscription?: () => Promise<boolean>;
   onLogout: () => void;
 }
@@ -504,6 +515,7 @@ export const PreAccessCountdownScreen: React.FC<PreAccessCountdownProps> = ({
   user,
   canBypassPreview = false,
   onBypassPreview,
+  onBackToPaywallTest,
   onRefreshSubscription,
   onLogout,
 }) => {
@@ -659,6 +671,16 @@ export const PreAccessCountdownScreen: React.FC<PreAccessCountdownProps> = ({
             >
               <span>Открыть предпросмотр клуба</span>
               <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          )}
+
+          {onBackToPaywallTest && (
+            <button
+              type="button"
+              onClick={onBackToPaywallTest}
+              className="min-h-[34px] w-full text-center text-xs font-semibold text-[#FCD6E7] underline underline-offset-4 hover:text-white"
+            >
+              Вернуться к экрану оплаты (тест)
             </button>
           )}
 

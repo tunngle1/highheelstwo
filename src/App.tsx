@@ -92,6 +92,7 @@ export default function App() {
   const [confirmReset, setConfirmReset] = useState(false);
   const [showOnboardingPreview, setShowOnboardingPreview] = useState(false);
   const [bypassCountdownPreview, setBypassCountdownPreview] = useState(false);
+  const [simulatedPaymentTest, setSimulatedPaymentTest] = useState(false);
 
   const assignedWeekMap = useMemo(() => getAssignedLessonWeekMap(state.route), [state.route]);
 
@@ -143,7 +144,13 @@ export default function App() {
     return (
       <SubscriptionGateScreen
         user={state.user}
-        onActivateSubscription={setSubscriptionStatus}
+        onActivateSubscription={(status) => {
+          if (status === 'active') {
+            setSimulatedPaymentTest(true);
+            setBypassCountdownPreview(false);
+          }
+          setSubscriptionStatus(status);
+        }}
         onRefreshSubscription={refreshSubscription}
         onClaimByEmail={claimSubscriptionByEmail}
         onStartApiCheckout={startApiCheckout}
@@ -157,8 +164,16 @@ export default function App() {
     return (
       <PreAccessCountdownScreen
         user={state.user}
-        canBypassPreview={!state.user.subscriptionEnforced || isStaffMode}
+        canBypassPreview={!state.user.subscriptionEnforced || isStaffMode || simulatedPaymentTest}
         onBypassPreview={() => setBypassCountdownPreview(true)}
+        onBackToPaywallTest={
+          simulatedPaymentTest
+            ? () => {
+                setSimulatedPaymentTest(false);
+                setSubscriptionStatus('none');
+              }
+            : undefined
+        }
         onRefreshSubscription={refreshSubscription}
         onLogout={logout}
       />

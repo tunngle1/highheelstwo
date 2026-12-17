@@ -744,9 +744,11 @@ export function useClubStore() {
   const setSubscriptionStatus = useCallback((status: SubscriptionStatus) => {
     setState((prev) => {
       if (!prev.user) return prev;
+      const cohortDefaults = getDefaultCohortState();
       return {
         ...prev,
         user: {
+          ...cohortDefaults,
           ...prev.user,
           subscriptionStatus: status,
           subscriptionValidUntil:
