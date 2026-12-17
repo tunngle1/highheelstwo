@@ -13,6 +13,7 @@ import {
   computeCohortAccess,
   createEmptyStore,
   findSubscriptionByTelegramId,
+  formatRuDateLabel,
   registerPendingCheckout,
   resolveEffectiveStatus,
   verifyTelegramInitData,
@@ -142,24 +143,58 @@ test('Telegram WebApp initData HMAC-SHA256 verification accepts valid and reject
   assert.equal(bad.valid, false);
 });
 
-test('Checkout URL appends telegram_id & Cohort Pre-Launch locks lessons until Jan 4', () => {
+test('Checkout URL appends telegram_id & two-stage cohort launch (Jan 4 app countdown, Jan 11 lessons/billing)', () => {
   const url = buildGetCourseCheckoutUrl('https://school.example.com/pay?tariff=base', 'tg_777');
   assert.equal(url, 'https://school.example.com/pay?tariff=base&telegram_id=tg_777');
 
-  const preLaunch = computeCohortAccess(new Date('2026-12-25T10:00:00+03:00'), {
+  const cohortEnv = {
     ENFORCE_COHORT_START: 'true',
-    CLUB_COHORT_START_DATE: '2027-01-04',
-    CLUB_COHORT_START_LABEL: '4 января',
-  });
-  assert.equal(preLaunch.isPreLaunch, true);
-  assert.equal(preLaunch.cohortStartLabel, '4 января');
+    CLUB_APP_OPEN_DATE: '2027-01-04',
+    CLUB_APP_OPEN_LABEL: '4 января',
+    CLUB_LESSONS_START_DATE: '2027-01-11',
+    CLUB_LESSONS_START_LABEL: '11 января',
+  };
 
-  const launched = computeCohortAccess(new Date('2027-01-04T09:00:00+03:00'), {
-    ENFORCE_COHORT_START: 'true',
-    CLUB_COHORT_START_DATE: '2027-01-04',
-    CLUB_COHORT_START_LABEL: '4 января',
+  // Этап 1: до 4 января — показан таймер «Доступ откроется 4 января», уроки закрыты
+  const stageCountdown = computeCohortAccess(new Date('2026-12-25T10:00:00+03:00'), cohortEnv);
+  assert.equal(stageCountdown.isAppLocked, true);
+  assert.equal(stageCountdown.isPreLaunch, true);
+  assert.equal(stageCountdown.appOpenLabel, '4 января');
+  assert.equal(stageCountdown.lessonsStartLabel, '11 января');
+
+  // Этап 2: 4–10 января — приложение и онбординг открыты, но уроки и месяц ещё ждут 11 января
+  const stageOnboarding = computeCohortAccess(new Date('2027-01-06T12:00:00+03:00'), cohortEnv);
+  assert.equal(stageOnboarding.isAppLocked, false);
+  assert.equal(stageOnboarding.isPreLaunch, true);
+
+  // Этап 3: с 11 января — уроки открыты, стартует оплаченный месяц
+  const stageLive = computeCohortAccess(new Date('2027-01-11T09:00:00+03:00'), cohortEnv);
+  assert.equal(stageLive.isAppLocked, false);
+  assert.equal(stageLive.isPreLaunch, false);
+
+  // При явном отключении оба ограничения сняты
+  const bypassed = computeCohortAccess(new Date('2026-12-25T10:00:00+03:00'), {
+    ...cohortEnv,
+    ENFORCE_COHORT_START: 'false',
   });
-  assert.equal(launched.isPreLaunch, false);
+  assert.equal(bypassed.isAppLocked, false);
+  assert.equal(bypassed.isPreLaunch, false);
+});
+
+test('December subscription without explicit paid_until starts billing month on Jan 11 -> Feb 11', () => {
+  const store = createEmptyStore();
+  const res = applyGetCourseEvent(
+    store,
+    {
+      event: 'subscribed',
+      gc_user_id: '332211',
+      email: 'sofia@club.ru',
+      telegram_id: '998877',
+    },
+    new Date('2026-12-24T15:00:00+03:00')
+  );
+  assert.equal(res.record.status, 'active');
+  assert.equal(formatRuDateLabel(res.record.paidUntilIso), '11 февраля 2027');
 });
 
 test('GetCourse Import API resolves URLs, encodes Base64 params, and creates deals cleanly', async () => {

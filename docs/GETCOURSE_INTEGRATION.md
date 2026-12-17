@@ -20,7 +20,10 @@ Import API GetCourse только создаёт заказ и выдаёт сс
   - проверяет подпись `Telegram.WebApp.initData` через `TELEGRAM_BOT_TOKEN`;
   - передаёт на клиент флаг `apiCheckoutEnabled` (показывать ли форму оплаты через Import API);
   - связывает покупку по deep-link (`?startapp=gc_<uid>` / `?start=gc_<uid>`) или по кнопке **«Покупала с сайта GetCourse — привязать по email»** внутри Mini App;
-  - отдаёт статус доступа (`active`, `past_due`, `expired`, `none`), дату `paid_until`, льготный период при сбое оплаты (`grace_until`) и режим предстарта до официальной даты (`24 декабря -> 4 января`).
+  - отдаёт статус доступа (`active`, `past_due`, `expired`, `none`), дату `paid_until`, льготный период при сбое оплаты (`grace_until`) и двухэтапный запуск потока:
+    - до **4 января** (`isAppLocked = true`) — экран-таймер обратного отсчёта «Доступ откроется 4 января»;
+    - с **4 по 11 января** (`isAppLocked = false`, `isPreLaunch = true`) — открыты вход в приложение, онбординг и сдача Точки А, уроки закрыты;
+    - с **11 января** (`isPreLaunch = false`) — открываются уроки, и с 11 января отсчитывается оплаченный месяц подписки (до `11 февраля 2027`).
 - Постоянное хранение: автоматически подключается к **Supabase** (`club_subscriptions`, SQL в `docs/supabase_subscriptions.sql`) или **Upstash Redis REST**, если заданы переменные окружения.
 
 ---
@@ -58,8 +61,10 @@ Import API GetCourse только создаёт заказ и выдаёт сс
    - `TELEGRAM_BOT_TOKEN` — токен бота от `@BotFather`.
    - `GETCOURSE_WEBHOOK_SECRET` — любая длинная случайная строка для процессов GetCourse.
    - `GETCOURSE_CHECKOUT_URL` *(запасная прямая ссылка)* и `CLUB_SUPPORT_URL`.
-3. **Переключатели боевого режима (ставить `true` при запуске тестов/потока):**
+3. **Переключатели боевого режима (запуск по этапам: 4 января вход в приложение, 11 января уроки и месяц):**
    - `ENFORCE_SUBSCRIPTION_GATE=true`
    - `ENFORCE_COHORT_START=true`
-   - `CLUB_COHORT_START_DATE=2027-01-04`
-   - `CLUB_COHORT_START_LABEL=4 января`
+   - `CLUB_APP_OPEN_DATE=2027-01-04`
+   - `CLUB_APP_OPEN_LABEL=4 января`
+   - `CLUB_LESSONS_START_DATE=2027-01-11`
+   - `CLUB_LESSONS_START_LABEL=11 января`

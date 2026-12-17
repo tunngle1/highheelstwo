@@ -17,6 +17,7 @@ import { openExternalCheckout } from './api/subscriptionApi';
 import {
   hasOnboardingDraft,
   OnboardingWizard,
+  PreAccessCountdownScreen,
   SubscriptionGateScreen,
   TelegramEntryScreen,
 } from './components/AuthAndOnboarding';
@@ -90,6 +91,7 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [showOnboardingPreview, setShowOnboardingPreview] = useState(false);
+  const [bypassCountdownPreview, setBypassCountdownPreview] = useState(false);
 
   const assignedWeekMap = useMemo(() => getAssignedLessonWeekMap(state.route), [state.route]);
 
@@ -145,6 +147,19 @@ export default function App() {
         onRefreshSubscription={refreshSubscription}
         onClaimByEmail={claimSubscriptionByEmail}
         onStartApiCheckout={startApiCheckout}
+        onLogout={logout}
+      />
+    );
+  }
+
+  // 2.5. До официального открытия приложения (4 января) показываем экран-таймер
+  if (state.user.isAppLocked && !bypassCountdownPreview) {
+    return (
+      <PreAccessCountdownScreen
+        user={state.user}
+        canBypassPreview={!state.user.subscriptionEnforced || isStaffMode}
+        onBypassPreview={() => setBypassCountdownPreview(true)}
+        onRefreshSubscription={refreshSubscription}
         onLogout={logout}
       />
     );
@@ -304,9 +319,9 @@ export default function App() {
         {state.user.isPreLaunch && (
           <div className="mb-3 flex items-center justify-between gap-2 rounded-[16px] border border-[#E91E78]/25 bg-[#FCD6E7]/50 px-3.5 py-2.5 text-xs">
             <p className="font-semibold text-[#111111]">
-              Старт обучения —{' '}
+              Доступ к урокам и оплаченный месяц начнутся{' '}
               <strong className="font-extrabold text-[#E91E78]">
-                {state.user.cohortStartLabel || '4 января'}
+                {state.user.lessonsStartLabel || '11 января'}
               </strong>
               . Сейчас открыты онбординг и сдача Точки А.
             </p>

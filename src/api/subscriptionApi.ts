@@ -13,8 +13,17 @@ export interface ServerSubscriptionState {
   checkoutUrl: string;
   apiCheckoutEnabled?: boolean;
   supportUrl: string;
+  appOpenDate?: string;
+  appOpenIso?: string;
+  appOpenLabel?: string;
+  lessonsStartDate?: string;
+  lessonsStartIso?: string;
+  lessonsStartLabel?: string;
+  billingStartDate?: string;
+  billingStartLabel?: string;
   cohortStartDate: string;
   cohortStartLabel: string;
+  isAppLocked?: boolean;
   isPreLaunch: boolean;
 }
 

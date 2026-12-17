@@ -32,7 +32,8 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
   const assignedIds = useMemo(() => Object.keys(assignedMap), [assignedMap]);
   const currentWeek = Math.min(4, Math.max(1, state.route?.currentWeek ?? 1));
   const isPreLaunch = Boolean(state.user?.isPreLaunch);
-  const cohortStartLabel = state.user?.cohortStartLabel || '4 января';
+  const lessonsStartLabel =
+    state.user?.lessonsStartLabel || state.user?.cohortStartLabel || '11 января';
 
   const isLessonUnlocked = (lessonId: string, level: number) => {
     if (isPreLaunch) return false;
@@ -43,7 +44,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
   };
 
   const getUnlockLabel = (lessonId: string) => {
-    if (isPreLaunch) return `Откроется ${cohortStartLabel}`;
+    if (isPreLaunch) return `Откроется ${lessonsStartLabel}`;
     const weeks = assignedMap[lessonId] ?? [];
     const futureWeekNum = weeks.find((w) => w > currentWeek);
     if (!futureWeekNum || !state.route) return 'Закрыто до ПН';

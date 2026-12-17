@@ -51,12 +51,22 @@ export function verifyTelegramInitData(
   nowMs?: number
 ): TelegramInitDataVerification;
 export function buildGetCourseCheckoutUrl(baseUrl: string | undefined, telegramId: string): string;
+export function addOneMonthIso(startMs: number): string;
 export function computeCohortAccess(
   now?: Date,
   env?: Record<string, string | undefined>
 ): {
+  appOpenDate: string;
+  appOpenIso: string;
+  appOpenLabel: string;
+  lessonsStartDate: string;
+  lessonsStartIso: string;
+  lessonsStartLabel: string;
+  billingStartDate: string;
+  billingStartLabel: string;
   cohortStartDate: string;
   cohortStartLabel: string;
+  isAppLocked: boolean;
   isPreLaunch: boolean;
 };
 export function resolveEffectiveStatus(

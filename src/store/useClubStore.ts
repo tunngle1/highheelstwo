@@ -44,6 +44,29 @@ import {
 const STORAGE_PREFIX = 'hhc_miniapp_state_v1_';
 const ACTIVE_USER_KEY = 'hhc_miniapp_active_tg_id';
 
+const DEFAULT_APP_OPEN_DATE = '2027-01-04';
+const DEFAULT_APP_OPEN_ISO = '2027-01-04T00:00:00+03:00';
+const DEFAULT_APP_OPEN_LABEL = '4 января';
+const DEFAULT_LESSONS_START_DATE = '2027-01-11';
+const DEFAULT_LESSONS_START_ISO = '2027-01-11T00:00:00+03:00';
+const DEFAULT_LESSONS_START_LABEL = '11 января';
+
+function getDefaultCohortState(nowMs = Date.now()) {
+  return {
+    appOpenDate: DEFAULT_APP_OPEN_DATE,
+    appOpenIso: DEFAULT_APP_OPEN_ISO,
+    appOpenLabel: DEFAULT_APP_OPEN_LABEL,
+    lessonsStartDate: DEFAULT_LESSONS_START_DATE,
+    lessonsStartLabel: DEFAULT_LESSONS_START_LABEL,
+    billingStartDate: DEFAULT_LESSONS_START_DATE,
+    billingStartLabel: DEFAULT_LESSONS_START_LABEL,
+    cohortStartDate: DEFAULT_LESSONS_START_DATE,
+    cohortStartLabel: DEFAULT_LESSONS_START_LABEL,
+    isAppLocked: nowMs < Date.parse(DEFAULT_APP_OPEN_ISO),
+    isPreLaunch: nowMs < Date.parse(DEFAULT_LESSONS_START_ISO),
+  };
+}
+
 declare global {
   interface Window {
     Telegram?: {
@@ -103,7 +126,8 @@ export function getTelegramDetectedUser(): TelegramUserProfile | null {
     launchDateLabel: '20 декабря 2026',
     tariffLabel: SINGLE_TARIFF_LABEL,
     subscriptionStatus: 'active',
-    subscriptionValidUntil: '20 марта 2027',
+    subscriptionValidUntil: '11 февраля 2027',
+    ...getDefaultCohortState(),
     curatorName: CURATORS_BY_LEVEL[1].name,
     curatorHandle: CURATORS_BY_LEVEL[1].handle,
     curatorGroupLabel: CURATORS_BY_LEVEL[1].groupLabel,
@@ -220,7 +244,11 @@ function buildDemoReturningState(): MemberState {
 
   return {
     isAuthenticated: true,
-    user: DEMO_EXISTING_USER,
+    user: {
+      ...DEMO_EXISTING_USER,
+      subscriptionValidUntil: '11 февраля 2027',
+      ...getDefaultCohortState(),
+    },
     onboarding,
     route,
     confirmedScores,
@@ -464,8 +492,16 @@ function applyServerSubscriptionToUser(
     checkoutUrl: sub.checkoutUrl || user.checkoutUrl,
     apiCheckoutEnabled: Boolean(sub.apiCheckoutEnabled),
     supportUrl: sub.supportUrl || user.supportUrl,
+    appOpenDate: sub.appOpenDate || user.appOpenDate || DEFAULT_APP_OPEN_DATE,
+    appOpenIso: sub.appOpenIso || user.appOpenIso || DEFAULT_APP_OPEN_ISO,
+    appOpenLabel: sub.appOpenLabel || user.appOpenLabel || DEFAULT_APP_OPEN_LABEL,
+    lessonsStartDate: sub.lessonsStartDate || user.lessonsStartDate || DEFAULT_LESSONS_START_DATE,
+    lessonsStartLabel: sub.lessonsStartLabel || user.lessonsStartLabel || DEFAULT_LESSONS_START_LABEL,
+    billingStartDate: sub.billingStartDate || user.billingStartDate || DEFAULT_LESSONS_START_DATE,
+    billingStartLabel: sub.billingStartLabel || user.billingStartLabel || DEFAULT_LESSONS_START_LABEL,
     cohortStartDate: sub.cohortStartDate,
     cohortStartLabel: sub.cohortStartLabel,
+    isAppLocked: typeof sub.isAppLocked === 'boolean' ? sub.isAppLocked : user.isAppLocked,
     isPreLaunch: sub.isPreLaunch,
     subscriptionEnforced: sub.enforced,
   };
@@ -480,16 +516,24 @@ export function useClubStore() {
     if (detectedTg) {
       const saved = loadStateByTelegramId(detectedTg.telegramId);
       if (saved) {
-        if (saved.user && detectedTg.photoUrl && saved.user.photoUrl !== detectedTg.photoUrl) {
-          const synced = {
-            ...saved,
-            user: {
-              ...saved.user,
-              photoUrl: detectedTg.photoUrl,
-            },
-          };
-          saveState(synced);
-          return synced;
+        if (saved.user) {
+          const cohortDefaults = getDefaultCohortState();
+          const needsCohortSync = typeof saved.user.isAppLocked !== 'boolean';
+          const needsPhotoSync = Boolean(
+            detectedTg.photoUrl && saved.user.photoUrl !== detectedTg.photoUrl
+          );
+          if (needsCohortSync || needsPhotoSync) {
+            const synced: MemberState = {
+              ...saved,
+              user: {
+                ...cohortDefaults,
+                ...saved.user,
+                photoUrl: detectedTg.photoUrl || saved.user.photoUrl,
+              },
+            };
+            saveState(synced);
+            return synced;
+          }
         }
         return saved;
       }
@@ -502,7 +546,20 @@ export function useClubStore() {
     const lastId = localStorage.getItem(ACTIVE_USER_KEY);
     if (lastId) {
       const saved = loadStateByTelegramId(lastId);
-      if (saved) return saved;
+      if (saved) {
+        if (saved.user && typeof saved.user.isAppLocked !== 'boolean') {
+          const synced: MemberState = {
+            ...saved,
+            user: {
+              ...getDefaultCohortState(),
+              ...saved.user,
+            },
+          };
+          saveState(synced);
+          return synced;
+        }
+        return saved;
+      }
     }
 
     // 3. По умолчанию сразу открываем главный экран участницы первого набора (вход/смена аккаунта доступны в меню и профиле)
@@ -666,7 +723,8 @@ export function useClubStore() {
       launchDateLabel: '20 декабря 2026',
       tariffLabel: SINGLE_TARIFF_LABEL,
       subscriptionStatus: 'active',
-      subscriptionValidUntil: '20 марта 2027',
+      subscriptionValidUntil: '11 февраля 2027',
+      ...getDefaultCohortState(),
       curatorName: CURATORS_BY_LEVEL[1].name,
       curatorHandle: CURATORS_BY_LEVEL[1].handle,
       curatorGroupLabel: CURATORS_BY_LEVEL[1].groupLabel,
@@ -692,7 +750,7 @@ export function useClubStore() {
           ...prev.user,
           subscriptionStatus: status,
           subscriptionValidUntil:
-            status === 'active' ? '20 марта 2027' : 'Истекла 19 декабря 2026',
+            status === 'active' ? '11 февраля 2027' : 'Истекла 19 декабря 2026',
         },
       };
     });

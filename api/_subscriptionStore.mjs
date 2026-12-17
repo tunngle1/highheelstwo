@@ -158,25 +158,75 @@ export function buildGetCourseCheckoutUrl(baseUrl, telegramId) {
   }
 }
 
+export function addOneMonthIso(startMs) {
+  const msk = new Date(startMs + 3 * 3_600_000);
+  const year = msk.getUTCFullYear();
+  const month = msk.getUTCMonth();
+  const day = msk.getUTCDate();
+  const targetMonthDate = new Date(Date.UTC(year, month + 1, 1));
+  const maxDayInTargetMonth = new Date(
+    Date.UTC(targetMonthDate.getUTCFullYear(), targetMonthDate.getUTCMonth() + 1, 0)
+  ).getUTCDate();
+  const clampedDay = Math.min(day, maxDayInTargetMonth);
+  return new Date(
+    Date.UTC(
+      targetMonthDate.getUTCFullYear(),
+      targetMonthDate.getUTCMonth(),
+      clampedDay,
+      20,
+      59,
+      59
+    )
+  ).toISOString();
+}
+
 export function computeCohortAccess(now = new Date(), env = process.env) {
-  const cohortStartDate = (env.CLUB_COHORT_START_DATE || '2027-01-04').trim();
-  const cohortStartLabel = (env.CLUB_COHORT_START_LABEL || '4 января').trim();
-  const enforceCohortStart = env.ENFORCE_COHORT_START === 'true';
+  const appOpenDate = (env.CLUB_APP_OPEN_DATE || env.CLUB_COHORT_START_DATE || '2027-01-04').trim();
+  const appOpenLabel = (env.CLUB_APP_OPEN_LABEL || '4 января').trim();
+  const appOpenIso = `${appOpenDate}T00:00:00+03:00`;
+
+  const lessonsStartDate = (env.CLUB_LESSONS_START_DATE || '2027-01-11').trim();
+  const lessonsStartLabel = (env.CLUB_LESSONS_START_LABEL || '11 января').trim();
+  const lessonsStartIso = `${lessonsStartDate}T00:00:00+03:00`;
+
+  const enforceCohortStart = env.ENFORCE_COHORT_START !== 'false';
 
   if (!enforceCohortStart) {
     return {
-      cohortStartDate,
-      cohortStartLabel,
+      appOpenDate,
+      appOpenIso,
+      appOpenLabel,
+      lessonsStartDate,
+      lessonsStartIso,
+      lessonsStartLabel,
+      billingStartDate: lessonsStartDate,
+      billingStartLabel: lessonsStartLabel,
+      cohortStartDate: lessonsStartDate,
+      cohortStartLabel: lessonsStartLabel,
+      isAppLocked: false,
       isPreLaunch: false,
     };
   }
 
-  const startMs = Date.parse(`${cohortStartDate}T00:00:00+03:00`);
-  const isPreLaunch = Number.isFinite(startMs) ? now.getTime() < startMs : false;
+  const appOpenMs = Date.parse(appOpenIso);
+  const lessonsStartMs = Date.parse(lessonsStartIso);
+  const nowMs = now.getTime();
+
+  const isAppLocked = Number.isFinite(appOpenMs) ? nowMs < appOpenMs : false;
+  const isPreLaunch = Number.isFinite(lessonsStartMs) ? nowMs < lessonsStartMs : false;
 
   return {
-    cohortStartDate,
-    cohortStartLabel,
+    appOpenDate,
+    appOpenIso,
+    appOpenLabel,
+    lessonsStartDate,
+    lessonsStartIso,
+    lessonsStartLabel,
+    billingStartDate: lessonsStartDate,
+    billingStartLabel: lessonsStartLabel,
+    cohortStartDate: lessonsStartDate,
+    cohortStartLabel: lessonsStartLabel,
+    isAppLocked,
     isPreLaunch,
   };
 }
@@ -275,9 +325,22 @@ export function applyGetCourseEvent(store, rawPayload, now = new Date()) {
 
   if (eventType === 'subscribed' || eventType === 'renewed') {
     status = 'active';
-    paidUntilIso =
-      parseDateToIso(rawPayload?.paid_until ?? rawPayload?.paidUntil, 31, now.getTime()) ??
-      new Date(now.getTime() + 31 * 86_400_000).toISOString();
+    const rawPaidUntil = rawPayload?.paid_until ?? rawPayload?.paidUntil;
+    const explicitPaidUntil =
+      rawPaidUntil !== undefined && rawPaidUntil !== null && String(rawPaidUntil).trim() !== ''
+        ? parseDateToIso(rawPaidUntil)
+        : undefined;
+
+    if (explicitPaidUntil) {
+      paidUntilIso = explicitPaidUntil;
+    } else {
+      const lessonsStartDate = (process.env.CLUB_LESSONS_START_DATE || '2027-01-11').trim();
+      const lessonsStartMs = Date.parse(`${lessonsStartDate}T00:00:00+03:00`);
+      const billingStartMs = Number.isFinite(lessonsStartMs)
+        ? Math.max(now.getTime(), lessonsStartMs)
+        : now.getTime();
+      paidUntilIso = addOneMonthIso(billingStartMs);
+    }
     graceUntilIso = undefined;
   } else if (eventType === 'payment_failed') {
     status = 'past_due';

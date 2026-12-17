@@ -806,7 +806,7 @@ export function createApiApp(): express.Express {
         paidUntilIso: claimed.record.paidUntilIso ?? null,
         paidUntilLabel: claimed.record.paidUntilIso
           ? formatRuDateLabel(claimed.record.paidUntilIso)
-          : '20 марта 2027',
+          : '11 февраля 2027',
         graceUntilIso: claimed.record.graceUntilIso ?? null,
         graceUntilLabel: claimed.record.graceUntilIso
           ? formatRuDateLabel(claimed.record.graceUntilIso)
@@ -839,7 +839,7 @@ export function createApiApp(): express.Express {
       paidUntilLabel: record?.paidUntilIso
         ? formatRuDateLabel(record.paidUntilIso)
         : !enforced
-          ? '20 марта 2027'
+          ? '11 февраля 2027'
           : 'Доступ ограничен',
       graceUntilIso: record?.graceUntilIso ?? null,
       graceUntilLabel: record?.graceUntilIso ? formatRuDateLabel(record.graceUntilIso) : null,

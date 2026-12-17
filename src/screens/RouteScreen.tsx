@@ -43,7 +43,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
 }) => {
   const { route, onboarding, submissions, watchedLessonIds, confirmedScores, user } = state;
   const isPreLaunch = Boolean(user?.isPreLaunch);
-  const cohortStartLabel = user?.cohortStartLabel || '4 января';
+  const lessonsStartLabel = user?.lessonsStartLabel || user?.cohortStartLabel || '11 января';
   const [selectedWeek, setSelectedWeek] = useState<number>(
     Math.min(4, Math.max(1, route?.currentWeek ?? 1))
   );
@@ -333,12 +333,12 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
               <div>
                 <p className="font-bold text-[#111111]">
                   {isPreLaunch
-                    ? `Откроется на старте потока (${cohortStartLabel})`
+                    ? `Уроки откроются ${lessonsStartLabel} (старт оплаченного месяца)`
                     : `Материалы откроются по календарю (${weekPlan.unlockDateLabel})`}
                 </p>
                 <p className="mt-0.5">
                   {isPreLaunch
-                    ? 'Сейчас ты уже можешь посмотреть всю программу на месяц и загрузить видео Точки А.'
+                    ? `Оплаченный месяц начнётся только с ${lessonsStartLabel}, а сейчас ты уже можешь посмотреть всю программу и загрузить видео Точки А.`
                     : 'Будущие недели видны заранее, чтобы видеть всю программу целиком, а открываются они по понедельникам.'}
                 </p>
               </div>

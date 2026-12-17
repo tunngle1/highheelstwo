@@ -390,8 +390,16 @@ export interface TelegramUserProfile {
   checkoutUrl?: string;
   apiCheckoutEnabled?: boolean;
   supportUrl?: string;
+  appOpenDate?: string;
+  appOpenIso?: string;
+  appOpenLabel?: string;
+  lessonsStartDate?: string;
+  lessonsStartLabel?: string;
+  billingStartDate?: string;
+  billingStartLabel?: string;
   cohortStartDate?: string;
   cohortStartLabel?: string;
+  isAppLocked?: boolean;
   isPreLaunch?: boolean;
   subscriptionEnforced?: boolean;
   curatorName: string;

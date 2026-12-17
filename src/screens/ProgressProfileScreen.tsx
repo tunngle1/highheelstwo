@@ -211,7 +211,9 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
                 Участница · {tariffShort}
               </StickerPill>
               <span className="text-[11px] font-medium text-[#6F686C]">
-                до {user.subscriptionValidUntil}
+                {user.isPreLaunch
+                  ? `месяц с ${user.billingStartLabel || '11 января'} · до ${user.subscriptionValidUntil}`
+                  : `до ${user.subscriptionValidUntil}`}
               </span>
             </div>
             <p className="mt-1 truncate text-[11.5px] text-[#6F686C]">

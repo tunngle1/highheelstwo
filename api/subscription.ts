@@ -69,7 +69,7 @@ function buildSubscriptionResponse(params: {
       : record?.paidUntilIso
         ? formatRuDateLabel(record.paidUntilIso)
         : !enforced
-          ? '20 марта 2027'
+          ? '11 февраля 2027'
           : 'Доступ ограничен';
 
   return {
@@ -85,8 +85,17 @@ function buildSubscriptionResponse(params: {
     checkoutUrl,
     apiCheckoutEnabled: isGetCourseApiConfigured(),
     supportUrl,
+    appOpenDate: cohort.appOpenDate,
+    appOpenIso: cohort.appOpenIso,
+    appOpenLabel: cohort.appOpenLabel,
+    lessonsStartDate: cohort.lessonsStartDate,
+    lessonsStartIso: cohort.lessonsStartIso,
+    lessonsStartLabel: cohort.lessonsStartLabel,
+    billingStartDate: cohort.billingStartDate,
+    billingStartLabel: cohort.billingStartLabel,
     cohortStartDate: cohort.cohortStartDate,
     cohortStartLabel: cohort.cohortStartLabel,
+    isAppLocked: cohort.isAppLocked,
     isPreLaunch: cohort.isPreLaunch,
   };
 }

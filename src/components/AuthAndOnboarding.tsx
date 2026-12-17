@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, ExternalLink, Lock, Mail, RefreshCw } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, Calendar, Clock, ExternalLink, Lock, Mail, RefreshCw, Sparkles } from 'lucide-react';
 import { evaluateLevelOnServer, saveMemberAssessmentOnServer } from '../api/levelApi';
 import { openExternalCheckout } from '../api/subscriptionApi';
 import {
@@ -453,6 +453,212 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
               className="min-h-[38px] w-full text-center text-xs font-semibold text-[#FCD6E7] underline underline-offset-4 hover:text-white"
             >
               Покупала с сайта GetCourse — привязать по email
+            </button>
+          )}
+
+          <div className="flex items-center justify-between pt-1 text-xs">
+            <a
+              href={supportUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-white/75 underline underline-offset-4 hover:text-white"
+            >
+              Написать в поддержку
+            </a>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="font-semibold text-white/75 underline underline-offset-4 hover:text-white"
+            >
+              Сменить аккаунт
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+function pluralizeRu(n: number, one: string, few: string, many: string): string {
+  const abs = Math.abs(n) % 100;
+  const mod10 = abs % 10;
+  if (abs >= 11 && abs <= 19) return many;
+  if (mod10 === 1) return one;
+  if (mod10 >= 2 && mod10 <= 4) return few;
+  return many;
+}
+
+interface PreAccessCountdownProps {
+  user: TelegramUserProfile;
+  canBypassPreview?: boolean;
+  onBypassPreview?: () => void;
+  onRefreshSubscription?: () => Promise<boolean>;
+  onLogout: () => void;
+}
+
+/**
+ * Экран ожидания после оплаты: обратный отсчёт до 4 января (вход в приложение),
+ * с пояснением, что уроки и оплаченный месяц стартуют 11 января.
+ */
+export const PreAccessCountdownScreen: React.FC<PreAccessCountdownProps> = ({
+  user,
+  canBypassPreview = false,
+  onBypassPreview,
+  onRefreshSubscription,
+  onLogout,
+}) => {
+  const parsedTarget = Date.parse(user.appOpenIso || '2027-01-04T00:00:00+03:00');
+  const targetMs = Number.isFinite(parsedTarget)
+    ? parsedTarget
+    : Date.parse('2027-01-04T00:00:00+03:00');
+
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [refreshing, setRefreshing] = useState(false);
+  const autoRefreshedRef = useRef(false);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const remainingMs = Math.max(0, targetMs - nowMs);
+  useEffect(() => {
+    if (remainingMs <= 0 && !autoRefreshedRef.current) {
+      autoRefreshedRef.current = true;
+      void onRefreshSubscription?.();
+    }
+  }, [remainingMs, onRefreshSubscription]);
+
+  const totalSeconds = Math.floor(remainingMs / 1000);
+  const days = Math.floor(totalSeconds / 86_400);
+  const hours = Math.floor((totalSeconds % 86_400) / 3_600);
+  const minutes = Math.floor((totalSeconds % 3_600) / 60);
+  const seconds = totalSeconds % 60;
+
+  const appOpenLabel = user.appOpenLabel || '4 января';
+  const lessonsStartLabel = user.lessonsStartLabel || '11 января';
+  const supportUrl = user.supportUrl || 'https://t.me/highheelsclub_support';
+
+  const units = [
+    { value: days, label: pluralizeRu(days, 'день', 'дня', 'дней') },
+    { value: hours, label: pluralizeRu(hours, 'час', 'часа', 'часов') },
+    { value: minutes, label: pluralizeRu(minutes, 'минута', 'минуты', 'минут') },
+    { value: seconds, label: pluralizeRu(seconds, 'секунда', 'секунды', 'секунд') },
+  ];
+
+  const handleRefresh = async () => {
+    if (!onRefreshSubscription) return;
+    setRefreshing(true);
+    await onRefreshSubscription();
+    setRefreshing(false);
+  };
+
+  return (
+    <div className="flex min-h-[100dvh] items-center justify-center bg-[#120F10] sm:p-6">
+      <div className="relative flex min-h-[100dvh] w-full max-w-[430px] flex-col justify-between overflow-hidden bg-[#0D090B] px-6 py-8 pt-safe pb-safe text-white sm:min-h-[780px] sm:rounded-[36px] sm:border sm:border-white/10">
+        <img
+          src="/assets/onboarding/pink_heels_stage.jpg"
+          alt="High Heels Club"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
+        />
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(13,9,11,0.72) 0%, rgba(13,9,11,0.92) 60%, #0D090B 100%)',
+          }}
+        />
+
+        <div className="relative z-10 flex items-center justify-between">
+          <span className="font-display text-lg uppercase">HIGH HEELS CLUB</span>
+          <SketchStar className="h-11 w-11" />
+        </div>
+
+        <div className="relative z-10 my-auto py-5">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E91E78]/45 bg-[#E91E78]/20 px-3 py-1 text-[10.5px] font-extrabold tracking-[0.08em] text-[#FCD6E7] uppercase">
+            <Sparkles className="h-3 w-3 text-[#E91E78]" />
+            <span>Подписка активна · добро пожаловать</span>
+          </span>
+
+          <h1 className="font-display mt-3.5 text-[38px] leading-[0.94] uppercase">
+            ДОСТУП ОТКРОЕТСЯ{' '}
+            <span className="text-[#F20A83]">{appOpenLabel}</span>
+          </h1>
+          <p className="mt-2.5 text-xs leading-relaxed text-white/80 sm:text-sm">
+            {user.firstName}, твоё место в закрытом наборе закреплено. Запускаем обратный отсчёт до
+            открытия кабинета:
+          </p>
+
+          {/* 4-Column Countdown Grid */}
+          <div className="mt-4 grid grid-cols-4 gap-2">
+            {units.map((unit) => (
+              <div
+                key={unit.label}
+                className="flex flex-col items-center justify-center rounded-[16px] border border-white/15 bg-white/10 px-2 py-3 backdrop-blur-sm"
+              >
+                <span className="font-display text-[32px] leading-none text-white tabular-nums sm:text-[36px]">
+                  {String(unit.value).padStart(2, '0')}
+                </span>
+                <span className="mt-1 text-[10px] font-bold tracking-wide text-[#FCD6E7] uppercase">
+                  {unit.label}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {/* Two-stage schedule card */}
+          <div className="mt-4 space-y-3 rounded-[20px] border border-white/15 bg-white/10 p-4 text-xs">
+            <div className="flex items-start gap-2.5">
+              <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#F20A83]" />
+              <div>
+                <p className="font-extrabold text-white uppercase">
+                  {appOpenLabel} — вход в Mini App
+                </p>
+                <p className="mt-0.5 leading-relaxed text-white/75">
+                  Откроется личный кабинет клуба: пройдёшь анкету, соберёшь персональный маршрут и
+                  загрузишь видео Точки А.
+                </p>
+              </div>
+            </div>
+
+            <div className="border-t border-white/10 pt-3 flex items-start gap-2.5">
+              <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-[#FCD6E7]" />
+              <div>
+                <p className="font-extrabold text-[#FCD6E7] uppercase">
+                  {lessonsStartLabel} — старт уроков и месяца
+                </p>
+                <p className="mt-0.5 leading-relaxed text-white/75">
+                  Откроется доступ к урокам, и только с {lessonsStartLabel} начнётся твой оплаченный
+                  месяц (дни до старта не сгорают).
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="relative z-10 space-y-2.5">
+          {onRefreshSubscription && (
+            <button
+              type="button"
+              disabled={refreshing}
+              onClick={handleRefresh}
+              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-5 text-xs font-bold text-white uppercase transition-colors hover:bg-white/20 disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              <span>Обновить статус</span>
+            </button>
+          )}
+
+          {canBypassPreview && onBypassPreview && (
+            <button
+              type="button"
+              onClick={onBypassPreview}
+              className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full bg-[#F20A83] px-5 text-xs font-extrabold text-white uppercase shadow-[0_6px_18px_rgba(242,10,131,0.35)] hover:bg-[#d80774]"
+            >
+              <span>Открыть предпросмотр клуба</span>
+              <ArrowRight className="h-3.5 w-3.5" />
             </button>
           )}
 
