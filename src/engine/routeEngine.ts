@@ -10,6 +10,7 @@ import type {
   CuratorRouteOverride,
   DifficultyLevel,
   DirectionId,
+  ExpertSkillScores,
   PersonalRoute,
   RouteWeekPlan,
   SkillId,
@@ -186,6 +187,47 @@ function buildWeeklyMission(
   return `Завершаем все 6 дисциплин месяца: ${focusName} и ${secondaryName} перед контрольной неделей.`;
 }
 
+/**
+ * Источник балла S для расчёта маршрута (ROUTE-01, 03, 07–11):
+ * - До проверки Точки А используется самооценка initialScores.
+ * - После проверки Точки А используются экспертные оценки куратора.
+ * - Неоценённый навык (null / undefined) НИКОГДА не подменяется 0 — используется initialScores[skillId].
+ */
+export function resolveEffectiveSkillScores(
+  initialScores: Record<SkillId, number>,
+  expertScores?: ExpertSkillScores | null
+): { scores: Record<SkillId, number>; source: 'self_assessment' | 'expert_point_a' } {
+  const hasAnyExpertScore = Boolean(
+    expertScores &&
+      SKILLS.some((s) => {
+        const val = expertScores[s.id];
+        return typeof val === 'number' && Number.isFinite(val);
+      })
+  );
+
+  if (!hasAnyExpertScore || !expertScores) {
+    return {
+      scores: { ...initialScores },
+      source: 'self_assessment',
+    };
+  }
+
+  const effective = {} as Record<SkillId, number>;
+  SKILLS.forEach((s) => {
+    const rawExpert = expertScores[s.id];
+    if (typeof rawExpert === 'number' && Number.isFinite(rawExpert)) {
+      effective[s.id] = Math.max(1, Math.min(10, Math.round(rawExpert)));
+    } else {
+      effective[s.id] = initialScores[s.id];
+    }
+  });
+
+  return {
+    scores: effective,
+    source: 'expert_point_a',
+  };
+}
+
 export function generatePersonalRoute(params: {
   directionId: DirectionId | string;
   primaryGoalId?: string;
@@ -197,9 +239,12 @@ export function generatePersonalRoute(params: {
   startedAt?: string;
   currentWeek?: number;
   isPreliminary?: boolean;
+  expertDiagnosticScores?: ExpertSkillScores | null;
   curatorDiagnosticScores?: Record<SkillId, number>;
   pointBScores?: Record<SkillId, number>;
   curatorOverride?: CuratorRouteOverride;
+  adjustedOnInitialReview?: boolean;
+  adjustmentReasons?: string[];
   config?: RouteEngineConfig;
 }): PersonalRoute {
   const {
@@ -213,15 +258,23 @@ export function generatePersonalRoute(params: {
     startedAt = '11 января 2027',
     currentWeek = 1,
     isPreliminary,
+    expertDiagnosticScores,
     curatorDiagnosticScores,
     pointBScores,
     curatorOverride,
+    adjustedOnInitialReview,
+    adjustmentReasons,
     config = DEFAULT_ROUTE_ENGINE_CONFIG,
   } = params;
 
+  const { scores: effectiveScores, source: scoreSource } = resolveEffectiveSkillScores(
+    scores,
+    expertDiagnosticScores ?? curatorDiagnosticScores ?? curatorOverride?.diagnosticScores
+  );
+
   const normalizedDir = normalizeDirectionId(directionId);
   const avgRaw =
-    SKILLS.reduce((acc, s) => acc + (scores[s.id] ?? 0), 0) / SKILLS.length;
+    SKILLS.reduce((acc, s) => acc + (effectiveScores[s.id] ?? 0), 0) / SKILLS.length;
   const derivedBaseLevel: DifficultyLevel =
     selectedLevel ?? (avgRaw < 4 ? 1 : avgRaw < 8 ? 2 : 3);
 
@@ -231,7 +284,7 @@ export function generatePersonalRoute(params: {
 
   const { orderedSkills: computedPriorities, scoresBySkill } = calculatePriorityScores({
     primaryGoalIdOrLabel: primaryGoalId ?? primaryGoal ?? defaultGoal.id,
-    scores,
+    scores: effectiveScores,
     selectedWishes,
     wishBonus: config.wishBonusValue,
   });
@@ -241,14 +294,14 @@ export function generatePersonalRoute(params: {
       ? curatorOverride.priorityOrder
       : computedPriorities;
 
-  const strongestSkills = getStrongestSkills(scores, 2);
+  const strongestSkills = getStrongestSkills(effectiveScores, 2);
 
   // Сложность каждого навыка считается отдельно по баллу самооценки/оценки (ROUTE-03, LIB-06)
   const recommendedLevels = {} as Record<SkillId, DifficultyLevel>;
   const gapCompensatedSkills: SkillId[] = [];
 
   SKILLS.forEach((skill) => {
-    const score = scores[skill.id] ?? 0;
+    const score = effectiveScores[skill.id] ?? 0;
     const autoLevel = scoreToDifficultyLevel(score, config);
     if (score <= config.levelThresholds.level1Max) {
       gapCompensatedSkills.push(skill.id);
@@ -314,6 +367,10 @@ export function generatePersonalRoute(params: {
 
   const preliminaryFlag = isPreliminary ?? !curatorOverride;
 
+  const normalizedExpertScores: ExpertSkillScores | undefined = expertDiagnosticScores
+    ? { ...expertDiagnosticScores }
+    : undefined;
+
   return {
     cycleNumber,
     startedAt,
@@ -322,8 +379,15 @@ export function generatePersonalRoute(params: {
     baseLevel: derivedBaseLevel,
     isPreliminary: preliminaryFlag,
     methodologyStatus: preliminaryFlag ? 'preliminary_demo' : 'curator_confirmed',
-    curatorDiagnosticScores: curatorDiagnosticScores ?? curatorOverride?.diagnosticScores,
+    scoreSource,
+    expertDiagnosticScores: normalizedExpertScores,
+    curatorDiagnosticScores:
+      curatorDiagnosticScores ??
+      curatorOverride?.diagnosticScores ??
+      (scoreSource === 'expert_point_a' ? effectiveScores : undefined),
     pointBScores: pointBScores ?? curatorOverride?.pointBScores,
+    adjustedOnInitialReview,
+    adjustmentReasons,
     gapCompensatedSkills,
     strongestSkills,
     priorityScores: scoresBySkill,

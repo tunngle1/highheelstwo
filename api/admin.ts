@@ -1,0 +1,354 @@
+import {
+  addCurator,
+  assertCuratorMemberAccess,
+  assertRole,
+  assignMemberToCurator,
+  getCuratorWorkload,
+  listMembersForActor,
+  loadAdminStore,
+  resolveStaffActor,
+  saveAdminStore,
+  setStaffRole,
+  upsertLesson,
+  upsertMemberProfile,
+} from './_adminStore.mjs';
+import type { AdminLessonEntry, AdminStoreData, StaffRole } from './_adminStore.d.ts';
+import type { SubscriptionStoreData } from './_subscriptionStore.d.ts';
+import { dispatchNotification, listNotificationLog } from './_notifications.mjs';
+import { loadSubmissionsStore } from './_submissionsStore.mjs';
+import {
+  applyManualAccessOverride,
+  listUnmatchedPayments,
+  loadSubscriptionStore,
+  resolveEffectiveStatus,
+  saveSubscriptionStore,
+} from './_subscriptionStore.mjs';
+
+interface VercelReq {
+  method?: string;
+  query?: Record<string, string | string[] | undefined>;
+  headers?: Record<string, string | string[] | undefined>;
+  body?: unknown;
+}
+
+interface VercelRes {
+  setHeader?: (name: string, value: string) => void;
+  status: (code: number) => VercelRes;
+  json: (body: unknown) => void;
+}
+
+function readHeader(
+  headers: Record<string, string | string[] | undefined> | undefined,
+  key: string
+): string {
+  const val = headers?.[key] ?? headers?.[key.toLowerCase()];
+  if (Array.isArray(val)) return String(val[0] ?? '').trim();
+  return String(val ?? '').trim();
+}
+
+function readQuery(
+  query: Record<string, string | string[] | undefined> | undefined,
+  key: string
+): string {
+  const val = query?.[key];
+  if (Array.isArray(val)) return String(val[0] ?? '').trim();
+  return String(val ?? '').trim();
+}
+
+export default async function handler(req: VercelReq, res: VercelRes) {
+  res.setHeader?.('Cache-Control', 'no-store');
+  const method = String(req.method || 'GET').toUpperCase();
+  const body =
+    typeof req.body === 'object' && req.body !== null
+      ? (req.body as Record<string, unknown>)
+      : {};
+
+  try {
+    let adminStore: AdminStoreData = await loadAdminStore();
+    const staffCode = readHeader(req.headers, 'x-staff-code') || String(body.passcode ?? '').trim();
+    const staffId = readHeader(req.headers, 'x-staff-id') || String(body.staffTelegramId ?? '').trim();
+    const actor = resolveStaffActor(adminStore, { passcode: staffCode, telegramId: staffId });
+
+    if (method === 'GET') {
+      const resource = readQuery(req.query, 'resource') || 'overview';
+
+      // Публичный каталог опубликованных уроков для участниц (без черновиков)
+      if (resource === 'lessons' && !actor) {
+        const published = adminStore.lessons.filter((l) => l.publishStatus === 'published');
+        res.status(200).json({ ok: true, lessons: published });
+        return;
+      }
+
+      if (!actor) {
+        res.status(401).json({ ok: false, error: 'Требуется авторизация сотрудника.' });
+        return;
+      }
+
+      if (resource === 'lessons') {
+        const includeDrafts = actor.role === 'admin' || actor.role === 'owner';
+        const lessons = includeDrafts
+          ? adminStore.lessons
+          : adminStore.lessons.filter((l) => l.publishStatus === 'published');
+        res.status(200).json({ ok: true, lessons });
+        return;
+      }
+
+      const subStore: SubscriptionStoreData = await loadSubscriptionStore();
+      const submissionsStore = await loadSubmissionsStore();
+      const searchQuery = readQuery(req.query, 'q');
+      const members = listMembersForActor(adminStore, actor, searchQuery).map((m) => {
+        const sub = subStore.records.find((r) => r.telegramId === m.telegramId);
+        return {
+          ...m,
+          subscription: sub
+            ? {
+                status: resolveEffectiveStatus(sub),
+                paidPeriodStartIso: sub.paidPeriodStartIso ?? null,
+                paidUntilIso: sub.paidUntilIso ?? null,
+                accessUntilIso: sub.accessUntilIso ?? null,
+                nextBillingIso: sub.nextBillingIso ?? null,
+                autoRenewStatus: sub.autoRenewStatus ?? 'unknown',
+                manualAccessOverride: sub.manualAccessOverride ?? null,
+              }
+            : null,
+        };
+      });
+
+      if (resource === 'members') {
+        res.status(200).json({ ok: true, role: actor.role, members });
+        return;
+      }
+
+      if (resource === 'curators') {
+        assertRole(actor, ['admin', 'owner']);
+        res.status(200).json({
+          ok: true,
+          curators: adminStore.curators,
+          workload: getCuratorWorkload(adminStore, submissionsStore.submissions),
+        });
+        return;
+      }
+
+      if (resource === 'unmatched') {
+        assertRole(actor, ['admin', 'owner']);
+        res.status(200).json({ ok: true, unmatchedPayments: listUnmatchedPayments(subStore) });
+        return;
+      }
+
+      if (resource === 'notifications') {
+        assertRole(actor, ['admin', 'owner']);
+        const notifications = await listNotificationLog();
+        res.status(200).json({ ok: true, notifications });
+        return;
+      }
+
+      // Overview (role-scoped)
+      const isAdminOrOwner = actor.role === 'admin' || actor.role === 'owner';
+      res.status(200).json({
+        ok: true,
+        actor,
+        members,
+        curators: isAdminOrOwner ? adminStore.curators : [],
+        workload: isAdminOrOwner
+          ? getCuratorWorkload(adminStore, submissionsStore.submissions)
+          : [],
+        staff: actor.role === 'owner' ? adminStore.staff : [],
+        lessons: isAdminOrOwner
+          ? adminStore.lessons
+          : adminStore.lessons.filter((l) => l.publishStatus === 'published'),
+        unmatchedPayments: isAdminOrOwner ? listUnmatchedPayments(subStore) : [],
+      });
+      return;
+    }
+
+    if (method === 'POST') {
+      const action = String(body.action || '').trim();
+
+      if (action === 'auth') {
+        if (!actor) {
+          res.status(401).json({ ok: false, error: 'Неверный код доступа сотрудника.' });
+          return;
+        }
+        res.status(200).json({ ok: true, actor });
+        return;
+      }
+
+      if (action === 'upsert_member') {
+        const tgId = String(body.telegramId ?? '').trim();
+        if (!tgId) {
+          res.status(400).json({ ok: false, error: 'Не указан telegramId.' });
+          return;
+        }
+        const updated = upsertMemberProfile(adminStore, {
+          telegramId: tgId,
+          name: typeof body.name === 'string' ? body.name : undefined,
+          username: typeof body.username === 'string' ? body.username : undefined,
+          email: typeof body.email === 'string' ? body.email : undefined,
+          goalLabel: typeof body.goalLabel === 'string' ? body.goalLabel : undefined,
+          directionId: typeof body.directionId === 'string' ? body.directionId : undefined,
+          supportPreference:
+            body.supportPreference === 'self_paced' || body.supportPreference === 'support'
+              ? body.supportPreference
+              : undefined,
+          pointAStatus: typeof body.pointAStatus === 'string' ? body.pointAStatus : undefined,
+          pointBStatus: typeof body.pointBStatus === 'string' ? body.pointBStatus : undefined,
+          routeStatus: typeof body.routeStatus === 'string' ? body.routeStatus : undefined,
+          routeSummary: typeof body.routeSummary === 'string' ? body.routeSummary : undefined,
+          initialScores:
+            typeof body.initialScores === 'object' && body.initialScores !== null
+              ? (body.initialScores as Record<string, number>)
+              : undefined,
+        });
+        await saveAdminStore(updated.store);
+        res.status(200).json({ ok: true, member: updated.member });
+        return;
+      }
+
+      if (!actor) {
+        res.status(401).json({ ok: false, error: 'Требуется авторизация сотрудника.' });
+        return;
+      }
+
+      if (action === 'manual_access') {
+        assertRole(actor, ['admin', 'owner']);
+        const tgId = String(body.memberTelegramId ?? body.telegramId ?? '').trim();
+        const mode = body.mode === 'revoke' ? 'revoke' : 'grant';
+        const untilIso = typeof body.untilIso === 'string' ? body.untilIso : null;
+        const note = typeof body.note === 'string' ? body.note : '';
+        const subStore: SubscriptionStoreData = await loadSubscriptionStore();
+        const { store: nextSubStore, record } = applyManualAccessOverride(subStore, {
+          telegramId: tgId,
+          mode,
+          untilIso,
+          actorId: actor.telegramId,
+          note,
+        });
+        await saveSubscriptionStore(nextSubStore, record);
+        res.status(200).json({
+          ok: true,
+          record,
+          effectiveStatus: resolveEffectiveStatus(record),
+        });
+        return;
+      }
+
+      if (action === 'add_curator') {
+        const resCur = addCurator(adminStore, actor, {
+          id: typeof body.id === 'string' ? body.id : undefined,
+          name: String(body.name ?? ''),
+          telegramId: typeof body.telegramId === 'string' ? body.telegramId : undefined,
+          telegramChatLink:
+            typeof body.telegramChatLink === 'string' ? body.telegramChatLink : undefined,
+        });
+        await saveAdminStore(resCur.store);
+        res.status(200).json({ ok: true, curator: resCur.curator });
+        return;
+      }
+
+      if (action === 'assign_curator') {
+        const resAssign = assignMemberToCurator(adminStore, actor, {
+          memberTelegramId: String(body.memberTelegramId ?? ''),
+          curatorId: String(body.curatorId ?? ''),
+          curatorChatLink:
+            typeof body.curatorChatLink === 'string' ? body.curatorChatLink : undefined,
+        });
+        await saveAdminStore(resAssign.store);
+        res.status(200).json({ ok: true, member: resAssign.member });
+        return;
+      }
+
+      if (action === 'upsert_lesson') {
+        const lessonRes = upsertLesson(adminStore, actor, {
+          id: String(body.id ?? ''),
+          skillId: typeof body.skillId === 'string' ? body.skillId : undefined,
+          internalLevel:
+            body.internalLevel === 1 || body.internalLevel === 2 || body.internalLevel === 3
+              ? body.internalLevel
+              : undefined,
+          title: typeof body.title === 'string' ? body.title : undefined,
+          description: typeof body.description === 'string' ? body.description : undefined,
+          benefit: typeof body.benefit === 'string' ? body.benefit : undefined,
+          durationMinutes:
+            body.durationMinutes !== undefined ? Number(body.durationMinutes) : undefined,
+          instruction: typeof body.instruction === 'string' ? body.instruction : undefined,
+          coverUrl: typeof body.coverUrl === 'string' ? body.coverUrl : undefined,
+          kinescopeVideoId:
+            typeof body.kinescopeVideoId === 'string' ? body.kinescopeVideoId : undefined,
+          publishStatus:
+            body.publishStatus === 'draft' || body.publishStatus === 'published'
+              ? body.publishStatus
+              : undefined,
+          accessType:
+            body.accessType === 'bonus' || body.accessType === 'route'
+              ? body.accessType
+              : undefined,
+        } as Partial<AdminLessonEntry> & { id: string });
+        await saveAdminStore(lessonRes.store);
+        res.status(200).json({ ok: true, lesson: lessonRes.lesson });
+        return;
+      }
+
+      if (action === 'set_staff_role') {
+        const role = String(body.role ?? 'member') as StaffRole;
+        const resRole = setStaffRole(adminStore, actor, {
+          telegramId: String(body.telegramId ?? ''),
+          name: String(body.name ?? ''),
+          username: typeof body.username === 'string' ? body.username : undefined,
+          role,
+          curatorId: typeof body.curatorId === 'string' ? body.curatorId : undefined,
+          curatorChatLink:
+            typeof body.curatorChatLink === 'string' ? body.curatorChatLink : undefined,
+        });
+        await saveAdminStore(resRole.store);
+        res.status(200).json({ ok: true, entry: resRole.entry });
+        return;
+      }
+
+      if (action === 'publish_diagnostic') {
+        const memberTelegramId = String(body.memberTelegramId ?? '').trim();
+        const checkpoint = body.checkpoint === 'point_b' ? 'point_b' : 'point_a';
+        assertCuratorMemberAccess(adminStore, actor, memberTelegramId);
+
+        const expertScores =
+          typeof body.expertScores === 'object' && body.expertScores !== null
+            ? (body.expertScores as Record<string, number | null>)
+            : undefined;
+
+        const updated = upsertMemberProfile(adminStore, {
+          telegramId: memberTelegramId,
+          pointAStatus: checkpoint === 'point_a' ? 'approved' : undefined,
+          pointBStatus: checkpoint === 'point_b' ? 'approved' : undefined,
+          routeStatus: checkpoint === 'point_a' ? 'curator_confirmed' : undefined,
+          expertScores: checkpoint === 'point_a' ? expertScores : undefined,
+          pointBScores: checkpoint === 'point_b' ? expertScores : undefined,
+        });
+        adminStore = updated.store;
+        await saveAdminStore(adminStore);
+
+        const eventType = checkpoint === 'point_b' ? 'point_b_published' : 'route_confirmed';
+        const notification = await dispatchNotification({
+          eventKey: `${eventType}:${memberTelegramId}:${new Date().toISOString().slice(0, 10)}`,
+          eventType,
+          telegramId: memberTelegramId,
+        }).catch(() => null);
+
+        res.status(200).json({ ok: true, member: updated.member, notification });
+        return;
+      }
+
+      res.status(400).json({ ok: false, error: 'Неизвестное действие.' });
+      return;
+    }
+
+    res.status(405).json({ ok: false, error: 'Method not allowed' });
+  } catch (err) {
+    const statusCode =
+      err && typeof err === 'object' && 'statusCode' in err
+        ? Number((err as { statusCode?: number }).statusCode) || 500
+        : 500;
+    res.status(statusCode).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Ошибка сервера управления.',
+    });
+  }
+}

@@ -1,0 +1,72 @@
+export type NotificationEventType =
+  | 'payment_confirmed'
+  | 'renewal_confirmed'
+  | 'early_access_opened'
+  | 'point_a_uploaded_member'
+  | 'point_a_uploaded_curator'
+  | 'route_confirmed'
+  | 'learning_opened'
+  | 'point_b_published'
+  | 'upcoming_autocharge'
+  | 'access_expiring_soon'
+  | 'autocharge_failed'
+  | 'access_ended';
+
+export interface NotificationLogEntry {
+  id: string;
+  eventKey: string;
+  eventType: NotificationEventType;
+  telegramId: string;
+  text: string;
+  status: 'queued' | 'sent' | 'dry_log' | 'failed';
+  createdAtIso: string;
+}
+
+export interface NotificationStoreData {
+  events: NotificationLogEntry[];
+}
+
+export interface NotificationContext {
+  memberName?: string;
+  paidUntilLabel?: string;
+  accessUntilLabel?: string;
+  nextBillingLabel?: string;
+  learningStartDate?: string;
+  now?: Date;
+}
+
+export interface DispatchNotificationParams {
+  eventKey: string;
+  eventType: NotificationEventType;
+  telegramId: string;
+  text?: string;
+  status?: 'queued' | 'sent' | 'dry_log' | 'failed';
+  context?: NotificationContext;
+}
+
+export function createEmptyNotificationStore(): NotificationStoreData;
+export function buildNotificationText(
+  eventType: NotificationEventType,
+  context?: NotificationContext
+): string;
+export function recordNotificationEvent(
+  store: NotificationStoreData,
+  params: DispatchNotificationParams,
+  now?: Date
+): {
+  store: NotificationStoreData;
+  entry: NotificationLogEntry;
+  deduplicated: boolean;
+};
+export function loadNotificationStore(): Promise<NotificationStoreData>;
+export function saveNotificationStore(
+  store: NotificationStoreData,
+  changedEntry?: NotificationLogEntry
+): Promise<void>;
+export function dispatchNotification(params: DispatchNotificationParams): Promise<{
+  sent: boolean;
+  deduplicated: boolean;
+  skippedReason?: string;
+  entry: NotificationLogEntry;
+}>;
+export function listNotificationLog(): Promise<NotificationLogEntry[]>;

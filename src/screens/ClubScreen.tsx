@@ -29,7 +29,6 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
   state,
   initialSubTab = 'chats',
   onToggleEventBooking,
-  onOpenCuratorChat,
 }) => {
   const [subTab, setSubTab] = useState<'chats' | 'events' | 'media'>(initialSubTab);
 
@@ -52,10 +51,10 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
     {
       id: 'curator',
       title: 'Личный чат с куратором',
-      subtitle: `${user.curatorName} · разбор видео и вопросы`,
+      subtitle: `${user.curatorName} · разбор видео и вопросы в Telegram`,
       icon: MessageCircle,
       iconClass: 'bg-[#E91E78] text-white',
-      onClick: onOpenCuratorChat,
+      href: user.curatorChatLink || 'https://t.me/highheelsclub_support',
     },
     {
       id: 'channel',
@@ -158,19 +157,6 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
                   <ArrowUpRight className="h-4 w-4 shrink-0 text-[#E91E78]" />
                 </>
               );
-
-              if (item.onClick) {
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={item.onClick}
-                    className="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#FAF8F6] active:bg-[#FAF8F6]"
-                  >
-                    {inner}
-                  </button>
-                );
-              }
 
               return (
                 <a

@@ -74,7 +74,6 @@ function formatIsoRu(iso: string): string {
 export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
   state,
   onOpenLesson,
-  onOpenCurator,
   onStartOnboarding,
 }) => {
   const [openPanel, setOpenPanel] = useState<ProfilePanel | null>(null);
@@ -412,10 +411,11 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
           )}
         </div>
 
-        {/* Row 3: Чат с куратором */}
-        <button
-          type="button"
-          onClick={() => onOpenCurator('chat')}
+        {/* Row 3: Чат с куратором напрямую в Telegram (FB-01–03, 05) */}
+        <a
+          href={user.curatorChatLink || 'https://t.me/highheelsclub_support'}
+          target="_blank"
+          rel="noreferrer"
           className="flex min-h-[54px] w-full items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors hover:bg-[#FAF8F6]"
         >
           <span className="flex min-w-0 items-center gap-3">
@@ -424,13 +424,13 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
             </span>
             <span className="min-w-0">
               <span className="block truncate text-[13px] font-extrabold text-[#111111]">
-                Чат с куратором
+                Чат с куратором в Telegram
               </span>
               <span className="block truncate text-[11px] text-[#6F686C]">{user.curatorName}</span>
             </span>
           </span>
           <ChevronRight className="h-4 w-4 shrink-0 text-[#6F686C]" />
-        </button>
+        </a>
 
         {/* Row 4: История проверок и цикл */}
         <div>
@@ -534,6 +534,56 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
             </div>
           )}
         </div>
+      </section>
+      {/* 3. SUBSCRIPTION 3-DATE BLOCK & AUTO-RENEWAL STATUS (PAY-01–02, PAY-04) */}
+      <section className="rounded-[20px] border border-[#E2DADD] bg-white p-4 text-xs">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-display text-[18px] leading-none uppercase text-[#111111]">
+            Подписка и доступ
+          </h2>
+          <StickerPill
+            variant={user.subscriptionStatus === 'active' ? 'lime' : 'pink'}
+            size="xs"
+          >
+            {user.subscriptionStatus === 'active' ? 'Активна' : user.subscriptionStatus}
+          </StickerPill>
+        </div>
+        <div className="mt-3 space-y-1.5 text-[11.5px] text-[#3E393C]">
+          <div className="flex items-center justify-between">
+            <span className="text-[#6F686C]">Оплаченный период</span>
+            <strong className="font-bold text-[#111111]">11 января — 11 февраля 2027</strong>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-[#6F686C]">Фактический доступ до</span>
+            <strong className="font-bold text-[#111111]">
+              {user.accessUntilIso ? formatIsoRu(user.accessUntilIso) : '1 марта 2027'}
+            </strong>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-[#6F686C]">Следующее списание</span>
+            <strong className="font-bold text-[#111111]">
+              {user.nextBillingIso ? formatIsoRu(user.nextBillingIso) : '1 марта 2027'}
+            </strong>
+          </div>
+          <div className="flex items-center justify-between border-t border-[#EAE3E6] pt-2">
+            <span className="text-[#6F686C]">Автопродление</span>
+            <strong className="font-bold text-[#111111]">
+              {user.autoRenewStatus === 'enabled'
+                ? 'Включено'
+                : user.autoRenewStatus === 'disabled'
+                ? 'Отключено'
+                : 'Неизвестно'}
+            </strong>
+          </div>
+        </div>
+        <a
+          href={user.supportUrl || 'https://testshop.getcourse.ru'}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-3 flex min-h-[38px] w-full items-center justify-center rounded-full border border-[#E2DADD] bg-[#FAF8F6] px-4 text-[11px] font-bold text-[#111111] transition-colors hover:border-[#E91E78]"
+        >
+          Управление автопродлением в GetCourse ↗
+        </a>
       </section>
     </div>
   );

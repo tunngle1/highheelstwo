@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, Check, CheckCircle2, Upload, Video } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, ChevronDown, Upload, Video } from 'lucide-react';
 import { PrintStar } from '../EditorialAccents';
 import { OrganicScreenShell, OrganicStepHeader } from './OrganicDesignKit';
 
@@ -60,6 +60,7 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [missingError, setMissingError] = useState(false);
+  const [requirementsOpen, setRequirementsOpen] = useState(false);
 
   const hasAttachment = Boolean(videoFileName || videoLink.trim());
 
@@ -77,8 +78,8 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
     <OrganicScreenShell tone="light">
       <OrganicStepHeader
         stepIndexLabel={stepIndexLabel}
-        stepNumber={8}
-        totalSteps={8}
+        stepNumber={9}
+        totalSteps={9}
         logoTone="dark"
         counterTone="dark"
         showBack={!submitted}
@@ -138,6 +139,35 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
               </div>
             </div>
 
+            {/* Требования к видео Точки А (ONB-11, DIAG-01): свёрнуто по умолчанию, без чекбокса */}
+            <div className="space-y-1.5">
+              <p className="px-1 text-[11.5px] font-semibold text-[#6F686C]">
+                Пожалуйста, ознакомься с требованиями к видео перед загрузкой
+              </p>
+              <div className="overflow-hidden rounded-[20px] border border-[#EAE3E6] bg-white shadow-club-card">
+                <button
+                  type="button"
+                  onClick={() => setRequirementsOpen((open) => !open)}
+                  aria-expanded={requirementsOpen}
+                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-xs font-extrabold text-[#111111]"
+                >
+                  <span>Требования к видео</span>
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-[#E91E78] transition-transform duration-200 ${
+                      requirementsOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {requirementsOpen && (
+                  <div className="border-t border-[#EAE3E6] px-4 py-3 text-xs leading-relaxed text-[#3E393C]">
+                    Пришли видео до 1,5 минут, в котором ты покажешь себя и в хореографии, и в
+                    импровизации. Так мы сможем лучше понять, где ты сейчас в танце и над чем нам
+                    предстоит поработать вместе.
+                  </div>
+                )}
+              </div>
+            </div>
+
             <div
               className={`hhc-card p-4 shadow-club-card transition-colors ${
                 hasAttachment ? 'border-[#E91E78]' : ''
@@ -158,7 +188,7 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
                       ? `${videoFileName}${videoDurationLabel ? ` (${videoDurationLabel})` : ''}`
                       : videoLink
                       ? 'Ссылка добавлена'
-                      : 'Файл до 120 сек или ссылка на ролик'}
+                      : 'Файл до 1,5 мин (90 сек) или ссылка на ролик'}
                   </p>
                 </div>
               </div>

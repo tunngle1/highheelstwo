@@ -47,6 +47,42 @@ export type SubmissionStatus =
 
 export type TabId = 'home' | 'route' | 'lessons' | 'club' | 'profile';
 
+export type StaffRole = 'member' | 'curator' | 'admin' | 'owner';
+
+export type SupportPreference = 'support' | 'self_paced';
+
+export type AutoRenewStatus = 'enabled' | 'disabled' | 'unknown';
+
+export type ExpertSkillScores = Partial<Record<SkillId, number | null>>;
+
+export interface LessonCatalogEntry {
+  id: string;
+  skillId: SkillId;
+  internalLevel: DifficultyLevel;
+  title: string;
+  description: string;
+  benefit: string;
+  durationMinutes: number;
+  instruction: string;
+  coverUrl?: string;
+  kinescopeVideoId?: string;
+  publishStatus: 'draft' | 'published';
+  accessType: 'route' | 'bonus';
+  updatedAtIso: string;
+}
+
+export interface WeeklySurveyResponse {
+  id: string;
+  telegramId: string;
+  weekNumber: number;
+  clarity: number; // 1..5
+  usefulness: number; // 1..5
+  difficulty: 'too_easy' | 'just_right' | 'too_hard';
+  support: 'not_enough' | 'just_right' | 'too_much';
+  comment?: string;
+  createdAtIso: string;
+}
+
 export interface SkillMeta {
   id: SkillId;
   name: string;
@@ -177,6 +213,7 @@ export interface OnboardingData {
   selectedGoals: string[];
   selectedQualities?: string[];
   selectedFeelings?: string[];
+  supportPreference?: SupportPreference;
   initialScores: Record<SkillId, number>;
   goal12Weeks: string;
   introVideoDeferred: boolean;
@@ -216,8 +253,13 @@ export interface PersonalRoute {
   baseLevel: DifficultyLevel;
   isPreliminary?: boolean;
   methodologyStatus: 'preliminary_demo' | 'curator_confirmed';
+  scoreSource?: 'self_assessment' | 'expert_point_a';
+  expertDiagnosticScores?: ExpertSkillScores;
   curatorDiagnosticScores?: Record<SkillId, number>;
   pointBScores?: Record<SkillId, number>;
+  pointBCompletedAtIso?: string;
+  adjustedOnInitialReview?: boolean;
+  adjustmentReasons?: string[];
   gapCompensatedSkills: SkillId[];
   strongestSkills?: SkillId[];
   priorityScores?: Record<SkillId, number>;
@@ -261,6 +303,8 @@ export interface PracticeSubmission {
   curatorFeedback?: string;
   curatorStructuredFeedback?: CuratorStructuredFeedback;
   curatorTimecodes?: { time: string; note: string }[];
+  expertScores?: ExpertSkillScores;
+  publishedAtIso?: string;
   reviewedAt?: string;
   skillGainDelta?: Partial<Record<SkillId, number>>;
 }
@@ -393,7 +437,11 @@ export interface TelegramUserProfile {
   tariffLabel: string; // Единый стартовый тариф
   subscriptionStatus: SubscriptionStatus;
   subscriptionValidUntil: string;
+  paidPeriodStartIso?: string;
   paidUntilIso?: string;
+  accessUntilIso?: string;
+  nextBillingIso?: string;
+  autoRenewStatus?: AutoRenewStatus;
   graceUntilLabel?: string;
   checkoutUrl?: string;
   apiCheckoutEnabled?: boolean;
@@ -410,6 +458,9 @@ export interface TelegramUserProfile {
   isAppLocked?: boolean;
   isPreLaunch?: boolean;
   subscriptionEnforced?: boolean;
+  staffRole?: StaffRole;
+  assignedCuratorId?: string;
+  assignedCuratorName?: string;
   curatorName: string;
   curatorHandle: string;
   curatorGroupLabel?: string;

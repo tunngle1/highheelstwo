@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import { syncMemberProfileApi } from '../api/adminApi';
 import { ensureMemberSession, fetchMemberAssessment } from '../api/levelApi';
+import { trackMetricEvent } from '../api/metricsApi';
 import {
   claimSubscriptionByEmailApi,
   createGetCourseCheckoutApi,
@@ -27,7 +29,7 @@ import {
   evaluateDancerLevel,
   skillRecordToAssessmentInputs,
 } from '../engine/levelEngine';
-import { generatePersonalRoute } from '../engine/routeEngine';
+import { generatePersonalRoute, resolveEffectiveSkillScores } from '../engine/routeEngine';
 import {
   CuratorRouteOverride,
   CuratorStructuredFeedback,
@@ -35,6 +37,7 @@ import {
   DanceStatus,
   DifficultyLevel,
   DirectionId,
+  ExpertSkillScores,
   LevelChangeHistoryEntry,
   LevelChangeSource,
   MemberState,
@@ -42,6 +45,7 @@ import {
   PracticeSubmission,
   SkillId,
   SubscriptionStatus,
+  SupportPreference,
   TabId,
   TelegramUserProfile,
 } from '../types/club';
@@ -489,8 +493,12 @@ function applyServerSubscriptionToUser(
   return {
     ...user,
     subscriptionStatus: sub.subscriptionStatus,
-    subscriptionValidUntil: sub.paidUntilLabel || user.subscriptionValidUntil,
+    subscriptionValidUntil: sub.accessUntilLabel || sub.paidUntilLabel || user.subscriptionValidUntil,
+    paidPeriodStartIso: sub.paidPeriodStartIso ?? user.paidPeriodStartIso,
     paidUntilIso: sub.paidUntilIso ?? user.paidUntilIso,
+    accessUntilIso: sub.accessUntilIso ?? sub.paidUntilIso ?? user.accessUntilIso,
+    nextBillingIso: sub.nextBillingIso ?? user.nextBillingIso,
+    autoRenewStatus: sub.autoRenewStatus ?? user.autoRenewStatus ?? 'unknown',
     graceUntilLabel: sub.graceUntilLabel ?? undefined,
     email: sub.email ?? user.email,
     gcUserId: sub.gcUserId ?? user.gcUserId,
@@ -862,6 +870,7 @@ export function useClubStore() {
       selectedGoals: string[];
       selectedQualities?: string[];
       selectedFeelings?: string[];
+      supportPreference?: SupportPreference;
       initialScores: Record<SkillId, number>;
       selectedLevel: DifficultyLevel;
       levelAssessment?: DancerLevelAssessment;
@@ -908,6 +917,7 @@ export function useClubStore() {
           selectedGoals: params.selectedGoals,
           selectedQualities: params.selectedQualities ?? [],
           selectedFeelings: params.selectedFeelings ?? [],
+          supportPreference: params.supportPreference,
           initialScores: { ...params.initialScores },
           levelAssessment: resolvedAssessment,
           goal12Weeks: resolvedPrimaryGoal,
@@ -993,6 +1003,12 @@ export function useClubStore() {
       const watchedLessonIds = exists
         ? prev.watchedLessonIds.filter((id) => id !== lessonId)
         : [...prev.watchedLessonIds, lessonId];
+      if (!exists && prev.user?.telegramId) {
+        trackMetricEvent('lesson_marked_done', prev.user.telegramId, {
+          lessonId,
+          accessType: 'route',
+        });
+      }
       return { ...prev, watchedLessonIds };
     });
   }, []);
@@ -1143,6 +1159,21 @@ export function useClubStore() {
       });
 
       if (currentUser?.telegramId) {
+        if (params.type === 'diagnostic') {
+          trackMetricEvent('diagnostic_a_submitted', currentUser.telegramId, { submissionId });
+          void syncMemberProfileApi({
+            telegramId: currentUser.telegramId,
+            name: currentUser.firstName,
+            pointAStatus: 'submitted',
+          });
+        } else if (params.type === 'point_b') {
+          trackMetricEvent('diagnostic_b_submitted', currentUser.telegramId, { submissionId });
+          void syncMemberProfileApi({
+            telegramId: currentUser.telegramId,
+            name: currentUser.firstName,
+            pointBStatus: 'submitted',
+          });
+        }
         const cleanRemoteVideoUrl =
           params.videoUrl && !params.videoUrl.startsWith('blob:') ? params.videoUrl : undefined;
         void createSubmissionOnServer({
@@ -1350,6 +1381,132 @@ export function useClubStore() {
       });
     },
     [state.user?.curatorName]
+  );
+
+  // Публикация экспертных оценок куратором (Точка А / Точка Б) без обязательного текста (FB-01–03, 05, ROUTE-01, 03, 07–11)
+  // Неоценённый навык (null) НИКОГДА не подменяется 0 — сохраняется initialScores[skillId]
+  const curatorPublishExpertDiagnostic = useCallback(
+    (
+      expertScores: ExpertSkillScores,
+      options?: {
+        targetCheckpoint?: 'point_a' | 'point_b';
+        priorityOrder?: SkillId[];
+        levelOverrides?: Partial<Record<SkillId, DifficultyLevel>>;
+        adjustmentReasons?: string[];
+      }
+    ) => {
+      const checkpoint = options?.targetCheckpoint ?? 'point_a';
+      setState((prev) => {
+        if (!prev.onboarding || !prev.route) return prev;
+        const { scores: effectiveScores } = resolveEffectiveSkillScores(
+          prev.onboarding.initialScores,
+          expertScores
+        );
+
+        if (checkpoint === 'point_b') {
+          // Точка Б только фиксирует итоговый результат месяца и НЕ запускает новый месяц автоматически
+          const pointBCompletedAtIso = new Date().toISOString();
+          if (prev.user?.telegramId) {
+            trackMetricEvent('diagnostic_b_published', prev.user.telegramId);
+            trackMetricEvent('month_completed', prev.user.telegramId);
+          }
+          return {
+            ...prev,
+            confirmedScores: effectiveScores,
+            route: {
+              ...prev.route,
+              pointBScores: effectiveScores,
+              pointBCompletedAtIso,
+            },
+            notifications: [
+              {
+                id: `notif-ptb-${Date.now()}`,
+                title: 'Итоговая оценка Точки Б опубликована',
+                body: 'Куратор зафиксировала твои финальные оценки за месяц. Посмотри динамику в профиле!',
+                category: 'check',
+                createdAt: formatNowRu(),
+                read: false,
+                targetTab: 'profile',
+              },
+              ...prev.notifications,
+            ],
+          };
+        }
+
+        const prevPriority = prev.route.prioritySkills.join(',');
+        const override: CuratorRouteOverride | undefined =
+          options?.priorityOrder && options.priorityOrder.length === 6
+            ? {
+                updatedAt: formatNowRu(),
+                curatorName: prev.user?.curatorName || 'Куратор',
+                note: 'Маршрут подтверждён куратором по видео Точки А.',
+                priorityOrder: options.priorityOrder,
+                levelOverrides: options.levelOverrides ?? {},
+                diagnosticScores: effectiveScores,
+              }
+            : undefined;
+
+        const updatedRoute = generatePersonalRoute({
+          directionId: prev.onboarding.directionId,
+          primaryGoalId: prev.onboarding.primaryGoalId,
+          primaryGoal: prev.onboarding.primaryGoal ?? prev.onboarding.goal12Weeks,
+          selectedWishes: prev.onboarding.selectedQualities,
+          scores: prev.onboarding.initialScores, // initialScores строго не перезаписывается
+          selectedLevel: prev.onboarding.levelAssessment.selected_level,
+          cycleNumber: prev.route.cycleNumber,
+          startedAt: prev.route.startedAt,
+          currentWeek: prev.route.currentWeek,
+          isPreliminary: false,
+          expertDiagnosticScores: expertScores,
+          curatorDiagnosticScores: effectiveScores,
+          curatorOverride: override,
+          adjustedOnInitialReview: Boolean(
+            override &&
+              (override.priorityOrder.join(',') !== prevPriority ||
+                Object.keys(override.levelOverrides).length > 0)
+          ),
+          adjustmentReasons: options?.adjustmentReasons,
+        });
+
+        if (prev.user?.telegramId) {
+          trackMetricEvent('diagnostic_a_published', prev.user.telegramId, {
+            routeId: `${prev.user.telegramId}:cycle${prev.route.cycleNumber}`,
+          });
+          if (updatedRoute.adjustedOnInitialReview) {
+            trackMetricEvent('route_adjusted_on_initial_review', prev.user.telegramId, {
+              routeId: `${prev.user.telegramId}:cycle${prev.route.cycleNumber}`,
+              priorityChanged: updatedRoute.prioritySkills.join(',') !== prevPriority,
+              levelChanged: Boolean(
+                override && Object.keys(override.levelOverrides).length > 0
+              ),
+              reasons: options?.adjustmentReasons ?? [],
+            });
+          }
+        }
+
+        const isPreLaunch = Boolean(prev.user?.isPreLaunch);
+        return {
+          ...prev,
+          confirmedScores: effectiveScores,
+          route: updatedRoute,
+          notifications: [
+            {
+              id: `notif-pta-${Date.now()}`,
+              title: 'Точка А проверена — маршрут подтверждён',
+              body: isPreLaunch
+                ? `Куратор подтвердила маршрут! Основные уроки откроются ${prev.user?.lessonsStartLabel || '11 января'}.`
+                : 'Куратор подтвердила твой маршрут. Уроки первой недели уже доступны!',
+              category: 'route',
+              createdAt: formatNowRu(),
+              read: false,
+              targetTab: 'route',
+            },
+            ...prev.notifications,
+          ],
+        };
+      });
+    },
+    []
   );
 
   // Действие куратора: корректировка приоритетов, сложности и фактических оценок (Точка А и Точка Б)
@@ -1678,6 +1835,7 @@ export function useClubStore() {
     syncSubmissionFromServer,
     curatorStartReview,
     curatorReviewSubmission,
+    curatorPublishExpertDiagnostic,
     curatorUpdateRoute,
     changeMemberLevel,
     setCurrentWeek,

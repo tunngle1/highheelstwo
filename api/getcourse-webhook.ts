@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
+import { dispatchNotification } from './_notifications.mjs';
 import {
   applyGetCourseEvent,
+  formatRuDateLabel,
   loadSubscriptionStore,
   saveSubscriptionStore,
 } from './_subscriptionStore.mjs';
@@ -86,17 +88,55 @@ export default async function handler(req: VercelReq, res: VercelRes) {
 
   try {
     const store = await loadSubscriptionStore();
-    const { store: nextStore, record } = applyGetCourseEvent(store, payload);
-    await saveSubscriptionStore(nextStore, record);
+    const { store: nextStore, record, duplicate } = applyGetCourseEvent(store, payload);
+    if (!duplicate) {
+      await saveSubscriptionStore(nextStore, record);
+    }
+
+    if (!duplicate && record.telegramId) {
+      const eventKey =
+        readSingle(payload.event_id ?? payload.eventId) ||
+        `${record.lastEvent}:${record.orderId || record.id}:${record.updatedAtIso.slice(0, 10)}`;
+      if (record.lastEvent === 'subscribed') {
+        await dispatchNotification({
+          eventKey: `payment:${eventKey}`,
+          eventType: 'payment_confirmed',
+          telegramId: record.telegramId,
+          context: {
+            accessUntilLabel: formatRuDateLabel(record.accessUntilIso ?? record.paidUntilIso),
+          },
+        }).catch(() => undefined);
+      } else if (record.lastEvent === 'renewed') {
+        await dispatchNotification({
+          eventKey: `renewal:${eventKey}`,
+          eventType: 'renewal_confirmed',
+          telegramId: record.telegramId,
+          context: {
+            accessUntilLabel: formatRuDateLabel(record.accessUntilIso ?? record.paidUntilIso),
+          },
+        }).catch(() => undefined);
+      } else if (record.lastEvent === 'payment_failed') {
+        await dispatchNotification({
+          eventKey: `payfail:${eventKey}`,
+          eventType: 'autocharge_failed',
+          telegramId: record.telegramId,
+        }).catch(() => undefined);
+      }
+    }
 
     res.status(200).json({
       ok: true,
+      duplicate,
       event: record.lastEvent,
       status: record.status,
       telegramId: record.telegramId ?? null,
       gcUserId: record.gcUserId ?? null,
       email: record.email ?? null,
+      paidPeriodStartIso: record.paidPeriodStartIso ?? null,
       paidUntilIso: record.paidUntilIso ?? null,
+      accessUntilIso: record.accessUntilIso ?? null,
+      nextBillingIso: record.nextBillingIso ?? null,
+      autoRenewStatus: record.autoRenewStatus ?? 'unknown',
       linked: Boolean(record.telegramId),
     });
   } catch (err) {

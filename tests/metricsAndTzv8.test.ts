@@ -1,0 +1,363 @@
+import assert from 'node:assert/strict';
+import {
+  addCurator,
+  assertCuratorMemberAccess,
+  assignMemberToCurator,
+  createEmptyAdminStore,
+  listMembersForActor,
+  resolveStaffActor,
+  setStaffRole,
+  upsertLesson,
+  upsertMemberProfile,
+} from '../api/_adminStore.mjs';
+import {
+  computeMean,
+  computeMedian,
+  computeProductMetricsReport,
+  computeUniqueWatchedSeconds,
+  dedupeErrors,
+  formatMetricsReportAsCsv,
+  isLessonWatchCompleted,
+  mergeWatchedIntervals,
+} from '../api/_metricsStore.mjs';
+import {
+  buildNotificationText,
+  createEmptyNotificationStore,
+  recordNotificationEvent,
+} from '../api/_notifications.mjs';
+import {
+  applyGetCourseEvent,
+  applyManualAccessOverride,
+  createEmptyStore,
+  listUnmatchedPayments,
+  resolveEffectiveStatus,
+} from '../api/_subscriptionStore.mjs';
+import { generatePersonalRoute, resolveEffectiveSkillScores } from '../src/engine/routeEngine.ts';
+import {
+  MAX_DIAGNOSTIC_VIDEO_SECONDS,
+  MAX_HOMEWORK_VIDEO_SECONDS,
+} from '../src/utils/videoValidation.ts';
+
+function test(name: string, fn: () => void) {
+  try {
+    fn();
+    console.log(`PASS: ${name}`);
+  } catch (err) {
+    console.error(`FAIL: ${name}`);
+    throw err;
+  }
+}
+
+test('Video validation keeps 120s homework limit and enforces 90s Point A limit', () => {
+  assert.equal(MAX_HOMEWORK_VIDEO_SECONDS, 120);
+  assert.equal(MAX_DIAGNOSTIC_VIDEO_SECONDS, 90);
+});
+
+test('Expert Point A scores replace S for rated skills and NEVER substitute 0 for null', () => {
+  const initial = {
+    technique: 6,
+    musicality: 7,
+    plasticity: 5,
+    strength: 4,
+    expression: 8,
+    improvisation: 5,
+  };
+  const expert = {
+    technique: 2,
+    musicality: null,
+    plasticity: undefined,
+    strength: 3,
+    expression: null,
+    improvisation: null,
+  };
+  const resolved = resolveEffectiveSkillScores(initial, expert);
+  assert.equal(resolved.source, 'expert_point_a');
+  assert.equal(resolved.scores.technique, 2);
+  assert.equal(resolved.scores.strength, 3);
+  // Неоценённые навыки сохраняют initialScores, а НЕ 0
+  assert.equal(resolved.scores.musicality, 7);
+  assert.equal(resolved.scores.plasticity, 5);
+  assert.equal(resolved.scores.expression, 8);
+  assert.equal(resolved.scores.improvisation, 5);
+
+  const route = generatePersonalRoute({
+    directionId: 'artist',
+    scores: initial,
+    expertDiagnosticScores: expert,
+    isPreliminary: false,
+  });
+  assert.equal(route.scoreSource, 'expert_point_a');
+  assert.equal(route.expertDiagnosticScores?.musicality, null);
+  assert.equal(route.curatorDiagnosticScores?.musicality, 7);
+});
+
+test('Subscription 3 dates: gift period active on Feb 20, idempotency, autorenew_disabled, manual grant/revoke', () => {
+  let store = createEmptyStore();
+  const decNow = new Date('2026-12-24T12:00:00+03:00');
+
+  const first = applyGetCourseEvent(
+    store,
+    {
+      event: 'subscribed',
+      event_id: 'evt_100',
+      order_id: 'ORD-100',
+      telegram_id: '501',
+      email: 'anna@club.ru',
+    },
+    decNow
+  );
+  assert.equal(first.duplicate, false);
+  assert.equal(first.record.paidUntilIso?.startsWith('2027-02-11'), true);
+  assert.equal(first.record.accessUntilIso?.startsWith('2027-03-01'), true);
+  assert.equal(first.record.nextBillingIso?.startsWith('2027-03-01'), true);
+  assert.equal(first.record.autoRenewStatus, 'enabled');
+  store = first.store;
+
+  // Подарочный период: 20 февраля доступ ещё активен (не закрывается 11 февраля)
+  assert.equal(resolveEffectiveStatus(first.record, new Date('2027-02-20T12:00:00+03:00')), 'active');
+  // 2 марта после истечения accessUntilIso доступ истекает
+  assert.equal(resolveEffectiveStatus(first.record, new Date('2027-03-02T12:00:00+03:00')), 'expired');
+
+  // Дубликат event_id НЕ продлевает срок повторно
+  const dup = applyGetCourseEvent(
+    store,
+    {
+      event: 'subscribed',
+      event_id: 'evt_100',
+      order_id: 'ORD-100',
+      telegram_id: '501',
+    },
+    decNow
+  );
+  assert.equal(dup.duplicate, true);
+  assert.equal(dup.record.accessUntilIso, first.record.accessUntilIso);
+
+  // Отключение автопродления НЕ забирает уже выданный доступ
+  const cancelAuto = applyGetCourseEvent(
+    store,
+    { event: 'autorenew_disabled', event_id: 'evt_101', telegram_id: '501' },
+    new Date('2027-01-15T12:00:00+03:00')
+  );
+  assert.equal(cancelAuto.record.autoRenewStatus, 'disabled');
+  assert.equal(resolveEffectiveStatus(cancelAuto.record, new Date('2027-02-20T12:00:00+03:00')), 'active');
+  store = cancelAuto.store;
+
+  // Неудачный платёж НИКОГДА не продлевает доступ
+  const failed = applyGetCourseEvent(
+    store,
+    { event: 'payment_failed', event_id: 'evt_102', telegram_id: '501' },
+    new Date('2027-03-01T12:00:00+03:00')
+  );
+  assert.equal(failed.record.accessUntilIso, first.record.accessUntilIso);
+  store = failed.store;
+
+  // Ручной отзыв и ручная выдача доступа (ADM-02)
+  const revoked = applyManualAccessOverride(store, {
+    telegramId: '501',
+    mode: 'revoke',
+    actorId: 'admin_1',
+  });
+  assert.equal(resolveEffectiveStatus(revoked.record, new Date('2027-01-20T12:00:00+03:00')), 'expired');
+
+  const granted = applyManualAccessOverride(revoked.store, {
+    telegramId: '501',
+    mode: 'grant',
+    untilIso: '2027-05-01T23:59:59+03:00',
+    actorId: 'admin_1',
+  });
+  assert.equal(resolveEffectiveStatus(granted.record, new Date('2027-04-15T12:00:00+03:00')), 'active');
+
+  // Несопоставленный платёж виден администратору
+  const unmatched = applyGetCourseEvent(
+    granted.store,
+    { event: 'subscribed', event_id: 'evt_unm', email: 'ghost@club.ru', order_id: 'ORD-999' },
+    decNow
+  );
+  assert.equal(listUnmatchedPayments(unmatched.store).length, 1);
+});
+
+test('RBAC: owner-only setStaffRole, curator sees only assigned members, reassignment revokes old curator immediately', () => {
+  let store = createEmptyAdminStore();
+  const owner = resolveStaffActor(store, { passcode: '999999' });
+  const admin = resolveStaffActor(store, { passcode: '222222' });
+  const curAlina = resolveStaffActor(store, { passcode: '111111' });
+
+  assert.equal(owner?.role, 'owner');
+  assert.equal(admin?.role, 'admin');
+  assert.equal(curAlina?.role, 'curator');
+
+  // Admin НЕ может назначать роли (403)
+  assert.throws(
+    () =>
+      setStaffRole(store, admin!, {
+        telegramId: 'tg_new_admin',
+        name: 'Оля',
+        role: 'admin',
+      }),
+    /Недостаточно прав/
+  );
+
+  // Owner может назначать роли
+  const roleRes = setStaffRole(store, owner!, {
+    telegramId: 'tg_new_admin',
+    name: 'Оля',
+    role: 'admin',
+  });
+  store = roleRes.store;
+  assert.equal(roleRes.entry?.role, 'admin');
+
+  // Добавляем второго куратора и закрепляем участницу за Алиной
+  store = addCurator(store, admin!, { id: 'cur_kate_2', name: 'Катя 2' }).store;
+  store = upsertMemberProfile(store, {
+    telegramId: 'tg_m1',
+    name: 'Марина',
+    supportPreference: 'self_paced',
+    assignedCuratorId: 'cur_alina',
+  }).store;
+
+  assert.equal(listMembersForActor(store, curAlina!).length, 1);
+  assert.equal(assertCuratorMemberAccess(store, curAlina!, 'tg_m1'), true);
+
+  // Перераспределяем Марину к Кате 2 — Алина сразу теряет доступ!
+  store = assignMemberToCurator(store, admin!, {
+    memberTelegramId: 'tg_m1',
+    curatorId: 'cur_kate_2',
+  }).store;
+
+  assert.equal(listMembersForActor(store, curAlina!).length, 0);
+  assert.throws(() => assertCuratorMemberAccess(store, curAlina!, 'tg_m1'), /доступ закрыт/);
+
+  // Редактирование урока (18 комбинаций + бонус)
+  const lessonRes = upsertLesson(store, admin!, {
+    id: 'lesson_technique_1',
+    title: 'Техника шагов (обновлено)',
+    publishStatus: 'published',
+    accessType: 'route',
+  });
+  assert.equal(lessonRes.lesson.title, 'Техника шагов (обновлено)');
+});
+
+test('Metrics engine: unique interval merging, >=90% completion, median hours, error dedupe, 22-metric report & CSV', () => {
+  // Повторный просмотр [0, 30] и [10, 40] + [30, 95] из 100 сек => уникально 95 сек (95% >= 90%)
+  const merged = mergeWatchedIntervals(
+    [
+      [0, 30],
+      [10, 40],
+      [0, 25], // повтор
+      [30, 95],
+      [90, 120], // clamp до 100
+    ],
+    100
+  );
+  assert.deepEqual(merged, [[0, 100]]);
+  assert.equal(computeUniqueWatchedSeconds([[0, 30], [0, 30], [50, 80]], 100), 60);
+  assert.equal(isLessonWatchCompleted(89, 100), false);
+  assert.equal(isLessonWatchCompleted(90, 100), true);
+
+  assert.equal(computeMean([2, 4, 6]), 4);
+  assert.equal(computeMedian([1, 2, 10]), 2);
+  assert.equal(computeMedian([1, 2, 4, 10]), 3);
+
+  const dupedErrors = dedupeErrors([
+    {
+      id: 'e1',
+      eventType: 'action_error',
+      telegramId: 'tg_1',
+      timestampIso: '2027-01-12T10:00:00Z',
+      payload: { action: 'diagnostic_a_submitted', errorCode: 'upload_fail', dedupeKey: 'k1' },
+    },
+    {
+      id: 'e2',
+      eventType: 'action_error',
+      telegramId: 'tg_1',
+      timestampIso: '2027-01-12T10:01:00Z',
+      payload: { action: 'diagnostic_a_submitted', errorCode: 'upload_fail', dedupeKey: 'k1' },
+    },
+  ]);
+  assert.equal(dupedErrors.length, 1);
+
+  const report = computeProductMetricsReport({
+    now: new Date('2027-01-25T12:00:00Z'),
+    subscriptions: [
+      { telegramId: 'tg_1', status: 'active', paidPeriodStartIso: '2027-01-11T00:00:00Z' },
+    ],
+    members: [{ telegramId: 'tg_1', name: 'Анна', assignedCuratorId: 'cur_alina' }],
+    curators: [{ id: 'cur_alina', name: 'Алина' }],
+    submissions: [
+      {
+        id: 's1',
+        memberTelegramId: 'tg_1',
+        type: 'diagnostic',
+        status: 'approved',
+        submittedAt: '2027-01-12T10:00:00Z',
+        reviewedAt: '2027-01-12T16:00:00Z',
+      },
+    ],
+    surveys: [
+      {
+        id: 'sv1',
+        telegramId: 'tg_1',
+        weekNumber: 1,
+        clarity: 5,
+        usefulness: 4,
+        difficulty: 'just_right',
+        support: 'just_right',
+        createdAtIso: '2027-01-18T12:00:00Z',
+      },
+    ],
+    events: [
+      { id: '1', eventType: 'first_login', telegramId: 'tg_1', timestampIso: '2027-01-11T09:00:00Z' },
+      { id: '2', eventType: 'onboarding_started', telegramId: 'tg_1', timestampIso: '2027-01-11T09:05:00Z' },
+      { id: '3', eventType: 'onboarding_step_viewed', telegramId: 'tg_1', timestampIso: '2027-01-11T09:06:00Z', payload: { step: 1 } },
+      { id: '4', eventType: 'onboarding_step_completed', telegramId: 'tg_1', timestampIso: '2027-01-11T09:07:00Z', payload: { step: 1 } },
+      { id: '5', eventType: 'onboarding_completed', telegramId: 'tg_1', timestampIso: '2027-01-11T09:15:00Z' },
+      { id: '6', eventType: 'lesson_video_started', telegramId: 'tg_1', timestampIso: '2027-01-13T10:00:00Z', payload: { lessonId: 'lesson_technique_1', durationSec: 100, sessionId: 's1' } },
+      { id: '7', eventType: 'lesson_video_segment', telegramId: 'tg_1', timestampIso: '2027-01-13T10:01:00Z', payload: { lessonId: 'lesson_technique_1', startSec: 0, endSec: 95, durationSec: 100, sessionId: 's1' } },
+      { id: '8', eventType: 'lesson_video_started', telegramId: 'tg_1', timestampIso: '2027-01-14T10:00:00Z', payload: { lessonId: 'lesson_technique_1', durationSec: 100, sessionId: 's2' } },
+      { id: '9', eventType: 'lesson_marked_done', telegramId: 'tg_1', timestampIso: '2027-01-14T10:05:00Z', payload: { lessonId: 'lesson_technique_1' } },
+      { id: '10', eventType: 'diagnostic_a_published', telegramId: 'tg_1', timestampIso: '2027-01-12T16:00:00Z', payload: { routeId: 'r1' } },
+      { id: '11', eventType: 'route_adjusted_on_initial_review', telegramId: 'tg_1', timestampIso: '2027-01-12T16:00:00Z', payload: { routeId: 'r1', priorityChanged: true, reasons: ['video_evidence'] } },
+      ...dupedErrors,
+    ],
+  });
+
+  assert.equal(report.block1Activation.m1FirstWeekActivationPct, 100);
+  assert.equal(report.block2ActivityContent.m10AvgWatchCompletionPct, 95);
+  assert.equal(report.block2ActivityContent.m11FinishedWatch90Pct, 100);
+  assert.equal(report.block2ActivityContent.m13RepeatViewsPct, 100);
+  assert.equal(report.block3ResultMethodology.m17RouteAdjustmentPct, 100);
+  assert.equal(report.block4CuratorSupport.m20FirstResponseMedianHours, 6);
+  assert.equal(report.block5ProductQuality.m22UniqueErrorsCount, 1);
+
+  const csv = formatMetricsReportAsCsv(report);
+  assert.equal(csv.startsWith('\uFEFF'), true);
+  assert.equal(csv.includes('Активация в первую неделю'), true);
+});
+
+test('Notification deduplication & early Jan 11 non-invitation rule', () => {
+  const earlyText = buildNotificationText('route_confirmed', {
+    now: new Date('2027-01-06T12:00:00+03:00'),
+    learningStartDate: '2027-01-11',
+  });
+  assert.equal(earlyText.includes('11 января'), true);
+
+  let store = createEmptyNotificationStore();
+  const first = recordNotificationEvent(store, {
+    eventKey: 'route_confirmed:tg_1:2027-01-06',
+    eventType: 'route_confirmed',
+    telegramId: 'tg_1',
+    text: earlyText,
+  });
+  assert.equal(first.deduplicated, false);
+  store = first.store;
+
+  const second = recordNotificationEvent(store, {
+    eventKey: 'route_confirmed:tg_1:2027-01-06',
+    eventType: 'route_confirmed',
+    telegramId: 'tg_1',
+    text: earlyText,
+  });
+  assert.equal(second.deduplicated, true);
+});
+
+console.log('ALL TZ v7 ADDENDUM & 22-METRIC TESTS PASSED');

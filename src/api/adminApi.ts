@@ -1,0 +1,265 @@
+import type {
+  AdminLessonEntry,
+  AdminMemberRecord,
+  CuratorEntry,
+  CuratorWorkloadRow,
+  StaffActor,
+  StaffRole,
+  StaffRosterEntry,
+} from '../../api/_adminStore.d.ts';
+import type { UnmatchedPaymentRecord } from '../../api/_subscriptionStore.d.ts';
+
+export interface StaffMemberWithSub extends AdminMemberRecord {
+  subscription: {
+    status: string;
+    paidPeriodStartIso: string | null;
+    paidUntilIso: string | null;
+    accessUntilIso: string | null;
+    nextBillingIso: string | null;
+    autoRenewStatus: 'enabled' | 'disabled' | 'unknown';
+    manualAccessOverride: {
+      mode: 'grant' | 'revoke';
+      untilIso: string | null;
+      updatedBy: string;
+      updatedAtIso: string;
+      note?: string;
+    } | null;
+  } | null;
+}
+
+export interface AdminOverviewResponse {
+  ok: boolean;
+  actor?: StaffActor;
+  members: StaffMemberWithSub[];
+  curators: CuratorEntry[];
+  workload: CuratorWorkloadRow[];
+  staff: StaffRosterEntry[];
+  lessons: AdminLessonEntry[];
+  unmatchedPayments: UnmatchedPaymentRecord[];
+  error?: string;
+}
+
+function authHeaders(passcode: string, staffId?: string): Record<string, string> {
+  return {
+    'Content-Type': 'application/json',
+    'x-staff-code': passcode,
+    ...(staffId ? { 'x-staff-id': staffId } : {}),
+  };
+}
+
+export async function staffLoginApi(
+  passcode: string,
+  staffTelegramId?: string
+): Promise<{ ok: boolean; actor?: StaffActor; error?: string }> {
+  try {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: authHeaders(passcode, staffTelegramId),
+      body: JSON.stringify({ action: 'auth', passcode, staffTelegramId }),
+    });
+    const data = (await res.json()) as { ok?: boolean; actor?: StaffActor; error?: string };
+    if (!res.ok || !data.ok || !data.actor) {
+      return { ok: false, error: data.error || 'Неверный код доступа.' };
+    }
+    return { ok: true, actor: data.actor };
+  } catch {
+    return { ok: false, error: 'Сервер авторизации недоступен.' };
+  }
+}
+
+export async function fetchAdminOverviewApi(
+  passcode: string,
+  staffId?: string,
+  searchQuery?: string
+): Promise<AdminOverviewResponse> {
+  try {
+    const q = searchQuery ? `&q=${encodeURIComponent(searchQuery)}` : '';
+    const res = await fetch(`/api/admin?resource=overview${q}`, {
+      headers: authHeaders(passcode, staffId),
+    });
+    const data = (await res.json()) as AdminOverviewResponse;
+    if (!res.ok || !data.ok) {
+      return {
+        ok: false,
+        members: [],
+        curators: [],
+        workload: [],
+        staff: [],
+        lessons: [],
+        unmatchedPayments: [],
+        error: data.error || 'Ошибка загрузки панели.',
+      };
+    }
+    return data;
+  } catch {
+    return {
+      ok: false,
+      members: [],
+      curators: [],
+      workload: [],
+      staff: [],
+      lessons: [],
+      unmatchedPayments: [],
+      error: 'Сервер недоступен.',
+    };
+  }
+}
+
+export async function fetchPublishedLessonsApi(): Promise<AdminLessonEntry[]> {
+  try {
+    const res = await fetch('/api/admin?resource=lessons');
+    if (!res.ok) return [];
+    const data = (await res.json()) as { ok?: boolean; lessons?: AdminLessonEntry[] };
+    return data.ok && Array.isArray(data.lessons) ? data.lessons : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function syncMemberProfileApi(payload: {
+  telegramId: string;
+  name?: string;
+  username?: string;
+  email?: string;
+  goalLabel?: string;
+  directionId?: string;
+  supportPreference?: 'support' | 'self_paced';
+  pointAStatus?: string;
+  pointBStatus?: string;
+  routeStatus?: string;
+  routeSummary?: string;
+  initialScores?: Record<string, number>;
+}): Promise<void> {
+  if (typeof fetch === 'undefined') return;
+  try {
+    await fetch('/api/admin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'upsert_member', ...payload }),
+    });
+  } catch {
+    // Non-fatal offline sync
+  }
+}
+
+export async function grantOrRevokeManualAccessApi(
+  passcode: string,
+  params: { memberTelegramId: string; mode: 'grant' | 'revoke'; untilIso?: string; note?: string }
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: authHeaders(passcode),
+      body: JSON.stringify({ action: 'manual_access', ...params }),
+    });
+    const data = (await res.json()) as { ok?: boolean; error?: string };
+    return res.ok && data.ok ? { ok: true } : { ok: false, error: data.error || 'Ошибка доступа.' };
+  } catch {
+    return { ok: false, error: 'Сервер недоступен.' };
+  }
+}
+
+export async function addCuratorApi(
+  passcode: string,
+  params: { name: string; telegramId?: string; telegramChatLink?: string }
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: authHeaders(passcode),
+      body: JSON.stringify({ action: 'add_curator', ...params }),
+    });
+    const data = (await res.json()) as { ok?: boolean; error?: string };
+    return res.ok && data.ok
+      ? { ok: true }
+      : { ok: false, error: data.error || 'Не удалось добавить куратора.' };
+  } catch {
+    return { ok: false, error: 'Сервер недоступен.' };
+  }
+}
+
+export async function assignCuratorApi(
+  passcode: string,
+  params: { memberTelegramId: string; curatorId: string; curatorChatLink?: string }
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: authHeaders(passcode),
+      body: JSON.stringify({ action: 'assign_curator', ...params }),
+    });
+    const data = (await res.json()) as { ok?: boolean; error?: string };
+    return res.ok && data.ok
+      ? { ok: true }
+      : { ok: false, error: data.error || 'Не удалось перераспределить участницу.' };
+  } catch {
+    return { ok: false, error: 'Сервер недоступен.' };
+  }
+}
+
+export async function upsertLessonApi(
+  passcode: string,
+  lesson: Partial<AdminLessonEntry> & { id: string }
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: authHeaders(passcode),
+      body: JSON.stringify({ action: 'upsert_lesson', ...lesson }),
+    });
+    const data = (await res.json()) as { ok?: boolean; error?: string };
+    return res.ok && data.ok
+      ? { ok: true }
+      : { ok: false, error: data.error || 'Не удалось сохранить урок.' };
+  } catch {
+    return { ok: false, error: 'Сервер недоступен.' };
+  }
+}
+
+export async function setStaffRoleApi(
+  passcode: string,
+  params: {
+    telegramId: string;
+    name: string;
+    username?: string;
+    role: StaffRole;
+    curatorChatLink?: string;
+  }
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: authHeaders(passcode),
+      body: JSON.stringify({ action: 'set_staff_role', ...params }),
+    });
+    const data = (await res.json()) as { ok?: boolean; error?: string };
+    return res.ok && data.ok
+      ? { ok: true }
+      : { ok: false, error: data.error || 'Недостаточно прав (доступно только владельцу).' };
+  } catch {
+    return { ok: false, error: 'Сервер недоступен.' };
+  }
+}
+
+export async function publishDiagnosticApi(
+  passcode: string,
+  params: {
+    memberTelegramId: string;
+    checkpoint: 'point_a' | 'point_b';
+    expertScores: Record<string, number | null>;
+  }
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: authHeaders(passcode),
+      body: JSON.stringify({ action: 'publish_diagnostic', ...params }),
+    });
+    const data = (await res.json()) as { ok?: boolean; error?: string };
+    return res.ok && data.ok
+      ? { ok: true }
+      : { ok: false, error: data.error || 'Не удалось опубликовать результат.' };
+  } catch {
+    return { ok: false, error: 'Сервер недоступен.' };
+  }
+}

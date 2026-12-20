@@ -4,8 +4,14 @@ export interface ServerSubscriptionState {
   enforced: boolean;
   verified: boolean;
   subscriptionStatus: SubscriptionStatus;
+  paidPeriodStartIso?: string | null;
   paidUntilIso: string | null;
   paidUntilLabel: string;
+  accessUntilIso?: string | null;
+  accessUntilLabel?: string | null;
+  nextBillingIso?: string | null;
+  nextBillingLabel?: string | null;
+  autoRenewStatus?: 'enabled' | 'disabled' | 'unknown';
   graceUntilIso: string | null;
   graceUntilLabel: string | null;
   email: string | null;

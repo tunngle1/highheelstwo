@@ -61,23 +61,35 @@ function buildSubscriptionResponse(params: {
   const exposedStatus =
     !enforced && effectiveStatus === 'none' ? 'active' : effectiveStatus;
 
+  const accessUntilIso = record?.accessUntilIso ?? record?.paidUntilIso ?? (enforced ? null : cohort.accessUntilIso);
+  const paidUntilIso = record?.paidUntilIso ?? (enforced ? null : cohort.paidPeriodEndIso);
+  const paidPeriodStartIso = record?.paidPeriodStartIso ?? cohort.paidPeriodStartIso;
+  const nextBillingIso = record?.nextBillingIso ?? (enforced ? null : cohort.nextBillingIso);
+
   const paidUntilLabel =
     exposedStatus === 'expired'
-      ? record?.paidUntilIso
-        ? `Истекла ${formatRuDateLabel(record.paidUntilIso)}`
+      ? paidUntilIso
+        ? `Истекла ${formatRuDateLabel(paidUntilIso)}`
         : 'Подписка не активна'
-      : record?.paidUntilIso
-        ? formatRuDateLabel(record.paidUntilIso)
+      : accessUntilIso
+        ? formatRuDateLabel(accessUntilIso)
         : !enforced
-          ? '11 февраля 2027'
+          ? '1 марта 2027'
           : 'Доступ ограничен';
 
   return {
     enforced,
     verified,
     subscriptionStatus: exposedStatus,
-    paidUntilIso: record?.paidUntilIso ?? null,
+    paidPeriodStartIso,
+    paidUntilIso,
     paidUntilLabel,
+    accessUntilIso,
+    accessUntilLabel: accessUntilIso ? formatRuDateLabel(accessUntilIso) : null,
+    nextBillingIso,
+    nextBillingLabel: nextBillingIso ? formatRuDateLabel(nextBillingIso) : null,
+    autoRenewStatus: record?.autoRenewStatus ?? 'unknown',
+    manualAccessOverride: record?.manualAccessOverride ?? null,
     graceUntilIso: record?.graceUntilIso ?? null,
     graceUntilLabel: record?.graceUntilIso ? formatRuDateLabel(record.graceUntilIso) : null,
     email: record?.email ?? null,
@@ -91,6 +103,9 @@ function buildSubscriptionResponse(params: {
     lessonsStartDate: cohort.lessonsStartDate,
     lessonsStartIso: cohort.lessonsStartIso,
     lessonsStartLabel: cohort.lessonsStartLabel,
+    paidPeriodEndDate: cohort.paidPeriodEndDate,
+    accessUntilDate: cohort.accessUntilDate,
+    nextBillingDate: cohort.nextBillingDate,
     billingStartDate: cohort.billingStartDate,
     billingStartLabel: cohort.billingStartLabel,
     cohortStartDate: cohort.cohortStartDate,

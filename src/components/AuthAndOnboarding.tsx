@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Calendar, Clock, ExternalLink, Lock, Mail, RefreshCw, Sparkles } from 'lucide-react';
 import { uploadVideoToKinescope } from '../api/videoUploadApi';
 import { evaluateLevelOnServer, saveMemberAssessmentOnServer } from '../api/levelApi';
+import { syncMemberProfileApi } from '../api/adminApi';
+import { trackMetricEvent } from '../api/metricsApi';
 import { openExternalCheckout } from '../api/subscriptionApi';
 import {
   CLUB_GOALS,
@@ -26,6 +28,7 @@ import {
   LevelChangeHistoryEntry,
   SkillId,
   SubscriptionStatus,
+  SupportPreference,
   TelegramUserProfile,
 } from '../types/club';
 import { DirectionLiquidStep } from './DirectionLiquidStep';
@@ -35,6 +38,7 @@ import { IntroWelcomeStep } from './onboarding/IntroWelcomeStep';
 import { QualitiesFeelingsStep } from './onboarding/QualitiesFeelingsStep';
 import { RouteResultStep } from './onboarding/RouteResultStep';
 import { SkillsOrganicStep } from './onboarding/SkillsOrganicStep';
+import { SupportPreferenceStep } from './onboarding/SupportPreferenceStep';
 import { WelcomeOrganicStep } from './onboarding/WelcomeOrganicStep';
 import { SketchStar, SketchUnderline } from './Y2KDoodles';
 import {
@@ -42,7 +46,10 @@ import {
   hapticNotification,
   hapticSelection,
 } from '../utils/haptics';
-import { validateVideoFileDuration } from '../utils/videoValidation';
+import {
+  MAX_DIAGNOSTIC_VIDEO_SECONDS,
+  validateVideoFileDuration,
+} from '../utils/videoValidation';
 
 interface TelegramEntryProps {
   onLoginExisting: () => void;
@@ -717,6 +724,7 @@ export interface OnboardingCompletionPayload {
   primaryGoal: string;
   selectedGoals: string[];
   selectedQualities?: string[];
+  supportPreference?: SupportPreference;
   initialScores: Record<SkillId, number>;
   selectedLevel: DifficultyLevel;
   levelAssessment?: DancerLevelAssessment;
@@ -769,6 +777,7 @@ interface OnboardingDraft {
   selectedGoalIds: string[];
   primaryGoalId: string | null;
   selectedWishes: string[];
+  supportPreference?: SupportPreference | null;
   draftScores: Record<SkillId, number | null>;
 }
 
@@ -857,6 +866,27 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   const [selectedWishes, setSelectedWishes] = useState<string[]>(
     () => initialDraft?.selectedWishes ?? []
   );
+  const [supportPreference, setSupportPreference] = useState<SupportPreference | null>(
+    () => initialDraft?.supportPreference ?? null
+  );
+  const onboardingStartedRef = useRef(false);
+  const maxStepViewedRef = useRef<Set<number>>(new Set());
+
+  useEffect(() => {
+    if (!onboardingStartedRef.current) {
+      onboardingStartedRef.current = true;
+      trackMetricEvent('onboarding_started', user.telegramId);
+    }
+    if (!maxStepViewedRef.current.has(step)) {
+      maxStepViewedRef.current.add(step);
+      trackMetricEvent('onboarding_step_viewed', user.telegramId, { step });
+    }
+  }, [step, user.telegramId]);
+
+  const advanceStep = (completedStep: number, nextStep: number) => {
+    trackMetricEvent('onboarding_step_completed', user.telegramId, { step: completedStep });
+    setStep(nextStep);
+  };
 
   // По умолчанию все 6 навыков не оценены (null) — ноль валидный ответ, автопроставление запрещено (ONB-08)
   const [draftScores, setDraftScores] = useState<Record<SkillId, number | null>>(
@@ -884,6 +914,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       selectedGoalIds,
       primaryGoalId,
       selectedWishes,
+      supportPreference,
       draftScores,
     };
     try {
@@ -901,6 +932,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     selectedGoalIds,
     primaryGoalId,
     selectedWishes,
+    supportPreference,
     draftScores,
   ]);
 
@@ -1076,7 +1108,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       const serverEval = await evaluateLevelOnServer(inputs);
       setEvaluation(serverEval);
       hapticNotification('success');
-      setStep(7);
+      advanceStep(6, 7);
     } catch {
       const localEval = evaluateDancerLevel(inputs);
       if (!localEval.valid) {
@@ -1087,7 +1119,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       }
       setEvaluation(localEval);
       hapticNotification('success');
-      setStep(7);
+      advanceStep(6, 7);
     } finally {
       setEvaluatingLevel(false);
     }
@@ -1098,7 +1130,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     if (!file) return;
     setVideoError(null);
     setVideoUploadError(null);
-    const check = await validateVideoFileDuration(file);
+    const check = await validateVideoFileDuration(file, MAX_DIAGNOSTIC_VIDEO_SECONDS);
     if (!check.valid) {
       hapticNotification('warning');
       setVideoError(check.error || 'Видео превышает допустимую длительность.');
@@ -1135,6 +1167,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       primaryGoal: resolvedPrimaryGoal.label,
       selectedGoals: goalLabels.length ? goalLabels : [resolvedPrimaryGoal.label],
       selectedQualities: wishLabels,
+      supportPreference: supportPreference ?? undefined,
       initialScores: completeNumericScores,
       selectedLevel: evalObj.calculated_level,
       levelAssessment: serverAssessment,
@@ -1157,6 +1190,24 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     }
 
     setOnboardingPersisted(true);
+    trackMetricEvent('onboarding_completed', user.telegramId, {
+      supportPreference: payload.supportPreference,
+    });
+    trackMetricEvent('preliminary_route_created', user.telegramId, {
+      primaryGoalId: payload.primaryGoalId,
+      directionId: payload.directionId,
+    });
+    void syncMemberProfileApi({
+      telegramId: user.telegramId,
+      name: payload.memberName || user.firstName,
+      username: user.username,
+      email: user.email,
+      goalLabel: payload.primaryGoal,
+      directionId: payload.directionId,
+      supportPreference: payload.supportPreference,
+      routeStatus: 'preliminary_demo',
+      initialScores: payload.initialScores,
+    });
     saveMemberAssessmentOnServer({
       telegramId: user.telegramId,
       displayName: payload.memberName || user.firstName,
@@ -1228,6 +1279,10 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       setUploadingIntroVideo(false);
       if (!uploadRes.ok) {
         hapticNotification('warning');
+        trackMetricEvent('action_error', user.telegramId, {
+          action: 'diagnostic_a_submitted',
+          errorCode: 'kinescope_upload_failed',
+        });
         setVideoUploadError(uploadRes.error || 'Не удалось загрузить видео в Kinescope.');
         return;
       }
@@ -1252,7 +1307,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     }
   };
 
-  // ЭКРАН 1 (1/8): «БУДЕМ РАСТИ ВМЕСТЕ?»
+  // ЭКРАН 1 (1/9): «БУДЕМ РАСТИ ВМЕСТЕ?»
   if (step === 1) {
     return (
       <IntroWelcomeStep
@@ -1261,13 +1316,13 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         onCancel={onCancel}
         onStart={() => {
           hapticImpact('medium');
-          setStep(2);
+          advanceStep(1, 2);
         }}
       />
     );
   }
 
-  // ЭКРАН 2 (2/8): «ДАВАЙ ЗНАКОМИТЬСЯ!» (Имя + 4 статуса)
+  // ЭКРАН 2 (2/9): «ДАВАЙ ЗНАКОМИТЬСЯ!» (Имя + 4 статуса)
   if (step === 2) {
     return (
       <WelcomeOrganicStep
@@ -1283,18 +1338,18 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         onCancel={onCancel}
         onNext={() => {
           hapticImpact('medium');
-          setStep(3);
+          advanceStep(2, 3);
         }}
       />
     );
   }
 
-  // ЭКРАН 3 (3/8): «КЕМ ТЫ ХОЧЕШЬ СТАТЬ В ТАНЦАХ?» (5 направлений, до 2)
+  // ЭКРАН 3 (3/9): «КЕМ ТЫ ХОЧЕШЬ СТАТЬ В ТАНЦАХ?» (5 направлений, до 2)
   if (step === 3) {
     return (
       <DirectionLiquidStep
         selectedDirections={selectedDirections}
-        stepIndexLabel="3/8"
+        stepIndexLabel="3/9"
         canCancel={canCancel}
         onToggleDirection={handleToggleDirection}
         onMakePrimary={handleMakePrimaryDirection}
@@ -1304,14 +1359,14 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         }}
         onNext={() => {
           hapticImpact('medium');
-          setStep(4);
+          advanceStep(3, 4);
         }}
         onCancel={onCancel}
       />
     );
   }
 
-  // ЭКРАН 4 (4/8): «К ЧЕМУ БУДЕМ ИДТИ?» (9 целей, до 3 + основная)
+  // ЭКРАН 4 (4/9): «К ЧЕМУ БУДЕМ ИДТИ?» (9 целей, до 3 + основная)
   if (step === 4) {
     return (
       <GoalsOrganicStep
@@ -1319,7 +1374,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         primaryGoalId={primaryGoalId}
         selectedDirections={selectedDirections}
         directionTitle={directionTitle}
-        stepIndexLabel="4/8"
+        stepIndexLabel="4/9"
         canCancel={canCancel}
         onToggleGoal={handleToggleGoal}
         onMakePrimaryGoal={handleMakePrimaryGoal}
@@ -1329,19 +1384,19 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         }}
         onNext={() => {
           hapticImpact('medium');
-          setStep(5);
+          advanceStep(4, 5);
         }}
         onCancel={onCancel}
       />
     );
   }
 
-  // ЭКРАН 5 (5/8): «ЧТО ХОЧЕТСЯ ПРОКАЧАТЬ В СВОЁМ ТАНЦЕ?» (11 пожеланий, до 3)
+  // ЭКРАН 5 (5/9): «ЧТО ХОЧЕТСЯ ПРОКАЧАТЬ В СВОЁМ ТАНЦЕ?» (11 пожеланий, до 3)
   if (step === 5) {
     return (
       <QualitiesFeelingsStep
         selectedWishes={selectedWishes}
-        stepIndexLabel="5/8"
+        stepIndexLabel="5/9"
         canCancel={canCancel}
         onToggleWish={handleToggleWish}
         onBack={() => {
@@ -1350,14 +1405,14 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         }}
         onNext={() => {
           hapticImpact('medium');
-          setStep(6);
+          advanceStep(5, 6);
         }}
         onCancel={onCancel}
       />
     );
   }
 
-  // ЭКРАН 6 (6/8): «А ТЕПЕРЬ ОПРЕДЕЛИМ ТВОЮ ТЕКУЩУЮ ТОЧКУ» (6 шкал 0–10)
+  // ЭКРАН 6 (6/9): «А ТЕПЕРЬ ОПРЕДЕЛИМ ТВОЮ ТЕКУЩУЮ ТОЧКУ» (6 шкал 0–10)
   if (step === 6) {
     return (
       <SkillsOrganicStep
@@ -1367,7 +1422,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         allSixRated={allSixRated}
         evaluatingLevel={evaluatingLevel}
         evalError={evalError}
-        stepIndexLabel="6/8"
+        stepIndexLabel="6/9"
         canCancel={canCancel}
         onRateSkill={handleRateSkill}
         onApplyOverride={
@@ -1388,8 +1443,33 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     );
   }
 
-  // ЭКРАН 7 (7/8): «ТВОЙ МАРШРУТ ГОТОВ!» (Единый экран результата до отправки видео)
+  // ЭКРАН 7 (7/9): «КАК ТЕБЕ КОМФОРТНЕЕ ДВИГАТЬСЯ К СВОЕЙ ЦЕЛИ?» (ONB-16)
   if (step === 7) {
+    return (
+      <SupportPreferenceStep
+        value={supportPreference}
+        stepIndexLabel="7/9"
+        canCancel={canCancel}
+        onChange={(pref) => {
+          hapticSelection();
+          setSupportPreference(pref);
+        }}
+        onBack={() => {
+          hapticImpact('light');
+          setStep(6);
+        }}
+        onNext={() => {
+          if (!supportPreference) return;
+          hapticImpact('medium');
+          advanceStep(7, 8);
+        }}
+        onCancel={onCancel}
+      />
+    );
+  }
+
+  // ЭКРАН 8 (8/9): «ТВОЙ МАРШРУТ ГОТОВ!» (Единый экран результата до отправки видео)
+  if (step === 8) {
     const secondaryTitle = secondaryDirectionId
       ? DIRECTIONS.find((d) => d.id === secondaryDirectionId)?.title
       : undefined;
@@ -1401,28 +1481,29 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         secondaryDirectionTitle={secondaryTitle}
         primaryGoalLabel={resolvedPrimaryGoal.label}
         previewRoute={previewRoute}
-        stepIndexLabel="7/8"
+        stepIndexLabel="8/9"
         canCancel={canCancel}
         onFixPointA={() => {
           hapticImpact('medium');
           persistOnboardingNow();
-          setStep(8);
+          advanceStep(8, 9);
         }}
         onDeferToClub={() => {
           hapticNotification('success');
           persistOnboardingNow();
+          trackMetricEvent('onboarding_step_completed', user.telegramId, { step: 8 });
           exitWizardToClub();
         }}
         onBack={() => {
           hapticImpact('light');
-          setStep(6);
+          setStep(7);
         }}
         onCancel={onCancel}
       />
     );
   }
 
-  // ЭКРАН 8 (8/8): «ДАВАЙ ЗАФИКСИРУЕМ ТВОЮ ТОЧКУ А»
+  // ЭКРАН 9 (9/9): «ДАВАЙ ЗАФИКСИРУЕМ ТВОЮ ТОЧКУ А» (до 1,5 мин / 90 сек)
   return (
     <DiagnosticVideoOrganicStep
       curatorName={user.curatorName}
@@ -1437,7 +1518,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       videoLink={videoLink}
       videoComment={videoComment}
       submitted={videoSubmitted}
-      stepIndexLabel="8/8"
+      stepIndexLabel="9/9"
       canCancel={canCancel}
       onFileChange={handleFileChange}
       onChangeVideoLink={(val) => {
@@ -1449,6 +1530,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       onFallbackLocalSubmit={() => void handleVideoSubmitOnStep8(true)}
       onFinishToRoute={() => {
         hapticImpact('medium');
+        trackMetricEvent('onboarding_step_completed', user.telegramId, { step: 9 });
         exitWizardToClub();
       }}
       onSkipToRoute={() => {
@@ -1457,7 +1539,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       }}
       onBack={() => {
         hapticImpact('light');
-        setStep(7);
+        setStep(8);
       }}
       onCancel={onCancel}
     />

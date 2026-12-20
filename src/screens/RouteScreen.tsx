@@ -11,12 +11,17 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { uploadVideoToKinescope } from '../api/videoUploadApi';
+import { submitWeeklySurvey } from '../api/metricsApi';
 import { PrintStar, StickerPill, WeekCardSwooshStar } from '../components/EditorialAccents';
 import { getStatusLabel } from '../components/LessonDetailModal';
 import { LESSON_MAP, SKILL_MAP } from '../data/lessons';
 import { getBaseStarterLessons } from '../engine/routeEngine';
 import { MemberState, SkillId } from '../types/club';
-import { validateVideoFileDuration } from '../utils/videoValidation';
+import {
+  MAX_DIAGNOSTIC_VIDEO_SECONDS,
+  MAX_HOMEWORK_VIDEO_SECONDS,
+  validateVideoFileDuration,
+} from '../utils/videoValidation';
 
 interface RouteScreenProps {
   state: MemberState;
@@ -69,6 +74,13 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   const [diagExpanded, setDiagExpanded] = useState<boolean>(
     () => submissions.some((s) => s.type === 'diagnostic' && s.status === 'more_video_needed')
   );
+  const [diagReqOpen, setDiagReqOpen] = useState(false);
+  const [surveyDismissed, setSurveyDismissed] = useState(false);
+  const [surveySent, setSurveySent] = useState(false);
+  const [surveyClarity, setSurveyClarity] = useState(5);
+  const [surveyUsefulness, setSurveyUsefulness] = useState(5);
+  const [surveyDifficulty, setSurveyDifficulty] = useState<'too_easy' | 'just_right' | 'too_hard'>('just_right');
+  const [surveySupport, setSurveySupport] = useState<'not_enough' | 'just_right' | 'too_much'>('just_right');
 
   const baseStarterLessons = getBaseStarterLessons();
 
@@ -633,14 +645,48 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                           ? `Контрольное задание · Неделя ${weekPlan.weekNumber}`
                           : 'Стартовая диагностика · Точка А'}
                       </p>
-                      <span className="text-[11px] font-bold text-[#E91E78]">До 120 сек</span>
+                      <span className="text-[11px] font-bold text-[#E91E78]">
+                        {diagMode === 'diagnostic' ? 'До 1,5 мин (90 сек)' : 'До 120 сек'}
+                      </span>
                     </div>
+
+                    {diagMode === 'diagnostic' && (
+                      <div className="space-y-1.5">
+                        <p className="text-[11px] font-semibold text-[#6F686C]">
+                          Пожалуйста, ознакомься с требованиями к видео перед загрузкой
+                        </p>
+                        <div className="overflow-hidden rounded-xl border border-[#EAE3E6] bg-white">
+                          <button
+                            type="button"
+                            onClick={() => setDiagReqOpen((open) => !open)}
+                            aria-expanded={diagReqOpen}
+                            className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-extrabold text-[#111111]"
+                          >
+                            <span>Требования к видео</span>
+                            <ChevronDown
+                              className={`h-3.5 w-3.5 text-[#E91E78] transition-transform ${
+                                diagReqOpen ? 'rotate-180' : ''
+                              }`}
+                            />
+                          </button>
+                          {diagReqOpen && (
+                            <p className="border-t border-[#EAE3E6] px-3 py-2.5 text-xs leading-relaxed text-[#3E393C]">
+                              Пришли видео до 1,5 минут, в котором ты покажешь себя и в хореографии,
+                              и в импровизации. Так мы сможем лучше понять, где ты сейчас в танце и
+                              над чем нам предстоит поработать вместе.
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    )}
 
                     <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#111111]/30 bg-white px-4 py-3.5 text-center transition-colors hover:border-[#E91E78]">
                       <Upload className="h-4 w-4 text-[#E91E78]" />
                       <span className="mt-1 text-xs font-bold text-[#111111]">
                         {diagFileName
                           ? `${diagFileName}${diagDurationLabel ? ` (${diagDurationLabel})` : ''}`
+                          : diagMode === 'diagnostic'
+                          ? 'Выбрать видеофайл (до 1,5 мин / 90 сек)'
                           : 'Выбрать видеофайл (до 90–120 сек)'}
                       </span>
                       <input
@@ -651,9 +697,13 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                           if (!file) return;
                           setDiagVideoError(null);
                           setDiagUploadError(null);
-                          const check = await validateVideoFileDuration(file);
+                          const maxSec =
+                            diagMode === 'diagnostic'
+                              ? MAX_DIAGNOSTIC_VIDEO_SECONDS
+                              : MAX_HOMEWORK_VIDEO_SECONDS;
+                          const check = await validateVideoFileDuration(file, maxSec);
                           if (!check.valid) {
-                            setDiagVideoError(check.error || 'Видео длиннее 120 секунд.');
+                            setDiagVideoError(check.error || `Видео длиннее ${maxSec} секунд.`);
                             setDiagFile(null);
                             setDiagFileName('');
                             setDiagDurationLabel(undefined);
@@ -742,6 +792,113 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
           )}
         </AnimatePresence>
       </section>
+
+      {/* 5. COMPACT WEEKLY FEEDBACK SURVEY (Метрика 21) */}
+      {!surveyDismissed && (
+        <section className="rounded-[18px] border border-[#E2DADD] bg-white p-4">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h3 className="text-xs font-extrabold text-[#111111] uppercase">
+                Еженедельная обратная связь · Неделя {currentWeekNum}
+              </h3>
+              <p className="mt-0.5 text-[11px] text-[#6F686C]">
+                30 секунд, чтобы делать клуб ещё удобнее
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSurveyDismissed(true)}
+              className="text-[11px] font-bold text-[#6F686C] hover:text-[#111111]"
+            >
+              Скрыть
+            </button>
+          </div>
+
+          {surveySent ? (
+            <p className="mt-3 rounded-xl bg-[#DDF868]/45 px-3 py-2 text-xs font-bold text-[#111111]">
+              Спасибо! Твой ответ сохранён и учтён в аналитике клуба.
+            </p>
+          ) : (
+            <div className="mt-3 space-y-2.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-[#111111]">Ясность уроков</span>
+                <div className="flex gap-1">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setSurveyClarity(n)}
+                      className={`h-7 w-7 rounded-full text-[11px] font-bold ${
+                        surveyClarity === n
+                          ? 'bg-[#E91E78] text-white'
+                          : 'bg-[#FAF8F6] text-[#6F686C]'
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-[#111111]">Полезность</span>
+                <div className="flex gap-1">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setSurveyUsefulness(n)}
+                      className={`h-7 w-7 rounded-full text-[11px] font-bold ${
+                        surveyUsefulness === n
+                          ? 'bg-[#111111] text-white'
+                          : 'bg-[#FAF8F6] text-[#6F686C]'
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={surveyDifficulty}
+                  onChange={(e) => setSurveyDifficulty(e.target.value as 'too_easy' | 'just_right' | 'too_hard')}
+                  className="rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] px-2.5 py-2 text-[11px] font-semibold text-[#111111]"
+                >
+                  <option value="too_easy">Слишком легко</option>
+                  <option value="just_right">Сложность в самый раз</option>
+                  <option value="too_hard">Слишком сложно</option>
+                </select>
+                <select
+                  value={surveySupport}
+                  onChange={(e) => setSurveySupport(e.target.value as 'not_enough' | 'just_right' | 'too_much')}
+                  className="rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] px-2.5 py-2 text-[11px] font-semibold text-[#111111]"
+                >
+                  <option value="not_enough">Мало поддержки</option>
+                  <option value="just_right">Поддержки достаточно</option>
+                  <option value="too_much">Много напоминаний</option>
+                </select>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  await submitWeeklySurvey({
+                    telegramId: user?.telegramId || 'anon',
+                    weekNumber: currentWeekNum,
+                    clarity: surveyClarity,
+                    usefulness: surveyUsefulness,
+                    difficulty: surveyDifficulty,
+                    support: surveySupport,
+                  });
+                  setSurveySent(true);
+                }}
+                className="min-h-[38px] w-full rounded-full bg-[#111111] px-4 text-xs font-extrabold text-white uppercase hover:bg-[#E91E78]"
+              >
+                Отправить оценку недели
+              </button>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Transparent modular methodology notice (Override 4) */}
       <p className="text-center text-[11px] leading-relaxed text-[#6F686C]">

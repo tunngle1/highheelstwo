@@ -5,6 +5,29 @@ export type SubscriptionLifecycleStatus =
   | 'pending_renewal'
   | 'none';
 
+export type AutoRenewStatus = 'enabled' | 'disabled' | 'unknown';
+
+export interface ManualAccessOverride {
+  mode: 'grant' | 'revoke';
+  untilIso: string | null;
+  updatedBy: string;
+  updatedAtIso: string;
+  note?: string;
+}
+
+export interface UnmatchedPaymentRecord {
+  id: string;
+  eventKey?: string;
+  eventType: string;
+  gcUserId?: string;
+  email?: string;
+  name?: string;
+  orderId?: string;
+  receivedAtIso: string;
+  resolved: boolean;
+  resolvedTelegramId?: string;
+}
+
 export interface SubscriptionRecord {
   id: string;
   telegramId?: string;
@@ -14,14 +37,22 @@ export interface SubscriptionRecord {
   name?: string;
   orderId?: string;
   status: SubscriptionLifecycleStatus;
+  paidPeriodStartIso?: string;
   paidUntilIso?: string;
+  accessUntilIso?: string;
+  nextBillingIso?: string;
+  autoRenewStatus?: AutoRenewStatus;
   graceUntilIso?: string;
+  lastPaymentFailedAtIso?: string;
+  manualAccessOverride?: ManualAccessOverride | null;
+  processedEventKeys?: string[];
   lastEvent?: string;
   updatedAtIso: string;
 }
 
 export interface SubscriptionStoreData {
   records: SubscriptionRecord[];
+  unmatchedPayments?: UnmatchedPaymentRecord[];
 }
 
 export interface TelegramInitDataVerification {
@@ -62,6 +93,14 @@ export function computeCohortAccess(
   lessonsStartDate: string;
   lessonsStartIso: string;
   lessonsStartLabel: string;
+  paidPeriodStartDate: string;
+  paidPeriodStartIso: string;
+  paidPeriodEndDate: string;
+  paidPeriodEndIso: string;
+  accessUntilDate: string;
+  accessUntilIso: string;
+  nextBillingDate: string;
+  nextBillingIso: string;
   billingStartDate: string;
   billingStartLabel: string;
   cohortStartDate: string;
@@ -82,7 +121,19 @@ export function applyGetCourseEvent(
   store: SubscriptionStoreData,
   rawPayload: Record<string, unknown>,
   now?: Date
+): { store: SubscriptionStoreData; record: SubscriptionRecord; duplicate: boolean };
+export function applyManualAccessOverride(
+  store: SubscriptionStoreData,
+  params: {
+    telegramId: string;
+    mode: 'grant' | 'revoke';
+    untilIso?: string | null;
+    actorId: string;
+    note?: string;
+  },
+  now?: Date
 ): { store: SubscriptionStoreData; record: SubscriptionRecord };
+export function listUnmatchedPayments(store: SubscriptionStoreData): UnmatchedPaymentRecord[];
 export function claimRecordForTelegram(
   store: SubscriptionStoreData,
   params: { telegramId: string; email?: string; claimCode?: string },

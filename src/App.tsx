@@ -68,6 +68,7 @@ export default function App() {
     syncSubmissionFromServer,
     curatorStartReview,
     curatorReviewSubmission,
+    curatorPublishExpertDiagnostic,
     curatorUpdateRoute,
     changeMemberLevel,
     setCurrentWeek,
@@ -638,6 +639,7 @@ export default function App() {
         allowStaffTabs={isStaffMode}
         user={state.user}
         route={state.route}
+        supportPreference={state.onboarding?.supportPreference}
         levelAssessment={state.onboarding?.levelAssessment ?? null}
         initialScores={state.onboarding?.initialScores}
         watchedLessonIds={state.watchedLessonIds}
@@ -649,6 +651,7 @@ export default function App() {
         onSendMessage={sendCuratorMessage}
         onStartReview={curatorStartReview}
         onReviewSubmission={curatorReviewSubmission}
+        onPublishExpertDiagnostic={curatorPublishExpertDiagnostic}
         onUpdateRoute={curatorUpdateRoute}
         onChangeMemberLevel={changeMemberLevel}
       />

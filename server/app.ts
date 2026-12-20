@@ -27,6 +27,8 @@ import {
   saveSubmissionsStore,
   updateSubmissionRecord,
 } from '../api/_submissionsStore.mjs';
+import adminHandler from '../api/admin.ts';
+import metricsHandler from '../api/metrics.ts';
 import {
   applyGetCourseEvent,
   buildGetCourseCheckoutUrl,
@@ -1119,6 +1121,14 @@ export function createApiApp(): express.Express {
         error: err instanceof Error ? err.message : 'Ошибка обновления работы.',
       });
     }
+  });
+
+  api.all('/admin', (req, res) => {
+    void adminHandler(req as never, res as never);
+  });
+
+  api.all('/metrics', (req, res) => {
+    void metricsHandler(req as never, res as never);
   });
 
   app.use('/api', api);

@@ -32,12 +32,18 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
   const assignedIds = useMemo(() => Object.keys(assignedMap), [assignedMap]);
   const currentWeek = Math.min(4, Math.max(1, state.route?.currentWeek ?? 1));
   const isPreLaunch = Boolean(state.user?.isPreLaunch);
+  const isRouteConfirmed = Boolean(
+    state.route &&
+      state.route.methodologyStatus === 'curator_confirmed' &&
+      !state.route.isPreliminary
+  );
   const lessonsStartLabel =
     state.user?.lessonsStartLabel || state.user?.cohortStartLabel || '11 января';
 
+  // ROUTE-06–07: Основные уроки открываются ТОЛЬКО при активном доступе ПОСЛЕ 11 января И подтверждённом куратором маршруте
   const isLessonUnlocked = (lessonId: string, level: number) => {
     if (isPreLaunch) return false;
-    if (level === 1 && (!state.route || state.route.isPreliminary)) return true;
+    if (!isRouteConfirmed) return false;
     const weeks = assignedMap[lessonId] ?? [];
     if (weeks.length === 0) return level === 1;
     return weeks.some((w) => w <= currentWeek);
@@ -45,6 +51,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
 
   const getUnlockLabel = (lessonId: string) => {
     if (isPreLaunch) return `Откроется ${lessonsStartLabel}`;
+    if (!isRouteConfirmed) return 'Ждём проверки Точки А';
     const weeks = assignedMap[lessonId] ?? [];
     const futureWeekNum = weeks.find((w) => w > currentWeek);
     if (!futureWeekNum || !state.route) return 'Закрыто до ПН';
@@ -233,6 +240,33 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
           />
         )}
       </div>
+
+      {/* Статус доступа к урокам (ROUTE-06–07) */}
+      {(isPreLaunch || !isRouteConfirmed) && (
+        <div className="flex items-start gap-2.5 rounded-[16px] border border-[#E91E78]/30 bg-[#FCD6E7]/35 px-4 py-3 text-xs text-[#111111]">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#E91E78]" />
+          <p className="leading-relaxed">
+            {isPreLaunch ? (
+              isRouteConfirmed ? (
+                <>
+                  Куратор уже подтвердил твой маршрут! Основные уроки откроются{' '}
+                  <strong>{lessonsStartLabel}</strong>.
+                </>
+              ) : (
+                <>
+                  Сейчас открыт ранний доступ: пройди онбординг и сдай видео Точки А. Основные
+                  уроки откроются <strong>{lessonsStartLabel}</strong>.
+                </>
+              )
+            ) : (
+              <>
+                Уроки откроются сразу после того, как куратор проверит видео{' '}
+                <strong>Точки А</strong> и подтвердит твой персональный маршрут.
+              </>
+            )}
+          </p>
+        </div>
+      )}
 
       {/* Single flat 3-tab bar (R02) */}
       <div className="grid grid-cols-3 gap-1 rounded-full border border-[#E2DADD] bg-white p-1">

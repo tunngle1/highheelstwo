@@ -1,4 +1,5 @@
 export const MAX_HOMEWORK_VIDEO_SECONDS = 120;
+export const MAX_DIAGNOSTIC_VIDEO_SECONDS = 90;
 
 export function formatDurationSec(sec: number): string {
   const safe = Math.max(0, Math.round(sec));
@@ -58,11 +59,15 @@ export function validateVideoFileDuration(
       const durationSec = Math.round(dur);
       const durationLabel = formatDurationSec(durationSec);
       if (durationSec > maxSeconds) {
+        const limitLabel =
+          maxSeconds === MAX_DIAGNOSTIC_VIDEO_SECONDS
+            ? '1,5 минуты (90 сек)'
+            : `${maxSeconds} сек`;
         finish({
           valid: false,
           durationSec,
           durationLabel,
-          error: `Видео длиннее ${maxSeconds} сек (${durationLabel}). Загрузи ролик до 90–120 секунд.`,
+          error: `Видео длиннее ${limitLabel} (${durationLabel}). Пожалуйста, обрежь или загрузи более короткое видео.`,
         });
         return;
       }

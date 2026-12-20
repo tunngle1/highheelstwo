@@ -189,6 +189,15 @@ export function computeCohortAccess(now = new Date(), env = process.env) {
   const lessonsStartLabel = (env.CLUB_LESSONS_START_LABEL || '11 января').trim();
   const lessonsStartIso = `${lessonsStartDate}T00:00:00+03:00`;
 
+  const paidPeriodStartDate = (env.CLUB_PAID_PERIOD_START_DATE || lessonsStartDate).trim();
+  const paidPeriodStartIso = `${paidPeriodStartDate}T00:00:00+03:00`;
+  const paidPeriodEndDate = (env.CLUB_PAID_PERIOD_END_DATE || '2027-02-11').trim();
+  const paidPeriodEndIso = `${paidPeriodEndDate}T23:59:59+03:00`;
+  const accessUntilDate = (env.CLUB_ACCESS_UNTIL_DATE || '2027-03-01').trim();
+  const accessUntilIso = `${accessUntilDate}T23:59:59+03:00`;
+  const nextBillingDate = (env.CLUB_NEXT_BILLING_DATE || '2027-03-01').trim();
+  const nextBillingIso = `${nextBillingDate}T10:00:00+03:00`;
+
   const enforceCohortStart = env.ENFORCE_COHORT_START !== 'false';
 
   if (!enforceCohortStart) {
@@ -199,6 +208,14 @@ export function computeCohortAccess(now = new Date(), env = process.env) {
       lessonsStartDate,
       lessonsStartIso,
       lessonsStartLabel,
+      paidPeriodStartDate,
+      paidPeriodStartIso,
+      paidPeriodEndDate,
+      paidPeriodEndIso,
+      accessUntilDate,
+      accessUntilIso,
+      nextBillingDate,
+      nextBillingIso,
       billingStartDate: lessonsStartDate,
       billingStartLabel: lessonsStartLabel,
       cohortStartDate: lessonsStartDate,
@@ -222,6 +239,14 @@ export function computeCohortAccess(now = new Date(), env = process.env) {
     lessonsStartDate,
     lessonsStartIso,
     lessonsStartLabel,
+    paidPeriodStartDate,
+    paidPeriodStartIso,
+    paidPeriodEndDate,
+    paidPeriodEndIso,
+    accessUntilDate,
+    accessUntilIso,
+    nextBillingDate,
+    nextBillingIso,
     billingStartDate: lessonsStartDate,
     billingStartLabel: lessonsStartLabel,
     cohortStartDate: lessonsStartDate,
@@ -231,15 +256,38 @@ export function computeCohortAccess(now = new Date(), env = process.env) {
   };
 }
 
+/**
+ * @param {import('./_subscriptionStore.d.ts').SubscriptionRecord | null | undefined} record
+ * @param {Date} [now]
+ * @returns {import('./_subscriptionStore.d.ts').SubscriptionLifecycleStatus}
+ */
 export function resolveEffectiveStatus(record, now = new Date()) {
-  if (!record || !record.status || record.status === 'none') {
+  if (!record) return 'none';
+  const nowMs = now.getTime();
+
+  // Ручное управление доступом администратором (ADM-02)
+  if (record.manualAccessOverride?.mode === 'revoke') {
+    return 'expired';
+  }
+  if (record.manualAccessOverride?.mode === 'grant') {
+    const manualUntil = record.manualAccessOverride.untilIso;
+    if (!manualUntil) return 'active';
+    const manualUntilMs = Date.parse(manualUntil);
+    if (!Number.isFinite(manualUntilMs) || nowMs <= manualUntilMs) {
+      return 'active';
+    }
+    return 'expired';
+  }
+
+  if (!record.status || record.status === 'none') {
     return 'none';
   }
-  const nowMs = now.getTime();
   if (record.status === 'active') {
-    if (record.paidUntilIso) {
-      const paidUntilMs = Date.parse(record.paidUntilIso);
-      if (Number.isFinite(paidUntilMs) && nowMs > paidUntilMs) {
+    // Подарочный период: если задан accessUntilIso (например 1 марта), доступ НЕ закрывается 11 февраля
+    const effectiveEndIso = record.accessUntilIso || record.paidUntilIso;
+    if (effectiveEndIso) {
+      const endMs = Date.parse(effectiveEndIso);
+      if (Number.isFinite(endMs) && nowMs > endMs) {
         return 'expired';
       }
     }
@@ -266,6 +314,9 @@ function normalizeGetCourseEventType(raw) {
   if (['payment_failed', 'failed', 'past_due', 'charge_failed', 'fail'].includes(s)) {
     return 'payment_failed';
   }
+  if (['autorenew_disabled', 'subscription_cancelled', 'subscription_canceled', 'cancel_autorenew'].includes(s)) {
+    return 'autorenew_disabled';
+  }
   if (['expired', 'cancelled', 'canceled', 'revoked', 'ended', 'stop'].includes(s)) {
     return 'expired';
   }
@@ -274,7 +325,7 @@ function normalizeGetCourseEventType(raw) {
 
 /** @returns {import('./_subscriptionStore.d.ts').SubscriptionStoreData} */
 export function createEmptyStore() {
-  return { records: [] };
+  return { records: [], unmatchedPayments: [] };
 }
 
 export function findSubscriptionByTelegramId(store, telegramId) {
@@ -287,11 +338,12 @@ export function findSubscriptionByTelegramId(store, telegramId) {
  * @param {import('./_subscriptionStore.d.ts').SubscriptionStoreData} store
  * @param {Record<string, any>} rawPayload
  * @param {Date} [now]
- * @returns {{ store: import('./_subscriptionStore.d.ts').SubscriptionStoreData; record: import('./_subscriptionStore.d.ts').SubscriptionRecord }}
+ * @returns {{ store: import('./_subscriptionStore.d.ts').SubscriptionStoreData; record: import('./_subscriptionStore.d.ts').SubscriptionRecord; duplicate: boolean }}
  */
 export function applyGetCourseEvent(store, rawPayload, now = new Date()) {
   const nextStore = {
     records: Array.isArray(store?.records) ? [...store.records] : [],
+    unmatchedPayments: Array.isArray(store?.unmatchedPayments) ? [...store.unmatchedPayments] : [],
   };
 
   const eventType = normalizeGetCourseEventType(rawPayload?.event);
@@ -306,7 +358,17 @@ export function applyGetCourseEvent(store, rawPayload, now = new Date()) {
   const orderId =
     rawPayload?.order_id !== undefined && rawPayload?.order_id !== null
       ? String(rawPayload.order_id).trim()
-      : '';
+      : rawPayload?.deal_id !== undefined && rawPayload?.deal_id !== null
+        ? String(rawPayload.deal_id).trim()
+        : '';
+
+  const rawEventId = rawPayload?.event_id ?? rawPayload?.eventId;
+  const eventKey =
+    rawEventId !== undefined && rawEventId !== null && String(rawEventId).trim() !== ''
+      ? String(rawEventId).trim()
+      : orderId
+        ? `${eventType}:${orderId}`
+        : '';
 
   // Ищем существующую запись по telegramId, gcUserId или email
   let existingIndex = nextStore.records.findIndex((r) => {
@@ -317,11 +379,32 @@ export function applyGetCourseEvent(store, rawPayload, now = new Date()) {
   });
 
   const existing = existingIndex >= 0 ? nextStore.records[existingIndex] : null;
+  const existingKeys = Array.isArray(existing?.processedEventKeys)
+    ? existing.processedEventKeys
+    : [];
+
+  // Идемпотентность: повторный вебхук с тем же event_id или event:order_id не продлевает срок дважды
+  if (existing && eventKey && existingKeys.includes(eventKey)) {
+    return { store: nextStore, record: existing, duplicate: true };
+  }
+
   const nowIso = now.toISOString();
+  const cohort = computeCohortAccess(now);
 
   let status = existing?.status ?? 'none';
+  let paidPeriodStartIso = existing?.paidPeriodStartIso;
   let paidUntilIso = existing?.paidUntilIso;
+  let accessUntilIso = existing?.accessUntilIso;
+  let nextBillingIso = existing?.nextBillingIso;
   let graceUntilIso = existing?.graceUntilIso;
+  let autoRenewStatus = existing?.autoRenewStatus ?? 'unknown';
+  let lastPaymentFailedAtIso = existing?.lastPaymentFailedAtIso;
+
+  if (typeof rawPayload?.auto_renew === 'boolean') {
+    autoRenewStatus = rawPayload.auto_renew ? 'enabled' : 'disabled';
+  } else if (typeof rawPayload?.autoRenew === 'boolean') {
+    autoRenewStatus = rawPayload.autoRenew ? 'enabled' : 'disabled';
+  }
 
   if (eventType === 'subscribed' || eventType === 'renewed') {
     status = 'active';
@@ -333,17 +416,52 @@ export function applyGetCourseEvent(store, rawPayload, now = new Date()) {
 
     if (explicitPaidUntil) {
       paidUntilIso = explicitPaidUntil;
+      accessUntilIso = parseDateToIso(rawPayload?.access_until ?? rawPayload?.accessUntil) ?? explicitPaidUntil;
+      nextBillingIso = parseDateToIso(rawPayload?.next_billing_at ?? rawPayload?.nextBillingIso) ?? explicitPaidUntil;
     } else {
       const lessonsStartDate = (process.env.CLUB_LESSONS_START_DATE || '2027-01-11').trim();
       const lessonsStartMs = Date.parse(`${lessonsStartDate}T00:00:00+03:00`);
-      const billingStartMs = Number.isFinite(lessonsStartMs)
-        ? Math.max(now.getTime(), lessonsStartMs)
-        : now.getTime();
-      paidUntilIso = addOneMonthIso(billingStartMs);
+      const isInitialPrelaunch = Number.isFinite(lessonsStartMs) && now.getTime() < lessonsStartMs;
+
+      if (isInitialPrelaunch) {
+        // Оплата до старта: оплаченный месяц 11 января — 11 февраля, подарочный доступ и следующее списание — 1 марта
+        paidPeriodStartIso = cohort.paidPeriodStartIso;
+        paidUntilIso = addOneMonthIso(lessonsStartMs);
+        accessUntilIso =
+          parseDateToIso(rawPayload?.access_until ?? rawPayload?.accessUntil) ??
+          cohort.accessUntilIso;
+        nextBillingIso =
+          parseDateToIso(rawPayload?.next_billing_at ?? rawPayload?.nextBillingIso) ??
+          cohort.nextBillingIso;
+      } else {
+        const baseMs =
+          existing?.paidUntilIso && Date.parse(existing.paidUntilIso) > now.getTime()
+            ? Date.parse(existing.paidUntilIso)
+            : now.getTime();
+        paidPeriodStartIso = paidPeriodStartIso ?? new Date(baseMs).toISOString();
+        paidUntilIso = addOneMonthIso(baseMs);
+        accessUntilIso =
+          parseDateToIso(rawPayload?.access_until ?? rawPayload?.accessUntil) ?? paidUntilIso;
+        nextBillingIso =
+          parseDateToIso(rawPayload?.next_billing_at ?? rawPayload?.nextBillingIso) ?? paidUntilIso;
+      }
+    }
+
+    if (
+      rawPayload?.auto_renew === undefined &&
+      rawPayload?.autoRenew === undefined &&
+      autoRenewStatus === 'unknown'
+    ) {
+      autoRenewStatus = 'enabled';
     }
     graceUntilIso = undefined;
+  } else if (eventType === 'autorenew_disabled') {
+    // Отмена автопродления НЕ забирает уже оплаченный/выданный доступ (PAY-04)
+    autoRenewStatus = 'disabled';
   } else if (eventType === 'payment_failed') {
+    // Неудачный платёж НИКОГДА не продлевает оплаченный срок или фактический доступ
     status = 'past_due';
+    lastPaymentFailedAtIso = nowIso;
     graceUntilIso =
       parseDateToIso(rawPayload?.grace_until ?? rawPayload?.graceUntil, 3, now.getTime()) ??
       new Date(now.getTime() + 3 * 86_400_000).toISOString();
@@ -354,6 +472,8 @@ export function applyGetCourseEvent(store, rawPayload, now = new Date()) {
     }
     graceUntilIso = undefined;
   }
+
+  const nextKeys = eventKey ? [...existingKeys, eventKey].slice(-100) : existingKeys;
 
   const record = {
     id:
@@ -366,8 +486,15 @@ export function applyGetCourseEvent(store, rawPayload, now = new Date()) {
     name: name || existing?.name || undefined,
     orderId: orderId || existing?.orderId || undefined,
     status,
+    paidPeriodStartIso,
     paidUntilIso,
+    accessUntilIso,
+    nextBillingIso,
+    autoRenewStatus,
     graceUntilIso,
+    lastPaymentFailedAtIso,
+    manualAccessOverride: existing?.manualAccessOverride ?? null,
+    processedEventKeys: nextKeys,
     lastEvent: eventType,
     updatedAtIso: nowIso,
   };
@@ -378,7 +505,104 @@ export function applyGetCourseEvent(store, rawPayload, now = new Date()) {
     nextStore.records.unshift(record);
   }
 
+  // Фиксируем несопоставленный платёж, чтобы администратор видел его в панели (DATA-04)
+  if (!record.telegramId && (eventType === 'subscribed' || eventType === 'renewed')) {
+    const unmatchedEntry = {
+      id: `unm_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      eventKey: eventKey || undefined,
+      eventType,
+      gcUserId: record.gcUserId,
+      email: record.email,
+      name: record.name,
+      orderId: record.orderId,
+      receivedAtIso: nowIso,
+      resolved: false,
+    };
+    const alreadyLogged = eventKey
+      ? nextStore.unmatchedPayments.some((p) => p.eventKey === eventKey)
+      : false;
+    if (!alreadyLogged) {
+      nextStore.unmatchedPayments.unshift(unmatchedEntry);
+    }
+  }
+
+  return { store: nextStore, record, duplicate: false };
+}
+
+/**
+ * Ручная выдача, продление или отзыв доступа администратором (ADM-02).
+ * Не означает факт оплаты и не отменяет автосписание в GetCourse.
+ *
+ * @param {import('./_subscriptionStore.d.ts').SubscriptionStoreData} store
+ * @param {{ telegramId: string; mode: 'grant' | 'revoke'; untilIso?: string | null; actorId: string; note?: string }} params
+ * @param {Date} [now]
+ * @returns {{ store: import('./_subscriptionStore.d.ts').SubscriptionStoreData; record: import('./_subscriptionStore.d.ts').SubscriptionRecord }}
+ */
+export function applyManualAccessOverride(store, { telegramId, mode, untilIso = null, actorId, note = '' }, now = new Date()) {
+  const normTg = normalizeTelegramId(telegramId);
+  if (!normTg) {
+    throw new Error('Не указан telegramId участницы.');
+  }
+
+  const nextStore = {
+    records: Array.isArray(store?.records) ? [...store.records] : [],
+    unmatchedPayments: Array.isArray(store?.unmatchedPayments) ? [...store.unmatchedPayments] : [],
+  };
+
+  const existingIndex = nextStore.records.findIndex(
+    (r) => normalizeTelegramId(r.telegramId) === normTg
+  );
+  const existing = existingIndex >= 0 ? nextStore.records[existingIndex] : null;
+  const nowIso = now.toISOString();
+
+  const parsedUntil =
+    mode === 'grant' && untilIso ? parseDateToIso(untilIso) ?? untilIso : null;
+
+  const override = {
+    mode,
+    untilIso: mode === 'grant' ? parsedUntil : null,
+    updatedBy: actorId,
+    updatedAtIso: nowIso,
+    note: note.trim() || undefined,
+  };
+
+  const record = {
+    id: existing?.id || normTg,
+    telegramId: normTg,
+    gcUserId: existing?.gcUserId,
+    email: existing?.email,
+    phone: existing?.phone,
+    name: existing?.name,
+    orderId: existing?.orderId,
+    status: existing?.status ?? (mode === 'grant' ? 'active' : 'expired'),
+    paidPeriodStartIso: existing?.paidPeriodStartIso,
+    paidUntilIso: existing?.paidUntilIso,
+    accessUntilIso: mode === 'grant' && parsedUntil ? parsedUntil : existing?.accessUntilIso,
+    nextBillingIso: existing?.nextBillingIso,
+    autoRenewStatus: existing?.autoRenewStatus ?? 'unknown',
+    graceUntilIso: existing?.graceUntilIso,
+    lastPaymentFailedAtIso: existing?.lastPaymentFailedAtIso,
+    manualAccessOverride: override,
+    processedEventKeys: existing?.processedEventKeys ?? [],
+    lastEvent: mode === 'grant' ? 'manual_access_granted' : 'manual_access_revoked',
+    updatedAtIso: nowIso,
+  };
+
+  if (existingIndex >= 0) {
+    nextStore.records[existingIndex] = record;
+  } else {
+    nextStore.records.unshift(record);
+  }
+
   return { store: nextStore, record };
+}
+
+/**
+ * @param {import('./_subscriptionStore.d.ts').SubscriptionStoreData} store
+ * @returns {import('./_subscriptionStore.d.ts').UnmatchedPaymentRecord[]}
+ */
+export function listUnmatchedPayments(store) {
+  return Array.isArray(store?.unmatchedPayments) ? store.unmatchedPayments : [];
 }
 
 /**
@@ -438,7 +662,16 @@ export function claimRecordForTelegram(store, { telegramId, email = '', claimCod
 
   return {
     claimed: true,
-    store: { records: filtered },
+    store: {
+      records: filtered,
+      unmatchedPayments: Array.isArray(store?.unmatchedPayments)
+        ? store.unmatchedPayments.map((p) =>
+            p.email && normalizeEmail(p.email) === normalizeEmail(updatedRecord.email)
+              ? { ...p, resolved: true, resolvedTelegramId: normTg }
+              : p
+          )
+        : [],
+    },
     record: updatedRecord,
   };
 }
@@ -535,8 +768,15 @@ function rowToRecord(row) {
     name: row.name ?? undefined,
     orderId: row.order_id ?? undefined,
     status: row.status ?? 'none',
+    paidPeriodStartIso: row.paid_period_start_iso ?? undefined,
     paidUntilIso: row.paid_until_iso ?? undefined,
+    accessUntilIso: row.access_until_iso ?? undefined,
+    nextBillingIso: row.next_billing_iso ?? undefined,
+    autoRenewStatus: row.auto_renew_status ?? 'unknown',
     graceUntilIso: row.grace_until_iso ?? undefined,
+    lastPaymentFailedAtIso: row.last_payment_failed_at_iso ?? undefined,
+    manualAccessOverride: row.manual_access_override ?? null,
+    processedEventKeys: Array.isArray(row.processed_event_keys) ? row.processed_event_keys : [],
     lastEvent: row.last_event ?? undefined,
     updatedAtIso: row.updated_at_iso ?? new Date().toISOString(),
   };
@@ -552,8 +792,15 @@ function recordToRow(rec) {
     name: rec.name ?? null,
     order_id: rec.orderId ?? null,
     status: rec.status,
+    paid_period_start_iso: rec.paidPeriodStartIso ?? null,
     paid_until_iso: rec.paidUntilIso ?? null,
+    access_until_iso: rec.accessUntilIso ?? null,
+    next_billing_iso: rec.nextBillingIso ?? null,
+    auto_renew_status: rec.autoRenewStatus ?? 'unknown',
     grace_until_iso: rec.graceUntilIso ?? null,
+    last_payment_failed_at_iso: rec.lastPaymentFailedAtIso ?? null,
+    manual_access_override: rec.manualAccessOverride ?? null,
+    processed_event_keys: Array.isArray(rec.processedEventKeys) ? rec.processedEventKeys : [],
     last_event: rec.lastEvent ?? null,
     updated_at_iso: rec.updatedAtIso,
   };
@@ -569,7 +816,10 @@ export async function loadSubscriptionStore() {
       throw new Error(`Supabase load failed: ${res.status}`);
     }
     const rows = await res.json();
-    return { records: Array.isArray(rows) ? rows.map(rowToRecord) : [] };
+    return {
+      records: Array.isArray(rows) ? rows.map(rowToRecord) : [],
+      unmatchedPayments: [],
+    };
   }
 
   if (hasUpstashConfig()) {
@@ -585,7 +835,10 @@ export async function loadSubscriptionStore() {
     if (!body?.result) return createEmptyStore();
     try {
       const parsed = JSON.parse(body.result);
-      return { records: Array.isArray(parsed?.records) ? parsed.records : [] };
+      return {
+        records: Array.isArray(parsed?.records) ? parsed.records : [],
+        unmatchedPayments: Array.isArray(parsed?.unmatchedPayments) ? parsed.unmatchedPayments : [],
+      };
     } catch {
       return createEmptyStore();
     }
@@ -594,7 +847,10 @@ export async function loadSubscriptionStore() {
   try {
     const raw = await fs.readFile(DEFAULT_SUBSCRIPTIONS_PATH, 'utf8');
     const parsed = JSON.parse(raw);
-    return { records: Array.isArray(parsed?.records) ? parsed.records : [] };
+    return {
+      records: Array.isArray(parsed?.records) ? parsed.records : [],
+      unmatchedPayments: Array.isArray(parsed?.unmatchedPayments) ? parsed.unmatchedPayments : [],
+    };
   } catch {
     return createEmptyStore();
   }

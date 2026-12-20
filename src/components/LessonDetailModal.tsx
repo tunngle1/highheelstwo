@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,6 +12,7 @@ import {
   Send,
   Upload,
 } from 'lucide-react';
+import { trackMetricEvent } from '../api/metricsApi';
 import { uploadVideoToKinescope } from '../api/videoUploadApi';
 import { getLessonCoverImage, SKILL_MAP } from '../data/lessons';
 import { PrintStar, StickerPill } from './EditorialAccents';
@@ -183,6 +184,9 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
     return () => controller.abort();
   }, [lesson?.id, isFirstRouteLesson]);
 
+  const watchSessionIdRef = useRef<string>(`ws_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
+  const lastSegmentEndRef = useRef<number>(0);
+
   useEffect(() => {
     if (!lesson) return;
     setModalTab('lesson');
@@ -196,22 +200,77 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
     setVideoPreviewUrl(undefined);
     setVideoLink('');
     setComment('');
+    watchSessionIdRef.current = `ws_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    lastSegmentEndRef.current = 0;
     onRecordWatchProgress(lesson.id, initialPct, 0, true);
+    trackMetricEvent('lesson_video_started', 'active_member', {
+      lessonId: lesson.id,
+      accessType: assignedWeeks.length > 0 ? 'route' : 'bonus',
+      durationSec: Math.round((playback.durationSeconds || lesson.durationMinutes * 60)),
+      sessionId: watchSessionIdRef.current,
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lesson?.id]);
 
+  // Отслеживание реальных уникальных сегментов просмотра из Kinescope iframe postMessage
+  useEffect(() => {
+    if (!lesson || !playback.hasVideo) return;
+    const handleMessage = (event: MessageEvent) => {
+      if (!event.origin.includes('kinescope.io')) return;
+      const data = typeof event.data === 'object' && event.data !== null ? (event.data as Record<string, unknown>) : null;
+      if (!data) return;
+      const curTime = Number(data.currentTime ?? (data.data as Record<string, unknown> | undefined)?.currentTime);
+      const dur = Number(
+        data.duration ??
+          (data.data as Record<string, unknown> | undefined)?.duration ??
+          playback.durationSeconds ??
+          lesson.durationMinutes * 60
+      );
+      if (Number.isFinite(curTime) && curTime > lastSegmentEndRef.current && dur > 0) {
+        const startSec = lastSegmentEndRef.current;
+        const endSec = curTime;
+        // Фиксируем только реальный просмотр (перемотка > 15 сек не засчитывается как просмотренный сегмент)
+        if (endSec - startSec <= 15) {
+          trackMetricEvent('lesson_video_segment', 'active_member', {
+            lessonId: lesson.id,
+            accessType: assignedWeeks.length > 0 ? 'route' : 'bonus',
+            startSec: Math.floor(startSec),
+            endSec: Math.ceil(endSec),
+            durationSec: Math.round(dur),
+            sessionId: watchSessionIdRef.current,
+          });
+          onRecordWatchProgress(lesson.id, Math.min(100, (endSec / dur) * 100), endSec - startSec, false);
+        }
+        lastSegmentEndRef.current = endSec;
+      }
+    };
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, [lesson, playback.hasVideo, playback.durationSeconds, assignedWeeks.length, onRecordWatchProgress]);
+
   useEffect(() => {
     if (!isPlaying || !lesson || playback.hasVideo) return;
+    const totalSec = Math.max(60, lesson.durationMinutes * 60);
     const timer = window.setInterval(() => {
       setProgressPct((prev) => {
         const next = prev >= 100 ? 100 : Math.min(100, prev + 2.5);
         if (next >= 100) setIsPlaying(false);
+        const startSec = (prev / 100) * totalSec;
+        const endSec = (next / 100) * totalSec;
+        trackMetricEvent('lesson_video_segment', 'active_member', {
+          lessonId: lesson.id,
+          accessType: assignedWeeks.length > 0 ? 'route' : 'bonus',
+          startSec: Math.floor(startSec),
+          endSec: Math.ceil(endSec),
+          durationSec: totalSec,
+          sessionId: watchSessionIdRef.current,
+        });
         onRecordWatchProgress(lesson.id, next, 2, false);
         return next;
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [isPlaying, lesson, playback.hasVideo, onRecordWatchProgress]);
+  }, [isPlaying, lesson, playback.hasVideo, assignedWeeks.length, onRecordWatchProgress]);
 
   if (!lesson) return null;
 

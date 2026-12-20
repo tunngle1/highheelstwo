@@ -1,0 +1,144 @@
+export type StaffRole = 'member' | 'curator' | 'admin' | 'owner';
+
+export interface StaffActor {
+  telegramId: string;
+  name: string;
+  role: StaffRole;
+  curatorId?: string;
+}
+
+export interface StaffRosterEntry {
+  telegramId: string;
+  name: string;
+  username?: string;
+  role: StaffRole;
+  curatorId?: string;
+  curatorChatLink?: string;
+  updatedAtIso: string;
+}
+
+export interface CuratorEntry {
+  id: string;
+  name: string;
+  telegramId?: string;
+  telegramChatLink: string;
+  createdAtIso: string;
+}
+
+export interface AdminMemberRecord {
+  telegramId: string;
+  name: string;
+  username?: string;
+  email?: string;
+  goalLabel?: string;
+  directionId?: string;
+  supportPreference?: 'support' | 'self_paced';
+  assignedCuratorId?: string;
+  assignedCuratorName?: string;
+  curatorChatLink?: string;
+  pointAStatus: string;
+  pointBStatus: string;
+  routeStatus?: string;
+  routeSummary?: string;
+  initialScores?: Record<string, number>;
+  expertScores?: Record<string, number | null>;
+  pointBScores?: Record<string, number | null>;
+  updatedAtIso: string;
+}
+
+export interface AdminLessonEntry {
+  id: string;
+  skillId: string;
+  internalLevel: 1 | 2 | 3;
+  title: string;
+  description: string;
+  benefit: string;
+  durationMinutes: number;
+  instruction: string;
+  coverUrl?: string;
+  kinescopeVideoId?: string;
+  publishStatus: 'draft' | 'published';
+  accessType: 'route' | 'bonus';
+  updatedAtIso: string;
+}
+
+export interface AdminStoreData {
+  staff: StaffRosterEntry[];
+  curators: CuratorEntry[];
+  members: AdminMemberRecord[];
+  lessons: AdminLessonEntry[];
+}
+
+export interface CuratorWorkloadRow {
+  curatorId: string;
+  name: string;
+  telegramChatLink: string;
+  assignedMembersCount: number;
+  incomingWorksCount: number;
+  pendingQueueCount: number;
+  pendingPointACount: number;
+  pendingPointBCount: number;
+}
+
+export function createEmptyAdminStore(): AdminStoreData;
+export function resolveStaffActor(
+  store: AdminStoreData,
+  params?: {
+    passcode?: string;
+    telegramId?: string;
+    env?: Record<string, string | undefined>;
+  }
+): StaffActor | null;
+export function assertRole(actor: StaffActor | null | undefined, allowedRoles: StaffRole[]): void;
+export function assertCuratorMemberAccess(
+  store: AdminStoreData,
+  actor: StaffActor,
+  memberTelegramId: string
+): boolean;
+export function setStaffRole(
+  store: AdminStoreData,
+  actor: StaffActor,
+  payload: {
+    telegramId: string;
+    name: string;
+    username?: string;
+    role: StaffRole;
+    curatorId?: string;
+    curatorChatLink?: string;
+  },
+  now?: Date
+): { store: AdminStoreData; entry: StaffRosterEntry | null };
+export function addCurator(
+  store: AdminStoreData,
+  actor: StaffActor,
+  payload: { id?: string; name: string; telegramId?: string; telegramChatLink?: string },
+  now?: Date
+): { store: AdminStoreData; curator: CuratorEntry };
+export function assignMemberToCurator(
+  store: AdminStoreData,
+  actor: StaffActor,
+  payload: { memberTelegramId: string; curatorId: string; curatorChatLink?: string },
+  now?: Date
+): { store: AdminStoreData; member: AdminMemberRecord };
+export function upsertMemberProfile(
+  store: AdminStoreData,
+  payload: Partial<AdminMemberRecord> & { telegramId: string },
+  now?: Date
+): { store: AdminStoreData; member: AdminMemberRecord | null };
+export function listMembersForActor(
+  store: AdminStoreData,
+  actor: StaffActor,
+  searchQuery?: string
+): AdminMemberRecord[];
+export function upsertLesson(
+  store: AdminStoreData,
+  actor: StaffActor,
+  payload: Partial<AdminLessonEntry> & { id: string },
+  now?: Date
+): { store: AdminStoreData; lesson: AdminLessonEntry };
+export function getCuratorWorkload(
+  store: AdminStoreData,
+  submissions?: Array<{ memberTelegramId: string; type: string; status: string }>
+): CuratorWorkloadRow[];
+export function loadAdminStore(): Promise<AdminStoreData>;
+export function saveAdminStore(store: AdminStoreData): Promise<void>;
