@@ -51,6 +51,8 @@ const NAV_ITEMS: {
 export default function App() {
   const {
     state,
+    catalogLessons,
+    refreshCatalogLessons,
     loginAsReturningMember,
     loginAsNewMember,
     logout,
@@ -217,7 +219,9 @@ export default function App() {
     );
   }
 
-  const selectedLesson = selectedLessonId ? LESSON_MAP[selectedLessonId] ?? null : null;
+  const selectedLesson = selectedLessonId
+    ? catalogLessons.find((l) => l.id === selectedLessonId) ?? LESSON_MAP[selectedLessonId] ?? null
+    : null;
 
   const openCurator = (mode: 'chat' | 'studio' | 'stats' = 'chat') => {
     setCuratorMode(mode);
@@ -375,6 +379,7 @@ export default function App() {
         {activeTab === 'lessons' && (
           <LessonsScreen
             state={state}
+            catalogLessons={catalogLessons}
             onOpenLesson={setSelectedLessonId}
             onToggleSaved={toggleLessonSaved}
           />
@@ -538,7 +543,7 @@ export default function App() {
                     className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 py-2 text-left text-xs font-bold leading-snug text-[#111111] hover:bg-white"
                   >
                     <SlidersHorizontal className="h-4 w-4 shrink-0 text-[#E91E78]" />
-                    <span>Кабинет куратора</span>
+                    <span>Панель команды / Админка</span>
                   </button>
                   {isStaffMode && (
                     <button
@@ -610,6 +615,7 @@ export default function App() {
       {/* Lesson Detail & Video Submission Modal */}
       <LessonDetailModal
         lesson={selectedLesson}
+        memberTelegramId={state.user.telegramId}
         assignedWeeks={selectedLesson ? assignedWeekMap[selectedLesson.id] ?? [] : []}
         isFirstRouteLesson={
           selectedLesson
@@ -647,6 +653,7 @@ export default function App() {
         messages={state.curatorMessages}
         submissions={state.submissions}
         onClose={() => setCuratorOpen(false)}
+        onCatalogUpdated={() => void refreshCatalogLessons()}
         onSyncSubmission={syncSubmissionFromServer}
         onSendMessage={sendCuratorMessage}
         onStartReview={curatorStartReview}

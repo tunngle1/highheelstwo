@@ -26,6 +26,7 @@ import { validateVideoFileDuration } from '../utils/videoValidation';
 
 interface LessonDetailModalProps {
   lesson: Lesson | null;
+  memberTelegramId?: string;
   assignedWeeks: number[];
   isFirstRouteLesson?: boolean;
   isWatched: boolean;
@@ -86,6 +87,7 @@ const FIRST_LESSON_FALLBACK_PLAYBACK = {
 
 export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
   lesson,
+  memberTelegramId,
   assignedWeeks,
   isFirstRouteLesson = false,
   isWatched,
@@ -203,7 +205,7 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
     watchSessionIdRef.current = `ws_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     lastSegmentEndRef.current = 0;
     onRecordWatchProgress(lesson.id, initialPct, 0, true);
-    trackMetricEvent('lesson_video_started', 'active_member', {
+    trackMetricEvent('lesson_video_started', memberTelegramId || 'anon', {
       lessonId: lesson.id,
       accessType: assignedWeeks.length > 0 ? 'route' : 'bonus',
       durationSec: Math.round((playback.durationSeconds || lesson.durationMinutes * 60)),
@@ -231,7 +233,7 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
         const endSec = curTime;
         // Фиксируем только реальный просмотр (перемотка > 15 сек не засчитывается как просмотренный сегмент)
         if (endSec - startSec <= 15) {
-          trackMetricEvent('lesson_video_segment', 'active_member', {
+          trackMetricEvent('lesson_video_segment', memberTelegramId || 'anon', {
             lessonId: lesson.id,
             accessType: assignedWeeks.length > 0 ? 'route' : 'bonus',
             startSec: Math.floor(startSec),
@@ -257,7 +259,7 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
         if (next >= 100) setIsPlaying(false);
         const startSec = (prev / 100) * totalSec;
         const endSec = (next / 100) * totalSec;
-        trackMetricEvent('lesson_video_segment', 'active_member', {
+        trackMetricEvent('lesson_video_segment', memberTelegramId || 'anon', {
           lessonId: lesson.id,
           accessType: assignedWeeks.length > 0 ? 'route' : 'bonus',
           startSec: Math.floor(startSec),

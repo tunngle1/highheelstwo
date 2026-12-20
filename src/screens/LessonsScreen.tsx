@@ -13,6 +13,7 @@ import { Lesson, MemberState } from '../types/club';
 
 interface LessonsScreenProps {
   state: MemberState;
+  catalogLessons?: Lesson[];
   onOpenLesson: (lessonId: string) => void;
   onToggleSaved: (lessonId: string) => void;
 }
@@ -23,9 +24,11 @@ interface LessonsScreenProps {
  */
 export const LessonsScreen: React.FC<LessonsScreenProps> = ({
   state,
+  catalogLessons,
   onOpenLesson,
   onToggleSaved,
 }) => {
+  const allLessons = catalogLessons && catalogLessons.length > 0 ? catalogLessons : KRISTINA_LESSONS;
   const [scope, setScope] = useState<'all' | 'saved' | 'completed'>('all');
 
   const assignedMap = useMemo(() => getAssignedLessonWeekMap(state.route), [state.route]);
@@ -66,7 +69,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
         {
           key: 'base',
           label: 'Базовые уроки клуба',
-          lessons: KRISTINA_LESSONS.filter((l) => l.level === 1),
+          lessons: allLessons.filter((l) => l.level === 1),
         },
       ];
     }
@@ -76,24 +79,24 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
       key: `w-${wp.weekNumber}`,
       label: `Неделя ${wp.weekNumber} · ${wp.unlockDateLabel}`,
       lessons: wp.assignedLessonIds
-        .map((id) => KRISTINA_LESSONS.find((l) => l.id === id))
+        .map((id) => allLessons.find((l) => l.id === id))
         .filter((l): l is Lesson => Boolean(l)),
     }));
-  }, [state.route]);
+  }, [state.route, allLessons]);
 
   const savedLessons = useMemo(
-    () => KRISTINA_LESSONS.filter((l) => state.savedLessonIds.includes(l.id)),
-    [state.savedLessonIds]
+    () => allLessons.filter((l) => state.savedLessonIds.includes(l.id)),
+    [allLessons, state.savedLessonIds]
   );
 
   const completedLessons = useMemo(
     () =>
-      KRISTINA_LESSONS.filter(
+      allLessons.filter(
         (l) =>
           state.watchedLessonIds.includes(l.id) &&
           (assignedIds.includes(l.id) || (l.level === 1 && state.route?.isPreliminary !== false))
       ),
-    [state.watchedLessonIds, assignedIds, state.route?.isPreliminary]
+    [allLessons, state.watchedLessonIds, assignedIds, state.route?.isPreliminary]
   );
 
   const renderLessonRow = (lesson: Lesson, weekNumber?: number) => {

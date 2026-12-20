@@ -199,18 +199,41 @@ export async function assignCuratorApi(
 
 export async function upsertLessonApi(
   passcode: string,
-  lesson: Partial<AdminLessonEntry> & { id: string }
-): Promise<{ ok: boolean; error?: string }> {
+  lesson: Partial<AdminLessonEntry> & { id?: string }
+): Promise<{ ok: boolean; lesson?: AdminLessonEntry; error?: string }> {
   try {
     const res = await fetch('/api/admin', {
       method: 'POST',
       headers: authHeaders(passcode),
       body: JSON.stringify({ action: 'upsert_lesson', ...lesson }),
     });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      lesson?: AdminLessonEntry;
+      error?: string;
+    };
+    return res.ok && data.ok
+      ? { ok: true, lesson: data.lesson }
+      : { ok: false, error: data.error || 'Не удалось сохранить урок.' };
+  } catch {
+    return { ok: false, error: 'Сервер недоступен.' };
+  }
+}
+
+export async function deleteLessonApi(
+  passcode: string,
+  lessonId: string
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: authHeaders(passcode),
+      body: JSON.stringify({ action: 'delete_lesson', lessonId }),
+    });
     const data = (await res.json()) as { ok?: boolean; error?: string };
     return res.ok && data.ok
       ? { ok: true }
-      : { ok: false, error: data.error || 'Не удалось сохранить урок.' };
+      : { ok: false, error: data.error || 'Не удалось удалить урок.' };
   } catch {
     return { ok: false, error: 'Сервер недоступен.' };
   }

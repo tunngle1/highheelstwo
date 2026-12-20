@@ -4,6 +4,7 @@ import {
   assertCuratorMemberAccess,
   assignMemberToCurator,
   createEmptyAdminStore,
+  deleteLesson,
   listMembersForActor,
   resolveStaffActor,
   setStaffRole,
@@ -227,14 +228,66 @@ test('RBAC: owner-only setStaffRole, curator sees only assigned members, reassig
   assert.equal(listMembersForActor(store, curAlina!).length, 0);
   assert.throws(() => assertCuratorMemberAccess(store, curAlina!, 'tg_m1'), /доступ закрыт/);
 
-  // Редактирование урока (18 комбинаций + бонус)
+  // Редактирование базового урока (18 комбинаций совпадают с KRISTINA_LESSONS: tech-1..imp-3)
+  assert.equal(store.lessons.some((l) => l.id === 'tech-1'), true);
+  assert.equal(store.lessons.some((l) => l.id === 'imp-3'), true);
   const lessonRes = upsertLesson(store, admin!, {
-    id: 'lesson_technique_1',
+    id: 'tech-1',
     title: 'Техника шагов (обновлено)',
-    publishStatus: 'published',
+    description: 'Подробное описание до публикации',
+    publishStatus: 'draft',
     accessType: 'route',
   });
   assert.equal(lessonRes.lesson.title, 'Техника шагов (обновлено)');
+  assert.equal(lessonRes.lesson.description, 'Подробное описание до публикации');
+
+  // Защищаем базовые уроки маршрута от удаления
+  assert.throws(() => deleteLesson(lessonRes.store, admin!, 'tech-1'), /нельзя удалить/);
+
+  // Создание нового черновика -> правка описания ДО публикации -> публикация -> правка ПОСЛЕ публикации -> удаление
+  const created = upsertLesson(
+    lessonRes.store,
+    admin!,
+    {
+      title: 'Бонус: сценический взгляд',
+      description: 'Черновое описание видео',
+      publishStatus: 'draft',
+      accessType: 'bonus',
+      kinescopeVideoId: 'vid-123',
+    },
+    new Date('2027-01-10T10:00:00Z')
+  );
+  assert.equal(created.lesson.publishStatus, 'draft');
+  assert.equal(created.lesson.publishedAtIso, undefined);
+
+  const published = upsertLesson(
+    created.store,
+    admin!,
+    {
+      id: created.lesson.id,
+      description: 'Финальное описание при публикации',
+      publishStatus: 'published',
+    },
+    new Date('2027-01-11T10:00:00Z')
+  );
+  assert.equal(published.lesson.publishStatus, 'published');
+  assert.equal(published.lesson.publishedAtIso, '2027-01-11T10:00:00.000Z');
+
+  const editedAfterPublish = upsertLesson(
+    published.store,
+    admin!,
+    {
+      id: created.lesson.id,
+      description: 'Обновлённое описание уже ПОСЛЕ публикации',
+      publishStatus: 'published',
+    },
+    new Date('2027-01-15T12:00:00Z')
+  );
+  assert.equal(editedAfterPublish.lesson.description, 'Обновлённое описание уже ПОСЛЕ публикации');
+  assert.equal(editedAfterPublish.lesson.publishedAtIso, '2027-01-11T10:00:00.000Z');
+
+  const deleted = deleteLesson(editedAfterPublish.store, admin!, created.lesson.id);
+  assert.equal(deleted.store.lessons.some((l) => l.id === created.lesson.id), false);
 });
 
 test('Metrics engine: unique interval merging, >=90% completion, median hours, error dedupe, 22-metric report & CSV', () => {

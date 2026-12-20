@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { syncMemberProfileApi } from '../api/adminApi';
+import type { AdminLessonEntry } from '../../api/_adminStore.d.ts';
+import { fetchPublishedLessonsApi, syncMemberProfileApi } from '../api/adminApi';
 import { ensureMemberSession, fetchMemberAssessment } from '../api/levelApi';
 import { trackMetricEvent } from '../api/metricsApi';
 import {
@@ -22,7 +23,7 @@ import {
   INITIAL_COMMUNITY_POSTS,
   SINGLE_TARIFF_LABEL,
 } from '../data/clubContent';
-import { CLUB_GOALS, LESSON_MAP, normalizeDanceStatus, normalizeDirectionId } from '../data/lessons';
+import { CLUB_GOALS, KRISTINA_LESSONS, LESSON_MAP, normalizeDanceStatus, normalizeDirectionId } from '../data/lessons';
 import {
   buildDancerLevelAssessment,
   DANCER_LEVELS,
@@ -38,6 +39,7 @@ import {
   DifficultyLevel,
   DirectionId,
   ExpertSkillScores,
+  Lesson,
   LevelChangeHistoryEntry,
   LevelChangeSource,
   MemberState,
@@ -1816,8 +1818,76 @@ export function useClubStore() {
     });
   }, []);
 
+  // Живой каталог уроков с сервера (синхронизируется с редактором уроков в админке)
+  const [serverLessons, setServerLessons] = useState<AdminLessonEntry[]>([]);
+  const refreshCatalogLessons = useCallback(async () => {
+    const items = await fetchPublishedLessonsApi();
+    if (items.length > 0) {
+      setServerLessons(items);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshCatalogLessons();
+  }, [refreshCatalogLessons]);
+
+  const catalogLessons: Lesson[] = (() => {
+    if (serverLessons.length === 0) return KRISTINA_LESSONS;
+    const byId = new Map(serverLessons.map((entry) => [entry.id, entry]));
+    const levelLabelMap: Record<1 | 2 | 3, string> = {
+      1: 'Новичок',
+      2: 'Средний',
+      3: 'Профи',
+    };
+
+    // Обновляем существующие 18 уроков описаниями, названиями и длительностью из админки
+    const merged: Lesson[] = KRISTINA_LESSONS.map((base) => {
+      const override = byId.get(base.id);
+      if (!override) return base;
+      return {
+        ...base,
+        skillId: (override.skillId as SkillId) || base.skillId,
+        level: override.internalLevel || base.level,
+        levelLabel: levelLabelMap[override.internalLevel || base.level] || base.levelLabel,
+        title: override.title || base.title,
+        subtitle: override.benefit || base.subtitle,
+        description: override.description || base.description,
+        practiceTask: override.instruction || base.practiceTask,
+        durationMinutes: override.durationMinutes || base.durationMinutes,
+      };
+    });
+
+    // Добавляем новые опубликованные уроки/бонусы, созданные через админку
+    const baseIds = new Set(KRISTINA_LESSONS.map((l) => l.id));
+    for (const entry of serverLessons) {
+      if (baseIds.has(entry.id) || entry.publishStatus !== 'published') continue;
+      merged.push({
+        id: entry.id,
+        skillId: (entry.skillId as SkillId) || 'technique',
+        level: entry.internalLevel || 1,
+        levelLabel: levelLabelMap[entry.internalLevel || 1] || 'Новичок',
+        title: entry.title || 'Новый урок',
+        subtitle: entry.benefit || 'Дополнительный материал клуба',
+        teacher: 'Кристина Кулакова',
+        durationMinutes: entry.durationMinutes || 8,
+        bpm: '—',
+        heelsHeight: 'По уровню',
+        description: entry.description || 'Описание урока скоро появится.',
+        practiceTask: entry.instruction || 'Повтори связку и при желании отправь видео куратору.',
+        criteria: ['Посмотреть урок целиком', 'Закрепить связку под музыку'],
+        chapters: [],
+        visualTheme: entry.accessType === 'bonus' ? 'hot_pink' : 'noir',
+        issueCode: entry.accessType === 'bonus' ? 'BONUS' : 'NEW',
+      });
+    }
+
+    return merged;
+  })();
+
   return {
     state,
+    catalogLessons,
+    refreshCatalogLessons,
     loginAsReturningMember,
     loginAsNewMember,
     logout,

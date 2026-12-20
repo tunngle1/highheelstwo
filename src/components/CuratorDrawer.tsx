@@ -1,26 +1,35 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   BarChart3,
   CheckCircle2,
+  ChevronDown,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
   Film,
   Lock,
+  LogOut,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
   Shield,
+  Sparkles,
+  Trash2,
+  Upload,
+  UserCheck,
   Users,
+  Video,
   X,
 } from 'lucide-react';
-import type {
-  AdminLessonEntry,
-  StaffRole,
-} from '../../api/_adminStore.d.ts';
+import type { AdminLessonEntry, StaffRole } from '../../api/_adminStore.d.ts';
 import type { ProductMetricsReport } from '../../api/_metricsStore.d.ts';
 import {
   addCuratorApi,
   assignCuratorApi,
+  deleteLessonApi,
   fetchAdminOverviewApi,
   grantOrRevokeManualAccessApi,
   publishDiagnosticApi,
@@ -28,10 +37,11 @@ import {
   staffLoginApi,
   upsertLessonApi,
   type AdminOverviewResponse,
+  type StaffMemberWithSub,
 } from '../api/adminApi';
 import { downloadMetricsCsv, fetchMetricsReport } from '../api/metricsApi';
-import { updateSubmissionOnServer } from '../api/videoUploadApi';
-import { SKILLS } from '../data/lessons';
+import { updateSubmissionOnServer, uploadVideoToKinescope } from '../api/videoUploadApi';
+import { SKILLS, SKILL_MAP } from '../data/lessons';
 import type {
   CuratorMessage,
   DancerLevelAssessment,
@@ -61,6 +71,7 @@ interface CuratorDrawerProps {
   messages?: CuratorMessage[];
   submissions: PracticeSubmission[];
   onClose: () => void;
+  onCatalogUpdated?: () => void;
   onSyncSubmission?: (sub: PracticeSubmission) => void;
   onSendMessage?: (text: string) => void;
   onStartReview?: (submissionId: string) => void;
@@ -98,8 +109,37 @@ interface CuratorDrawerProps {
   }) => void;
 }
 
-type DrawerTab = 'curator' | 'admin' | 'metrics';
-type AdminSubTab = 'members' | 'curators' | 'lessons' | 'roles';
+type StudioTab = 'lessons' | 'members' | 'curators' | 'reviews' | 'metrics' | 'roles';
+
+const LEVEL_LABELS: Record<1 | 2 | 3, string> = {
+  1: 'Новичок',
+  2: 'Средний',
+  3: 'Профи',
+};
+
+const ROLE_LABELS: Record<StaffRole, string> = {
+  owner: 'Владелец',
+  admin: 'Администратор',
+  curator: 'Куратор',
+  member: 'Участница',
+};
+
+const SUB_STATUS_LABELS: Record<string, { label: string; className: string }> = {
+  active: { label: 'Активна', className: 'bg-[#E3F9E5] text-[#1E6B38]' },
+  past_due: { label: 'Льготный период', className: 'bg-[#FEF3C7] text-[#92400E]' },
+  expired: { label: 'Истекла', className: 'bg-[#FEE2E2] text-[#991B1B]' },
+  pending_renewal: { label: 'Ожидает продления', className: 'bg-[#EDE9FE] text-[#5B21B6]' },
+  none: { label: 'Нет подписки', className: 'bg-[#F3F4F6] text-[#4B5563]' },
+};
+
+const CORE_LESSON_IDS = new Set([
+  'tech-1', 'tech-2', 'tech-3',
+  'mus-1', 'mus-2', 'mus-3',
+  'plas-1', 'plas-2', 'plas-3',
+  'str-1', 'str-2', 'str-3',
+  'exp-1', 'exp-2', 'exp-3',
+  'imp-1', 'imp-2', 'imp-3',
+]);
 
 function createEmptyExpertScores(): ExpertSkillScores {
   return {
@@ -112,6 +152,41 @@ function createEmptyExpertScores(): ExpertSkillScores {
   };
 }
 
+function createBlankLessonDraft(): AdminLessonEntry {
+  return {
+    id: '',
+    skillId: 'technique',
+    internalLevel: 1,
+    title: '',
+    description: '',
+    benefit: '',
+    durationMinutes: 8,
+    instruction: '',
+    coverUrl: '',
+    kinescopeVideoId: '',
+    kinescopeEmbedUrl: '',
+    publishStatus: 'draft',
+    accessType: 'route',
+    updatedAtIso: new Date().toISOString(),
+  };
+}
+
+function formatDateShort(iso?: string | null): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function resolvePreviewEmbedUrl(videoId?: string, embedUrl?: string): string {
+  const cleanEmbed = (embedUrl || '').trim();
+  if (cleanEmbed.startsWith('http://') || cleanEmbed.startsWith('https://')) return cleanEmbed;
+  const cleanId = (videoId || '').trim();
+  if (!cleanId) return '';
+  if (cleanId.startsWith('http://') || cleanId.startsWith('https://')) return cleanId;
+  return `https://kinescope.io/embed/${encodeURIComponent(cleanId)}`;
+}
+
 export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   open,
   initialMode = 'studio',
@@ -122,6 +197,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   initialScores,
   submissions,
   onClose,
+  onCatalogUpdated,
   onSyncSubmission,
   onStartReview,
   onPublishExpertDiagnostic,
@@ -132,15 +208,39 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   const [authError, setAuthError] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
 
-  const [tab, setTab] = useState<DrawerTab>(initialMode === 'stats' ? 'metrics' : 'curator');
-  const [adminSubTab, setAdminSubTab] = useState<AdminSubTab>('members');
-
+  const [tab, setTab] = useState<StudioTab>('reviews');
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
+  const [overviewLoading, setOverviewLoading] = useState(false);
   const [metricsReport, setMetricsReport] = useState<ProductMetricsReport | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [toast, setToast] = useState<{ text: string; tone: 'success' | 'error' } | null>(null);
 
-  // Экспертные оценки куратора (null = «Не оценено», НИКОГДА не подменяется 0!)
+  // Фильтры уроков
+  const [lessonSearch, setLessonSearch] = useState('');
+  const [lessonStatusFilter, setLessonStatusFilter] = useState<'all' | 'published' | 'draft' | 'bonus'>('all');
+  const [lessonSkillFilter, setLessonSkillFilter] = useState<string>('all');
+  const [editorLesson, setEditorLesson] = useState<AdminLessonEntry | null>(null);
+  const [lessonSaving, setLessonSaving] = useState(false);
+  const [videoUploading, setVideoUploading] = useState(false);
+  const [videoUploadPct, setVideoUploadPct] = useState(0);
+  const [videoUploadStage, setVideoUploadStage] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const videoFileInputRef = useRef<HTMLInputElement>(null);
+
+  // Участницы
+  const [memberSearch, setMemberSearch] = useState('');
+  const [expandedMemberId, setExpandedMemberId] = useState<string | null>(null);
+  const [memberManualDates, setMemberManualDates] = useState<Record<string, string>>({});
+
+  // Кураторы
+  const [newCuratorName, setNewCuratorName] = useState('');
+  const [newCuratorLink, setNewCuratorLink] = useState('https://t.me/');
+
+  // Роли команды (owner)
+  const [roleTgId, setRoleTgId] = useState('');
+  const [roleName, setRoleName] = useState('');
+  const [roleSelect, setRoleSelect] = useState<StaffRole>('curator');
+
+  // Проверка видео куратором
   const [expertScores, setExpertScores] = useState<ExpertSkillScores>(() =>
     route?.expertDiagnosticScores ?? createEmptyExpertScores()
   );
@@ -148,32 +248,53 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   const [activeSubId, setActiveSubId] = useState<string | null>(null);
   const [refreshingVideoId, setRefreshingVideoId] = useState<string | null>(null);
 
-  // Админка: формы
-  const [manualUntilDate, setManualUntilDate] = useState('2027-04-01');
-  const [newCuratorName, setNewCuratorName] = useState('');
-  const [newCuratorLink, setNewCuratorLink] = useState('https://t.me/');
-  const [roleTgId, setRoleTgId] = useState('');
-  const [roleName, setRoleName] = useState('');
-  const [roleSelect, setRoleSelect] = useState<StaffRole>('curator');
-  const [editingLesson, setEditingLesson] = useState<AdminLessonEntry | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    if (initialMode === 'stats' && (staffRole === 'admin' || staffRole === 'owner')) {
-      setTab('metrics');
-    } else {
-      setTab('curator');
-    }
-  }, [open, initialMode, staffRole]);
+  const showToast = (text: string, tone: 'success' | 'error' = 'success') => {
+    setToast({ text, tone });
+    window.setTimeout(() => {
+      setToast((prev) => (prev?.text === text ? null : prev));
+    }, 3500);
+  };
 
   const loadStaffData = async (code: string, role: StaffRole, q = '') => {
+    setOverviewLoading(true);
     const ov = await fetchAdminOverviewApi(code, undefined, q);
-    if (ov.ok) setOverview(ov);
+    setOverviewLoading(false);
+    if (ov.ok) {
+      setOverview(ov);
+    }
     if (role === 'admin' || role === 'owner') {
       const mr = await fetchMetricsReport({ passcode: code });
       if (mr.ok && mr.report) setMetricsReport(mr.report);
     }
   };
+
+  useEffect(() => {
+    if (!open || !staffRole) return;
+    if (initialMode === 'stats' && (staffRole === 'admin' || staffRole === 'owner')) {
+      setTab('metrics');
+    } else if (staffRole === 'admin' || staffRole === 'owner') {
+      setTab('lessons');
+    } else {
+      setTab('reviews');
+    }
+  }, [open, initialMode, staffRole]);
+
+  const filteredLessons = useMemo(() => {
+    const list = overview?.lessons ?? [];
+    const q = lessonSearch.trim().toLowerCase();
+    return list.filter((lesson) => {
+      if (lessonStatusFilter === 'published' && lesson.publishStatus !== 'published') return false;
+      if (lessonStatusFilter === 'draft' && lesson.publishStatus !== 'draft') return false;
+      if (lessonStatusFilter === 'bonus' && lesson.accessType !== 'bonus') return false;
+      if (lessonSkillFilter !== 'all' && lesson.skillId !== lessonSkillFilter) return false;
+      if (!q) return true;
+      return (
+        lesson.title.toLowerCase().includes(q) ||
+        lesson.description.toLowerCase().includes(q) ||
+        lesson.id.toLowerCase().includes(q)
+      );
+    });
+  }, [overview?.lessons, lessonSearch, lessonStatusFilter, lessonSkillFilter]);
 
   if (!open) return null;
 
@@ -192,34 +313,155 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
     if (res.ok && res.actor) {
       setAuthedCode(code);
       setStaffRole(res.actor.role);
+      setPasscode('');
       await loadStaffData(code, res.actor.role);
       return;
     }
 
-    // Локальный fallback, если API офлайн (демо-режим)
     if (code === '111111') {
       setAuthedCode(code);
       setStaffRole('curator');
+      setPasscode('');
       return;
     }
     if (code === '222222') {
       setAuthedCode(code);
       setStaffRole('admin');
+      setPasscode('');
       return;
     }
     if (code === '999999') {
       setAuthedCode(code);
       setStaffRole('owner');
+      setPasscode('');
       return;
     }
-    setAuthError(res.error || 'Неверный код доступа сотрудника.');
+    setAuthError(res.error || 'Неверный код доступа.');
+  };
+
+  const handleLogoutStaff = () => {
+    setStaffRole(null);
+    setAuthedCode('');
+    setOverview(null);
+    setMetricsReport(null);
+    setEditorLesson(null);
+    setConfirmDeleteId(null);
+    setAuthError(null);
+  };
+
+  const handleSaveLesson = async (nextStatus?: 'draft' | 'published') => {
+    if (!editorLesson || !authedCode) return;
+    if (!editorLesson.title.trim()) {
+      showToast('Укажите название урока перед сохранением.', 'error');
+      return;
+    }
+    setLessonSaving(true);
+    const payload: Partial<AdminLessonEntry> & { id?: string } = {
+      ...editorLesson,
+      id: editorLesson.id || undefined,
+      title: editorLesson.title.trim(),
+      description: editorLesson.description.trim(),
+      benefit: editorLesson.benefit.trim(),
+      instruction: editorLesson.instruction.trim(),
+      coverUrl: editorLesson.coverUrl?.trim() || '',
+      kinescopeVideoId: editorLesson.kinescopeVideoId?.trim() || '',
+      kinescopeEmbedUrl: editorLesson.kinescopeEmbedUrl?.trim() || '',
+      publishStatus: nextStatus ?? editorLesson.publishStatus,
+    };
+    const res = await upsertLessonApi(authedCode, payload);
+    setLessonSaving(false);
+    if (!res.ok) {
+      showToast(res.error || 'Не удалось сохранить урок.', 'error');
+      return;
+    }
+    await loadStaffData(authedCode, staffRole || 'admin', memberSearch);
+    onCatalogUpdated?.();
+    if (res.lesson) {
+      setEditorLesson(res.lesson);
+    }
+    if (nextStatus === 'published' && editorLesson.publishStatus !== 'published') {
+      showToast('Урок опубликован и доступен участницам! Вы всегда можете отредактировать описание и видео.');
+    } else if (nextStatus === 'draft' && editorLesson.publishStatus === 'published') {
+      showToast('Урок переведён в черновики и скрыт от участниц.');
+    } else {
+      showToast(
+        (nextStatus ?? editorLesson.publishStatus) === 'published'
+          ? 'Изменения в опубликованном уроке сохранены!'
+          : 'Черновик сохранён.'
+      );
+    }
+  };
+
+  const handleQuickTogglePublish = async (lesson: AdminLessonEntry) => {
+    if (!authedCode) return;
+    const nextStatus = lesson.publishStatus === 'published' ? 'draft' : 'published';
+    const res = await upsertLessonApi(authedCode, {
+      id: lesson.id,
+      publishStatus: nextStatus,
+    });
+    if (!res.ok) {
+      showToast(res.error || 'Не удалось обновить статус.', 'error');
+      return;
+    }
+    await loadStaffData(authedCode, staffRole || 'admin', memberSearch);
+    onCatalogUpdated?.();
+    showToast(
+      nextStatus === 'published'
+        ? `«${lesson.title}» опубликован.`
+        : `«${lesson.title}» скрыт в черновики.`
+    );
+  };
+
+  const handleDeleteLesson = async (lessonId: string) => {
+    if (!authedCode || !lessonId) return;
+    const res = await deleteLessonApi(authedCode, lessonId);
+    setConfirmDeleteId(null);
+    if (!res.ok) {
+      showToast(res.error || 'Не удалось удалить урок.', 'error');
+      return;
+    }
+    setEditorLesson(null);
+    await loadStaffData(authedCode, staffRole || 'admin', memberSearch);
+    onCatalogUpdated?.();
+    showToast('Урок удалён.');
+  };
+
+  const handleUploadLessonVideo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !editorLesson) return;
+    setVideoUploading(true);
+    setVideoUploadPct(5);
+    setVideoUploadStage('Готовим загрузку в Kinescope...');
+    const uploadRes = await uploadVideoToKinescope({
+      file,
+      title: editorLesson.title.trim() || file.name,
+      description: editorLesson.description.trim(),
+      onProgress: (pct, stage) => {
+        setVideoUploadPct(pct);
+        if (stage) setVideoUploadStage(stage);
+      },
+    });
+    setVideoUploading(false);
+    e.target.value = '';
+    if (!uploadRes.ok) {
+      showToast(uploadRes.error || 'Не удалось загрузить видео в Kinescope.', 'error');
+      return;
+    }
+    setEditorLesson((prev) =>
+      prev
+        ? {
+            ...prev,
+            kinescopeVideoId: uploadRes.videoId || prev.kinescopeVideoId,
+            kinescopeEmbedUrl: uploadRes.embedUrl || prev.kinescopeEmbedUrl,
+            coverUrl: prev.coverUrl || uploadRes.posterUrl || '',
+          }
+        : prev
+    );
+    showToast('Видео загружено в Kinescope! Не забудьте нажать «Сохранить».');
   };
 
   const handlePublishScores = async (memberTgId: string) => {
-    setNotice(null);
-    onPublishExpertDiagnostic?.(expertScores, {
-      targetCheckpoint: selectedCheckpoint,
-    });
+    onPublishExpertDiagnostic?.(expertScores, { targetCheckpoint: selectedCheckpoint });
     if (authedCode) {
       const apiRes = await publishDiagnosticApi(authedCode, {
         memberTelegramId: memberTgId,
@@ -227,15 +469,15 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
         expertScores: expertScores as Record<string, number | null>,
       });
       if (!apiRes.ok) {
-        setNotice(`Локально сохранено (${apiRes.error})`);
+        showToast(`Сохранено локально (${apiRes.error})`, 'error');
         return;
       }
-      await loadStaffData(authedCode, staffRole || 'curator', searchQuery);
+      await loadStaffData(authedCode, staffRole || 'curator', memberSearch);
     }
-    setNotice(
+    showToast(
       selectedCheckpoint === 'point_a'
-        ? 'Оценки Точки А сохранены и опубликованы — маршрут пересчитан.'
-        : 'Итоговые оценки Точки Б сохранены и опубликованы.'
+        ? 'Оценки Точки А опубликованы — маршрут пересчитан.'
+        : 'Итоговые оценки Точки Б опубликованы.'
     );
   };
 
@@ -248,242 +490,1199 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
       videoId: sub.kinescopeVideoId,
     });
     setRefreshingVideoId(null);
-    if (updated && onSyncSubmission) {
-      onSyncSubmission(updated);
-    }
+    if (updated && onSyncSubmission) onSyncSubmission(updated);
   };
+
+  const totalLessons = overview?.lessons?.length ?? 0;
+  const publishedCount = (overview?.lessons ?? []).filter((l) => l.publishStatus === 'published').length;
+  const draftCount = totalLessons - publishedCount;
+  const bonusCount = (overview?.lessons ?? []).filter((l) => l.accessType === 'bonus').length;
+
+  const totalMembers = overview?.members?.length ?? 0;
+  const activeMembersCount = (overview?.members ?? []).filter(
+    (m) => m.subscription?.status === 'active'
+  ).length;
+  const unmatchedCount = overview?.unmatchedPayments?.filter((p) => !p.resolved).length ?? 0;
 
   const pendingSubs = submissions.filter(
     (s) => s.type === 'diagnostic' || s.type === 'point_b' || s.type === 'practice'
   );
   const activeSub = pendingSubs.find((s) => s.id === activeSubId) ?? pendingSubs[0] ?? null;
 
+  const navTabs: Array<{ id: StudioTab; label: string; count?: number; icon: typeof Film }> =
+    isAdminOrOwner
+      ? [
+          { id: 'lessons', label: 'Уроки', count: totalLessons || undefined, icon: Video },
+          { id: 'members', label: 'Участницы', count: totalMembers || undefined, icon: Users },
+          { id: 'curators', label: 'Кураторы', count: overview?.curators?.length || undefined, icon: UserCheck },
+          { id: 'reviews', label: 'Проверка видео', count: pendingSubs.length || undefined, icon: Film },
+          { id: 'metrics', label: 'Метрики', icon: BarChart3 },
+          ...(isOwner ? [{ id: 'roles' as const, label: 'Команда', icon: Shield }] : []),
+        ]
+      : [{ id: 'reviews', label: 'Проверка видео', count: pendingSubs.length || undefined, icon: Film }];
+
+  const previewUrl = editorLesson
+    ? resolvePreviewEmbedUrl(editorLesson.kinescopeVideoId, editorLesson.kinescopeEmbedUrl)
+    : '';
+  const isCoreLesson = editorLesson ? CORE_LESSON_IDS.has(editorLesson.id) : false;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs sm:items-center sm:p-4">
-      <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[26px] bg-[#FAF8F6] text-[#111111] shadow-2xl sm:rounded-[26px]">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#111111]/65 backdrop-blur-xs sm:items-center sm:p-4">
+      <div className="flex h-[95dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-[28px] bg-[#F7F4F6] text-[#111111] shadow-2xl sm:h-[90dvh] sm:rounded-[28px]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#EAE3E6] bg-white px-5 py-3.5">
-          <div className="min-w-0">
-            <h2 className="font-display text-[22px] leading-none uppercase text-[#111111]">
-              {staffRole ? 'Панель команды' : 'Вход для команды'}
-            </h2>
-            <p className="mt-1 text-[11px] font-semibold text-[#6F686C]">
-              {staffRole === 'owner'
-                ? 'Роль: Владелец (полный доступ)'
-                : staffRole === 'admin'
-                ? 'Роль: Администратор'
-                : staffRole === 'curator'
-                ? 'Роль: Куратор'
-                : 'Куратор · Администратор · Владелец'}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FAF8F6] text-[#111111] hover:bg-[#EAE3E6]"
-            aria-label="Закрыть панель"
-          >
-            <X className="h-4.5 w-4.5" />
-          </button>
-        </div>
-
-        {/* Unauthenticated: direct member Telegram link + staff login */}
-        {!staffRole ? (
-          <div className="space-y-4 overflow-y-auto p-5">
-            <div className="rounded-[18px] border border-[#EAE3E6] bg-white p-4 text-xs">
-              <p className="font-extrabold text-[#111111]">Общение с куратором проходит в Telegram</p>
-              <p className="mt-1 leading-relaxed text-[#6F686C]">
-                Внутри приложения нет отдельного чата — текстовые разборы и вопросы обсуждаются
-                напрямую с твоим куратором в Telegram.
-              </p>
-              <a
-                href={user.curatorChatLink || 'https://t.me/highheelsclub_support'}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-3 inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#E91E78] px-4 text-xs font-extrabold text-white"
-              >
-                <span>Открыть чат в Telegram</span>
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[#E5DEE2] bg-white px-5 py-3.5 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#111111] text-white">
+              <Sparkles className="h-5 w-5 text-[#FF8DC7]" />
             </div>
-
-            <form
-              onSubmit={handleLogin}
-              className="space-y-3 rounded-[18px] border border-[#E2DADD] bg-white p-4"
-            >
-              <div className="flex items-center gap-2 text-xs font-extrabold text-[#111111]">
-                <Lock className="h-4 w-4 text-[#E91E78]" />
-                <span>Код доступа сотрудника</span>
+            <div className="min-w-0">
+              <h2 className="truncate font-display text-[22px] leading-none uppercase text-[#111111]">
+                {staffRole ? 'Панель управления' : 'Вход для команды'}
+              </h2>
+              <div className="mt-1 flex items-center gap-2 text-xs text-[#6F686C]">
+                {staffRole ? (
+                  <span className="inline-flex items-center rounded-full bg-[#FCD6E7] px-2.5 py-0.5 text-[11px] font-bold text-[#B8135C]">
+                    {ROLE_LABELS[staffRole]}
+                  </span>
+                ) : (
+                  <span>Куратор · Администратор · Владелец</span>
+                )}
               </div>
-              <input
-                type="password"
-                value={passcode}
-                onChange={(e) => setPasscode(e.target.value)}
-                placeholder="Введите код доступа"
-                className="min-h-[44px] w-full rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] px-3.5 text-sm font-bold tracking-widest text-[#111111] focus:border-[#E91E78] focus:outline-none"
-              />
-              {authError && (
-                <p className="text-xs font-bold text-[#D94343]">{authError}</p>
-              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {staffRole && (
               <button
-                type="submit"
-                disabled={authLoading}
-                className="min-h-[44px] w-full rounded-full bg-[#111111] text-xs font-extrabold text-white uppercase hover:bg-[#E91E78] disabled:opacity-50"
+                type="button"
+                onClick={handleLogoutStaff}
+                className="hidden min-h-[36px] items-center gap-1.5 rounded-full border border-[#E5DEE2] bg-white px-3 text-xs font-bold text-[#5E575B] transition-colors hover:border-[#111111] hover:text-[#111111] sm:inline-flex"
               >
-                {authLoading ? 'Проверяем...' : 'Войти в кабинет'}
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Сменить роль</span>
               </button>
-            </form>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F7F4F6] text-[#111111] transition-colors hover:bg-[#E5DEE2]"
+              aria-label="Закрыть панель"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        </header>
+
+        {/* Unauthenticated Screen */}
+        {!staffRole ? (
+          <div className="flex-1 overflow-y-auto p-5 sm:p-8">
+            <div className="mx-auto max-w-md space-y-5">
+              <form
+                onSubmit={handleLogin}
+                className="space-y-4 rounded-[24px] border border-[#E5DEE2] bg-white p-6 shadow-sm"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FCD6E7] text-[#E91E78]">
+                    <Lock className="h-4.5 w-4.5" />
+                  </span>
+                  <div>
+                    <h3 className="text-sm font-extrabold text-[#111111]">Вход по коду доступа</h3>
+                    <p className="text-xs text-[#6F686C]">Интерфейс подстроится под вашу роль</p>
+                  </div>
+                </div>
+
+                <input
+                  type="password"
+                  value={passcode}
+                  onChange={(e) => setPasscode(e.target.value)}
+                  placeholder="Введите код"
+                  autoFocus
+                  className="min-h-[48px] w-full rounded-2xl border border-[#DDD5D9] bg-[#FAF8F6] px-4 text-center text-lg font-extrabold tracking-[0.25em] text-[#111111] focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                />
+
+                {authError && (
+                  <p className="rounded-xl bg-[#FEE2E2] px-3 py-2 text-xs font-bold text-[#991B1B]">
+                    {authError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={authLoading}
+                  className="min-h-[48px] w-full rounded-full bg-[#111111] text-sm font-extrabold text-white transition-colors hover:bg-[#E91E78] disabled:opacity-50"
+                >
+                  {authLoading ? 'Проверяем код...' : 'Войти в панель'}
+                </button>
+
+                <div className="grid grid-cols-3 gap-2 border-t border-[#F0EAED] pt-3 text-center text-[11px] text-[#6F686C]">
+                  <div className="rounded-xl bg-[#F7F4F6] p-2">
+                    <p className="font-bold text-[#111111]">Куратор</p>
+                    <p>Проверка видео</p>
+                  </div>
+                  <div className="rounded-xl bg-[#F7F4F6] p-2">
+                    <p className="font-bold text-[#111111]">Админ</p>
+                    <p>Уроки и база</p>
+                  </div>
+                  <div className="rounded-xl bg-[#F7F4F6] p-2">
+                    <p className="font-bold text-[#111111]">Владелец</p>
+                    <p>Всё + роли</p>
+                  </div>
+                </div>
+              </form>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[#E5DEE2] bg-white px-5 py-4 text-xs">
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold text-[#111111]">Вы участница клуба?</p>
+                  <p className="mt-0.5 text-[#6F686C]">
+                    Напишите куратору напрямую в Telegram.
+                  </p>
+                </div>
+                <a
+                  href={user.curatorChatLink || 'https://t.me/highheelsclub_support'}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#E91E78] px-4 font-bold text-white"
+                >
+                  <span>Открыть чат</span>
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>
+            </div>
           </div>
         ) : (
           <>
-            {/* Top Role Tabs */}
-            <div className="flex gap-1.5 border-b border-[#EAE3E6] bg-white px-4 py-2">
-              <button
-                type="button"
-                onClick={() => setTab('curator')}
-                className={`min-h-[36px] flex-1 rounded-full px-3 text-[11px] font-extrabold uppercase ${
-                  tab === 'curator'
-                    ? 'bg-[#111111] text-white'
-                    : 'bg-[#FAF8F6] text-[#6F686C]'
+            {/* Navigation Tabs */}
+            <nav className="shrink-0 overflow-x-auto border-b border-[#E5DEE2] bg-white px-4 py-2 sm:px-6">
+              <div className="flex min-w-max items-center gap-1.5">
+                {navTabs.map((item) => {
+                  const Icon = item.icon;
+                  const active = tab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setTab(item.id);
+                        setEditorLesson(null);
+                        setConfirmDeleteId(null);
+                        if (authedCode && staffRole) {
+                          void loadStaffData(authedCode, staffRole, memberSearch);
+                        }
+                      }}
+                      className={`inline-flex min-h-[38px] items-center gap-2 rounded-full px-4 text-xs font-bold transition-colors ${
+                        active
+                          ? 'bg-[#111111] text-white'
+                          : 'text-[#5E575B] hover:bg-[#F7F4F6] hover:text-[#111111]'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      <span>{item.label}</span>
+                      {item.count !== undefined && (
+                        <span
+                          className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
+                            active ? 'bg-white/20 text-white' : 'bg-[#F0EAED] text-[#5E575B]'
+                          }`}
+                        >
+                          {item.count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </nav>
+
+            {/* Toast Notification */}
+            {toast && (
+              <div
+                className={`mx-4 mt-3 flex items-center justify-between gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold sm:mx-6 ${
+                  toast.tone === 'error'
+                    ? 'bg-[#FEE2E2] text-[#991B1B]'
+                    : 'bg-[#E3F9E5] text-[#1E6B38]'
                 }`}
               >
-                Куратор
-              </button>
-              {isAdminOrOwner && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTab('admin');
-                      if (authedCode && staffRole) void loadStaffData(authedCode, staffRole, searchQuery);
-                    }}
-                    className={`min-h-[36px] flex-1 rounded-full px-3 text-[11px] font-extrabold uppercase ${
-                      tab === 'admin'
-                        ? 'bg-[#111111] text-white'
-                        : 'bg-[#FAF8F6] text-[#6F686C]'
-                    }`}
-                  >
-                    Админка
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTab('metrics');
-                      if (authedCode && staffRole) void loadStaffData(authedCode, staffRole, searchQuery);
-                    }}
-                    className={`min-h-[36px] flex-1 rounded-full px-3 text-[11px] font-extrabold uppercase ${
-                      tab === 'metrics'
-                        ? 'bg-[#E91E78] text-white'
-                        : 'bg-[#FAF8F6] text-[#6F686C]'
-                    }`}
-                  >
-                    Метрики (22)
-                  </button>
-                </>
-              )}
-            </div>
-
-            {notice && (
-              <div className="mx-4 mt-3 flex items-center justify-between gap-2 rounded-xl bg-[#DDF868]/60 px-3 py-2 text-xs font-bold text-[#111111]">
-                <span>{notice}</span>
-                <button type="button" onClick={() => setNotice(null)}>
-                  <X className="h-3.5 w-3.5" />
+                <span>{toast.text}</span>
+                <button type="button" onClick={() => setToast(null)}>
+                  <X className="h-4 w-4" />
                 </button>
               </div>
             )}
 
-            <div className="flex-1 space-y-4 overflow-y-auto p-4">
-              {/* TAB 1: CURATOR */}
-              {tab === 'curator' && (
-                <div className="space-y-4">
-                  {/* Member card with optional «В своём ритме» badge (ONB-16) */}
-                  <div className="rounded-[18px] border border-[#E2DADD] bg-white p-4">
+            {/* Main Content */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+              {/* ============ TAB: УРОКИ И ВИДЕО (LIST + FULL EDITOR) ============ */}
+              {tab === 'lessons' && isAdminOrOwner && (
+                editorLesson ? (
+                  /* --- FULL-VIEW LESSON EDITOR (ДО И ПОСЛЕ ПУБЛИКАЦИИ) --- */
+                  <div className="space-y-4 pb-6">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-extrabold text-[#111111]">
-                          {user.firstName} {user.lastName}
-                        </p>
-                        {supportPreference === 'self_paced' && (
-                          <span className="inline-flex items-center rounded-full bg-[#EDE4FA] px-2.5 py-0.5 text-[10px] font-extrabold text-[#7C3AED] uppercase">
-                            В своём ритме
-                          </span>
-                        )}
-                      </div>
-                      <a
-                        href={user.curatorChatLink || 'https://t.me/highheelsclub_support'}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full bg-[#E91E78] px-3 py-1.5 text-[11px] font-extrabold text-white"
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditorLesson(null);
+                          setConfirmDeleteId(null);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#111111] shadow-xs hover:bg-[#EAE3E6]"
                       >
-                        <span>Чат в Telegram</span>
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                        <span>Все уроки</span>
+                      </button>
+
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+                            editorLesson.publishStatus === 'published'
+                              ? 'bg-[#E3F9E5] text-[#1E6B38]'
+                              : 'bg-[#FEF3C7] text-[#92400E]'
+                          }`}
+                        >
+                          {editorLesson.publishStatus === 'published' ? (
+                            <>
+                              <Eye className="h-3.5 w-3.5" />
+                              <span>Опубликован</span>
+                            </>
+                          ) : (
+                            <>
+                              <EyeOff className="h-3.5 w-3.5" />
+                              <span>Черновик</span>
+                            </>
+                          )}
+                        </span>
+                      </div>
                     </div>
 
-                    <p className="mt-1.5 text-[11px] text-[#6F686C]">
-                      {user.username} · Статус маршрута:{' '}
-                      <strong className="text-[#111111]">
-                        {route?.methodologyStatus === 'curator_confirmed'
-                          ? 'Подтверждён куратором'
-                          : 'Предварительный (ждёт Точку А)'}
-                      </strong>
-                    </p>
+                    {/* Clear Status Hint */}
+                    <div
+                      className={`rounded-2xl px-4 py-3 text-xs leading-relaxed ${
+                        editorLesson.publishStatus === 'published'
+                          ? 'border border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]'
+                          : 'border border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]'
+                      }`}
+                    >
+                      {editorLesson.publishStatus === 'published' ? (
+                        <>
+                          <strong>Урок уже виден участницам.</strong> Вы можете в любой момент
+                          изменить описание, видео, пользу или инструкцию — правки сразу появятся в
+                          приложении.
+                        </>
+                      ) : (
+                        <>
+                          <strong>Черновик скрыт от участниц.</strong> Спокойно загрузите видео,
+                          заполните описание и нажмите «Опубликовать урок», когда всё будет готово.
+                        </>
+                      )}
+                    </div>
+
+                    {/* Section 1: Видео урока */}
+                    <section className="space-y-3 rounded-[22px] border border-[#E5DEE2] bg-white p-4 sm:p-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h3 className="text-sm font-extrabold text-[#111111]">1. Видео урока</h3>
+                          <p className="text-xs text-[#6F686C]">
+                            Загрузите файл напрямую в Kinescope или вставьте готовый ID / ссылку
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={videoUploading}
+                          onClick={() => videoFileInputRef.current?.click()}
+                          className="inline-flex min-h-[38px] items-center gap-2 rounded-full bg-[#111111] px-4 text-xs font-bold text-white transition-colors hover:bg-[#E91E78] disabled:opacity-50"
+                        >
+                          <Upload className="h-3.5 w-3.5" />
+                          <span>{videoUploading ? `Загрузка ${videoUploadPct}%` : 'Загрузить видеофайл'}</span>
+                        </button>
+                        <input
+                          ref={videoFileInputRef}
+                          type="file"
+                          accept="video/*"
+                          className="hidden"
+                          onChange={(e) => void handleUploadLessonVideo(e)}
+                        />
+                      </div>
+
+                      {videoUploading && (
+                        <div className="space-y-1.5 rounded-xl bg-[#FCD6E7]/45 p-3">
+                          <div className="flex items-center justify-between text-xs font-bold text-[#111111]">
+                            <span>{videoUploadStage}</span>
+                            <span className="tabular-nums text-[#E91E78]">{videoUploadPct}%</span>
+                          </div>
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-white">
+                            <div
+                              className="h-full rounded-full bg-[#E91E78] transition-all duration-200"
+                              style={{ width: `${videoUploadPct}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className="space-y-1 text-xs">
+                          <span className="font-bold text-[#3E393C]">ID видео в Kinescope</span>
+                          <input
+                            type="text"
+                            value={editorLesson.kinescopeVideoId || ''}
+                            onChange={(e) =>
+                              setEditorLesson({ ...editorLesson, kinescopeVideoId: e.target.value })
+                            }
+                            placeholder="Например: 6c188475-761a-48e4-..."
+                            className="min-h-[42px] w-full rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3.5 text-xs focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                          />
+                        </label>
+                        <label className="space-y-1 text-xs">
+                          <span className="font-bold text-[#3E393C]">Или ссылка на плеер (embed)</span>
+                          <input
+                            type="url"
+                            value={editorLesson.kinescopeEmbedUrl || ''}
+                            onChange={(e) =>
+                              setEditorLesson({ ...editorLesson, kinescopeEmbedUrl: e.target.value })
+                            }
+                            placeholder="https://kinescope.io/embed/..."
+                            className="min-h-[42px] w-full rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3.5 text-xs focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                          />
+                        </label>
+                      </div>
+
+                      {previewUrl ? (
+                        <div className="overflow-hidden rounded-2xl border border-[#E5DEE2] bg-black">
+                          <div className="aspect-video w-full">
+                            <iframe
+                              src={previewUrl}
+                              title={editorLesson.title || 'Предпросмотр видео'}
+                              allow="autoplay; fullscreen; picture-in-picture"
+                              allowFullScreen
+                              className="h-full w-full"
+                            />
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#D3CACE] bg-[#FAF8F6] px-4 py-8 text-center text-xs text-[#6F686C]">
+                          <Film className="mb-2 h-6 w-6 text-[#9B9397]" />
+                          <p className="font-semibold text-[#3E393C]">Видео ещё не прикреплено</p>
+                          <p className="mt-0.5">Загрузите ролик или вставьте ID из Kinescope выше</p>
+                        </div>
+                      )}
+                    </section>
+
+                    {/* Section 2: Название и описание к видео */}
+                    <section className="space-y-3.5 rounded-[22px] border border-[#E5DEE2] bg-white p-4 sm:p-5">
+                      <div>
+                        <h3 className="text-sm font-extrabold text-[#111111]">
+                          2. Название и описание к видео
+                        </h3>
+                        <p className="text-xs text-[#6F686C]">
+                          Эти тексты видят участницы в каталоге и под видеоуроком
+                        </p>
+                      </div>
+
+                      <label className="block space-y-1 text-xs">
+                        <span className="font-bold text-[#3E393C]">Название урока *</span>
+                        <input
+                          type="text"
+                          value={editorLesson.title}
+                          onChange={(e) => setEditorLesson({ ...editorLesson, title: e.target.value })}
+                          placeholder="Например: Ось, стопа и уверенный шаг на каблуках"
+                          className="min-h-[44px] w-full rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3.5 text-sm font-semibold text-[#111111] focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                        />
+                      </label>
+
+                      <label className="block space-y-1 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-[#3E393C]">
+                            Описание к видео (видно под плеером)
+                          </span>
+                          <span className="text-[11px] tabular-nums text-[#6F686C]">
+                            {editorLesson.description.length} симв.
+                          </span>
+                        </div>
+                        <textarea
+                          rows={4}
+                          value={editorLesson.description}
+                          onChange={(e) =>
+                            setEditorLesson({ ...editorLesson, description: e.target.value })
+                          }
+                          placeholder="Расскажите, что разбирается в видео, на что обратить внимание, какая высота каблука подойдёт и таймкоды при необходимости..."
+                          className="w-full rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3.5 py-2.5 text-xs leading-relaxed text-[#111111] focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                        />
+                      </label>
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className="block space-y-1 text-xs">
+                          <span className="font-bold text-[#3E393C]">Польза / короткий подзаголовок</span>
+                          <textarea
+                            rows={2}
+                            value={editorLesson.benefit}
+                            onChange={(e) =>
+                              setEditorLesson({ ...editorLesson, benefit: e.target.value })
+                            }
+                            placeholder="Какой результат получит участница после урока?"
+                            className="w-full rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3.5 py-2 text-xs leading-relaxed focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                          />
+                        </label>
+                        <label className="block space-y-1 text-xs">
+                          <span className="font-bold text-[#3E393C]">Инструкция к практике</span>
+                          <textarea
+                            rows={2}
+                            value={editorLesson.instruction}
+                            onChange={(e) =>
+                              setEditorLesson({ ...editorLesson, instruction: e.target.value })
+                            }
+                            placeholder="Что повторить и снять для куратора?"
+                            className="w-full rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3.5 py-2 text-xs leading-relaxed focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                          />
+                        </label>
+                      </div>
+                    </section>
+
+                    {/* Section 3: Навык, уровень и формат */}
+                    <section className="space-y-4 rounded-[22px] border border-[#E5DEE2] bg-white p-4 sm:p-5">
+                      <h3 className="text-sm font-extrabold text-[#111111]">
+                        3. Навык, уровень и формат
+                      </h3>
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className="block space-y-1 text-xs">
+                          <span className="font-bold text-[#3E393C]">Навык</span>
+                          <select
+                            value={editorLesson.skillId}
+                            onChange={(e) =>
+                              setEditorLesson({ ...editorLesson, skillId: e.target.value })
+                            }
+                            className="min-h-[42px] w-full rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3 text-xs font-semibold focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                          >
+                            {SKILLS.map((sk) => (
+                              <option key={sk.id} value={sk.id}>
+                                {sk.name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+
+                        <label className="block space-y-1 text-xs">
+                          <span className="font-bold text-[#3E393C]">Длительность (минут)</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={120}
+                            value={editorLesson.durationMinutes}
+                            onChange={(e) =>
+                              setEditorLesson({
+                                ...editorLesson,
+                                durationMinutes: Math.max(1, Number(e.target.value) || 1),
+                              })
+                            }
+                            className="min-h-[42px] w-full rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3.5 text-xs font-semibold focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                          />
+                        </label>
+                      </div>
+
+                      <div className="space-y-1.5 text-xs">
+                        <span className="font-bold text-[#3E393C]">
+                          Внутренний уровень сложности (скрыт от участниц)
+                        </span>
+                        <div className="grid grid-cols-3 gap-2">
+                          {([1, 2, 3] as const).map((lvl) => (
+                            <button
+                              key={lvl}
+                              type="button"
+                              onClick={() => setEditorLesson({ ...editorLesson, internalLevel: lvl })}
+                              className={`min-h-[40px] rounded-xl border text-xs font-bold transition-colors ${
+                                editorLesson.internalLevel === lvl
+                                  ? 'border-[#111111] bg-[#111111] text-white'
+                                  : 'border-[#E5DEE2] bg-[#FAF8F6] text-[#5E575B] hover:border-[#111111]'
+                              }`}
+                            >
+                              {lvl} · {LEVEL_LABELS[lvl]}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5 text-xs">
+                        <span className="font-bold text-[#3E393C]">Где показывается урок</span>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditorLesson({ ...editorLesson, accessType: 'route' })}
+                            className={`rounded-xl border p-3 text-left transition-colors ${
+                              editorLesson.accessType === 'route'
+                                ? 'border-[#E91E78] bg-[#FCD6E7]/35'
+                                : 'border-[#E5DEE2] bg-[#FAF8F6]'
+                            }`}
+                          >
+                            <p className="text-xs font-extrabold text-[#111111]">Основной маршрут</p>
+                            <p className="mt-0.5 text-[11px] text-[#6F686C]">
+                              Назначается алгоритмом по неделям
+                            </p>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditorLesson({ ...editorLesson, accessType: 'bonus' })}
+                            className={`rounded-xl border p-3 text-left transition-colors ${
+                              editorLesson.accessType === 'bonus'
+                                ? 'border-[#E91E78] bg-[#FCD6E7]/35'
+                                : 'border-[#E5DEE2] bg-[#FAF8F6]'
+                            }`}
+                          >
+                            <p className="text-xs font-extrabold text-[#111111]">Бонусный материал</p>
+                            <p className="mt-0.5 text-[11px] text-[#6F686C]">
+                              Учитывается отдельно в метриках
+                            </p>
+                          </button>
+                        </div>
+                      </div>
+
+                      <label className="block space-y-1 text-xs">
+                        <span className="font-bold text-[#3E393C]">Ссылка на обложку (необязательно)</span>
+                        <input
+                          type="url"
+                          value={editorLesson.coverUrl || ''}
+                          onChange={(e) =>
+                            setEditorLesson({ ...editorLesson, coverUrl: e.target.value })
+                          }
+                          placeholder="https://..."
+                          className="min-h-[40px] w-full rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3.5 text-xs focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                        />
+                      </label>
+                    </section>
+
+                    {/* Action Bar */}
+                    <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 rounded-[22px] border border-[#E5DEE2] bg-white/95 p-3 shadow-lg backdrop-blur-sm">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {editorLesson.id && !isCoreLesson && (
+                          confirmDeleteId === editorLesson.id ? (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteLesson(editorLesson.id)}
+                                className="min-h-[40px] rounded-full bg-[#D94343] px-3.5 text-xs font-bold text-white"
+                              >
+                                Точно удалить
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="min-h-[40px] rounded-full border border-[#E5DEE2] px-3 text-xs font-bold text-[#6F686C]"
+                              >
+                                Отмена
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(editorLesson.id)}
+                              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#FEE2E2] bg-[#FEF2F2] px-3.5 text-xs font-bold text-[#B91C1C]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              <span>Удалить</span>
+                            </button>
+                          )
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {editorLesson.publishStatus === 'published' ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled={lessonSaving}
+                              onClick={() => void handleSaveLesson('draft')}
+                              className="min-h-[42px] rounded-full border border-[#E5DEE2] bg-white px-4 text-xs font-bold text-[#5E575B] hover:border-[#111111] hover:text-[#111111] disabled:opacity-50"
+                            >
+                              Снять в черновик
+                            </button>
+                            <button
+                              type="button"
+                              disabled={lessonSaving}
+                              onClick={() => void handleSaveLesson('published')}
+                              className="min-h-[42px] rounded-full bg-[#E91E78] px-5 text-xs font-extrabold text-white shadow-sm hover:bg-[#c91666] disabled:opacity-50"
+                            >
+                              {lessonSaving ? 'Сохраняем...' : 'Сохранить изменения'}
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              disabled={lessonSaving}
+                              onClick={() => void handleSaveLesson('draft')}
+                              className="min-h-[42px] rounded-full border border-[#E5DEE2] bg-white px-4 text-xs font-bold text-[#111111] hover:border-[#111111] disabled:opacity-50"
+                            >
+                              Сохранить черновик
+                            </button>
+                            <button
+                              type="button"
+                              disabled={lessonSaving}
+                              onClick={() => void handleSaveLesson('published')}
+                              className="min-h-[42px] rounded-full bg-[#E91E78] px-5 text-xs font-extrabold text-white shadow-sm hover:bg-[#c91666] disabled:opacity-50"
+                            >
+                              {lessonSaving ? 'Публикуем...' : 'Опубликовать урок'}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  /* --- LESSONS LIST VIEW --- */
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-base font-extrabold text-[#111111]">
+                          Каталог уроков и видео
+                        </h3>
+                        <p className="text-xs text-[#6F686C]">
+                          18 базовых уроков программы и бонусы. Описание и видео можно менять до и
+                          после публикации.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setEditorLesson(createBlankLessonDraft())}
+                        className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#E91E78] px-5 text-xs font-extrabold text-white shadow-sm transition-colors hover:bg-[#c91666]"
+                      >
+                        <Plus className="h-4 w-4" />
+                        <span>Добавить урок</span>
+                      </button>
+                    </div>
+
+                    {/* Quick Counters */}
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                      <div className="rounded-2xl border border-[#E5DEE2] bg-white px-3.5 py-2.5">
+                        <p className="text-[11px] text-[#6F686C]">Всего</p>
+                        <p className="text-xl font-extrabold text-[#111111] tabular-nums">{totalLessons}</p>
+                      </div>
+                      <div className="rounded-2xl border border-[#E5DEE2] bg-white px-3.5 py-2.5">
+                        <p className="text-[11px] text-[#6F686C]">Опубликованы</p>
+                        <p className="text-xl font-extrabold text-[#1E6B38] tabular-nums">{publishedCount}</p>
+                      </div>
+                      <div className="rounded-2xl border border-[#E5DEE2] bg-white px-3.5 py-2.5">
+                        <p className="text-[11px] text-[#6F686C]">Черновики</p>
+                        <p className="text-xl font-extrabold text-[#92400E] tabular-nums">{draftCount}</p>
+                      </div>
+                      <div className="rounded-2xl border border-[#E5DEE2] bg-white px-3.5 py-2.5">
+                        <p className="text-[11px] text-[#6F686C]">Бонусы</p>
+                        <p className="text-xl font-extrabold text-[#E91E78] tabular-nums">{bonusCount}</p>
+                      </div>
+                    </div>
+
+                    {/* Search & Filters */}
+                    <div className="space-y-2.5 rounded-2xl border border-[#E5DEE2] bg-white p-3">
+                      <div className="flex flex-wrap gap-2">
+                        <div className="relative min-w-[200px] flex-1">
+                          <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6F686C]" />
+                          <input
+                            type="text"
+                            value={lessonSearch}
+                            onChange={(e) => setLessonSearch(e.target.value)}
+                            placeholder="Поиск по названию или описанию..."
+                            className="min-h-[40px] w-full rounded-xl border border-[#E5DEE2] bg-[#FAF8F6] pl-10 pr-3 text-xs focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                          />
+                        </div>
+                        <select
+                          value={lessonSkillFilter}
+                          onChange={(e) => setLessonSkillFilter(e.target.value)}
+                          className="min-h-[40px] rounded-xl border border-[#E5DEE2] bg-[#FAF8F6] px-3 text-xs font-semibold text-[#111111]"
+                        >
+                          <option value="all">Все навыки</option>
+                          {SKILLS.map((sk) => (
+                            <option key={sk.id} value={sk.id}>
+                              {sk.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          { id: 'all' as const, label: 'Все' },
+                          { id: 'published' as const, label: 'Опубликованы' },
+                          { id: 'draft' as const, label: 'Черновики' },
+                          { id: 'bonus' as const, label: 'Бонусы' },
+                        ].map((chip) => (
+                          <button
+                            key={chip.id}
+                            type="button"
+                            onClick={() => setLessonStatusFilter(chip.id)}
+                            className={`rounded-full px-3 py-1 text-[11px] font-bold transition-colors ${
+                              lessonStatusFilter === chip.id
+                                ? 'bg-[#111111] text-white'
+                                : 'bg-[#F7F4F6] text-[#5E575B] hover:bg-[#EAE3E6]'
+                            }`}
+                          >
+                            {chip.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {overviewLoading ? (
+                      <p className="rounded-2xl bg-white p-6 text-center text-xs text-[#6F686C]">
+                        Загружаем список уроков...
+                      </p>
+                    ) : filteredLessons.length === 0 ? (
+                      <p className="rounded-2xl bg-white p-6 text-center text-xs text-[#6F686C]">
+                        По этим фильтрам уроки не найдены.
+                      </p>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {filteredLessons.map((lesson) => {
+                          const hasVideo = Boolean(
+                            (lesson.kinescopeVideoId || '').trim() ||
+                              (lesson.kinescopeEmbedUrl || '').trim()
+                          );
+                          const skillName =
+                            SKILL_MAP[lesson.skillId as SkillId]?.shortName || lesson.skillId;
+                          return (
+                            <div
+                              key={lesson.id}
+                              className="flex flex-col gap-3 rounded-[20px] border border-[#E5DEE2] bg-white p-4 transition-colors hover:border-[#D4C7CE] sm:flex-row sm:items-center sm:justify-between"
+                            >
+                              <div className="min-w-0 flex-1 space-y-1.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span
+                                    className={`inline-flex rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
+                                      lesson.publishStatus === 'published'
+                                        ? 'bg-[#E3F9E5] text-[#1E6B38]'
+                                        : 'bg-[#FEF3C7] text-[#92400E]'
+                                    }`}
+                                  >
+                                    {lesson.publishStatus === 'published' ? 'Опубликован' : 'Черновик'}
+                                  </span>
+                                  <span className="inline-flex rounded-full bg-[#F3EFF1] px-2.5 py-0.5 text-[10.5px] font-bold text-[#3E393C]">
+                                    {skillName} · {LEVEL_LABELS[lesson.internalLevel] || lesson.internalLevel}
+                                  </span>
+                                  <span className="inline-flex rounded-full bg-[#FCD6E7]/55 px-2.5 py-0.5 text-[10.5px] font-bold text-[#B8135C]">
+                                    {lesson.accessType === 'bonus' ? 'Бонус' : 'Маршрут'}
+                                  </span>
+                                  <span
+                                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
+                                      hasVideo
+                                        ? 'bg-[#E0F2FE] text-[#0369A1]'
+                                        : 'bg-[#F3F4F6] text-[#6B7280]'
+                                    }`}
+                                  >
+                                    <Video className="h-3 w-3" />
+                                    {hasVideo ? 'Видео есть' : 'Нет видео'}
+                                  </span>
+                                  <span className="text-[11px] font-semibold text-[#6F686C]">
+                                    {lesson.durationMinutes} мин
+                                  </span>
+                                </div>
+
+                                <h4 className="text-sm font-extrabold text-[#111111]">
+                                  {lesson.title}
+                                </h4>
+
+                                <p className="line-clamp-2 text-xs leading-relaxed text-[#6F686C]">
+                                  {lesson.description || 'Описание к видео ещё не заполнено.'}
+                                </p>
+                              </div>
+
+                              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleQuickTogglePublish(lesson)}
+                                  className="min-h-[38px] rounded-full border border-[#E5DEE2] bg-white px-3.5 text-xs font-bold text-[#5E575B] transition-colors hover:border-[#111111] hover:text-[#111111]"
+                                >
+                                  {lesson.publishStatus === 'published'
+                                    ? 'В черновик'
+                                    : 'Опубликовать'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditorLesson(lesson)}
+                                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#111111] px-4 text-xs font-bold text-white transition-colors hover:bg-[#E91E78]"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                  <span>Редактировать</span>
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )
+              )}
+
+              {/* ============ TAB: УЧАСТНИЦЫ ============ */}
+              {tab === 'members' && isAdminOrOwner && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div className="rounded-2xl border border-[#E5DEE2] bg-white p-3.5">
+                      <p className="text-[11px] text-[#6F686C]">Всего участниц</p>
+                      <p className="text-2xl font-extrabold tabular-nums">{totalMembers}</p>
+                    </div>
+                    <div className="rounded-2xl border border-[#E5DEE2] bg-white p-3.5">
+                      <p className="text-[11px] text-[#6F686C]">Активный доступ</p>
+                      <p className="text-2xl font-extrabold text-[#1E6B38] tabular-nums">
+                        {activeMembersCount}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-[#E5DEE2] bg-white p-3.5">
+                      <p className="text-[11px] text-[#6F686C]">Без привязки оплаты</p>
+                      <p
+                        className={`text-2xl font-extrabold tabular-nums ${
+                          unmatchedCount > 0 ? 'text-[#B91C1C]' : 'text-[#111111]'
+                        }`}
+                      >
+                        {unmatchedCount}
+                      </p>
+                    </div>
                   </div>
 
-                  {/* Assigned members from server queue */}
-                  {overview && overview.members.length > 0 && (
-                    <div className="space-y-2">
-                      <p className="text-[11px] font-extrabold text-[#6F686C] uppercase">
-                        Закреплённые участницы ({overview.members.length})
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6F686C]" />
+                      <input
+                        type="text"
+                        value={memberSearch}
+                        onChange={(e) => setMemberSearch(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && authedCode && staffRole) {
+                            void loadStaffData(authedCode, staffRole, memberSearch);
+                          }
+                        }}
+                        placeholder="Поиск по имени, email или Telegram ID"
+                        className="min-h-[42px] w-full rounded-full border border-[#E5DEE2] bg-white pl-10 pr-4 text-xs focus:border-[#E91E78] focus:outline-none"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        authedCode && staffRole && void loadStaffData(authedCode, staffRole, memberSearch)
+                      }
+                      className="min-h-[42px] rounded-full bg-[#111111] px-5 text-xs font-bold text-white"
+                    >
+                      Найти
+                    </button>
+                  </div>
+
+                  {(overview?.unmatchedPayments?.length ?? 0) > 0 && (
+                    <div className="rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-4 text-xs">
+                      <p className="font-extrabold text-[#991B1B]">
+                        Несопоставленные платежи GetCourse ({overview!.unmatchedPayments.length})
                       </p>
-                      <div className="grid gap-2">
-                        {overview.members.map((m) => (
-                          <div
-                            key={m.telegramId}
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#EAE3E6] bg-white px-3 py-2.5 text-xs"
-                          >
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-bold text-[#111111]">{m.name}</span>
-                              {m.supportPreference === 'self_paced' && (
-                                <span className="rounded-full bg-[#EDE4FA] px-2 py-0.5 text-[10px] font-extrabold text-[#7C3AED] uppercase">
-                                  В своём ритме
-                                </span>
-                              )}
-                              <span className="text-[11px] text-[#6F686C]">
-                                A: {m.pointAStatus} · B: {m.pointBStatus}
-                              </span>
-                            </div>
-                            <a
-                              href={m.curatorChatLink || user.curatorChatLink}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-[11px] font-bold text-[#E91E78] underline"
-                            >
-                              TG чат ↗
-                            </a>
-                          </div>
+                      <div className="mt-2 space-y-1">
+                        {overview!.unmatchedPayments.map((p) => (
+                          <p key={p.id} className="text-[#7F1D1D]">
+                            {p.email || 'без email'} · Заказ {p.orderId || '—'} ·{' '}
+                            {p.resolved ? 'связан' : 'ждёт привязки в Telegram'}
+                          </p>
                         ))}
                       </div>
                     </div>
                   )}
 
-                  {/* Video review */}
-                  {activeSub ? (
-                    <div className="space-y-3 rounded-[18px] border border-[#E2DADD] bg-white p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-xs font-extrabold text-[#111111]">
-                          <Film className="h-4 w-4 text-[#E91E78]" />
-                          <span>{activeSub.videoTitle}</span>
+                  {(overview?.members?.length ?? 0) === 0 ? (
+                    <div className="rounded-2xl border border-[#E5DEE2] bg-white p-8 text-center text-xs text-[#6F686C]">
+                      Список участниц пока пуст. Как только участница пройдёт онбординг, она появится
+                      здесь.
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {(overview?.members ?? []).map((m: StaffMemberWithSub) => {
+                        const isOpen = expandedMemberId === m.telegramId;
+                        const subStatus = SUB_STATUS_LABELS[m.subscription?.status || 'none'] ?? SUB_STATUS_LABELS.none;
+                        const manualDate = memberManualDates[m.telegramId] || '2027-04-01';
+                        return (
+                          <div
+                            key={m.telegramId}
+                            className="overflow-hidden rounded-[20px] border border-[#E5DEE2] bg-white"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setExpandedMemberId(isOpen ? null : m.telegramId)}
+                              className="flex w-full flex-wrap items-center justify-between gap-2 p-4 text-left hover:bg-[#FAF8F6]"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-sm font-extrabold text-[#111111]">
+                                    {m.name}
+                                  </span>
+                                  {m.supportPreference === 'self_paced' && (
+                                    <span className="rounded-full bg-[#EDE9FE] px-2.5 py-0.5 text-[10px] font-bold text-[#6D28D9]">
+                                      В своём ритме
+                                    </span>
+                                  )}
+                                  <span className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${subStatus.className}`}>
+                                    {subStatus.label}
+                                  </span>
+                                </div>
+                                <p className="mt-1 text-xs text-[#6F686C]">
+                                  {m.telegramId} {m.email ? `· ${m.email}` : ''} · Куратор:{' '}
+                                  <strong className="text-[#3E393C]">
+                                    {m.assignedCuratorName || 'не назначен'}
+                                  </strong>
+                                </p>
+                              </div>
+                              <ChevronDown
+                                className={`h-4 w-4 shrink-0 text-[#6F686C] transition-transform ${
+                                  isOpen ? 'rotate-180' : ''
+                                }`}
+                              />
+                            </button>
+
+                            {isOpen && (
+                              <div className="space-y-4 border-t border-[#F0EAED] bg-[#FAF8F6]/70 p-4 text-xs">
+                                <div className="grid gap-2 sm:grid-cols-3">
+                                  <div className="rounded-xl bg-white p-3">
+                                    <p className="text-[11px] text-[#6F686C]">Оплачено до</p>
+                                    <p className="mt-0.5 font-bold text-[#111111]">
+                                      {formatDateShort(m.subscription?.paidUntilIso)}
+                                    </p>
+                                  </div>
+                                  <div className="rounded-xl bg-white p-3">
+                                    <p className="text-[11px] text-[#6F686C]">Фактический доступ до</p>
+                                    <p className="mt-0.5 font-bold text-[#111111]">
+                                      {formatDateShort(m.subscription?.accessUntilIso)}
+                                    </p>
+                                  </div>
+                                  <div className="rounded-xl bg-white p-3">
+                                    <p className="text-[11px] text-[#6F686C]">Автопродление</p>
+                                    <p className="mt-0.5 font-bold text-[#111111]">
+                                      {m.subscription?.autoRenewStatus === 'enabled'
+                                        ? 'Включено'
+                                        : m.subscription?.autoRenewStatus === 'disabled'
+                                        ? 'Отключено'
+                                        : 'Неизвестно'}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                  <div className="rounded-xl border border-[#E5DEE2] bg-white p-3 space-y-2">
+                                    <p className="font-bold text-[#111111]">Назначенный куратор</p>
+                                    <select
+                                      value={m.assignedCuratorId || ''}
+                                      onChange={async (e) => {
+                                        if (!authedCode) return;
+                                        const res = await assignCuratorApi(authedCode, {
+                                          memberTelegramId: m.telegramId,
+                                          curatorId: e.target.value,
+                                        });
+                                        if (res.ok) {
+                                          await loadStaffData(authedCode, staffRole!, memberSearch);
+                                          showToast('Куратор обновлён — прежний сразу потерял доступ.');
+                                        }
+                                      }}
+                                      className="min-h-[38px] w-full rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3 text-xs font-semibold"
+                                    >
+                                      {(overview?.curators ?? []).map((c) => (
+                                        <option key={c.id} value={c.id}>
+                                          {c.name}
+                                        </option>
+                                      ))}
+                                    </select>
+                                    <p className="text-[11px] text-[#6F686C]">
+                                      Точка А: {m.pointAStatus} · Точка Б: {m.pointBStatus}
+                                    </p>
+                                  </div>
+
+                                  <div className="rounded-xl border border-[#E5DEE2] bg-white p-3 space-y-2">
+                                    <p className="font-bold text-[#111111]">
+                                      Ручной доступ (не влияет на оплаты GetCourse)
+                                    </p>
+                                    <input
+                                      type="date"
+                                      value={manualDate}
+                                      onChange={(e) =>
+                                        setMemberManualDates((prev) => ({
+                                          ...prev,
+                                          [m.telegramId]: e.target.value,
+                                        }))
+                                      }
+                                      className="min-h-[38px] w-full rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3 text-xs"
+                                    />
+                                    <div className="flex gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={async () => {
+                                          if (!authedCode) return;
+                                          const res = await grantOrRevokeManualAccessApi(authedCode, {
+                                            memberTelegramId: m.telegramId,
+                                            mode: 'grant',
+                                            untilIso: `${manualDate}T23:59:59+03:00`,
+                                          });
+                                          if (res.ok) {
+                                            await loadStaffData(authedCode, staffRole!, memberSearch);
+                                            showToast(`Доступ для ${m.name} выдан до ${manualDate}.`);
+                                          } else {
+                                            showToast(res.error || 'Ошибка.', 'error');
+                                          }
+                                        }}
+                                        className="min-h-[36px] flex-1 rounded-full bg-[#1E6B38] px-3 text-[11px] font-bold text-white"
+                                      >
+                                        Выдать / продлить
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={async () => {
+                                          if (!authedCode) return;
+                                          const res = await grantOrRevokeManualAccessApi(authedCode, {
+                                            memberTelegramId: m.telegramId,
+                                            mode: 'revoke',
+                                          });
+                                          if (res.ok) {
+                                            await loadStaffData(authedCode, staffRole!, memberSearch);
+                                            showToast(`Доступ для ${m.name} отозван.`);
+                                          } else {
+                                            showToast(res.error || 'Ошибка.', 'error');
+                                          }
+                                        }}
+                                        className="min-h-[36px] rounded-full bg-[#B91C1C] px-3.5 text-[11px] font-bold text-white"
+                                      >
+                                        Отозвать
+                                      </button>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ============ TAB: КУРАТОРЫ ============ */}
+              {tab === 'curators' && isAdminOrOwner && (
+                <div className="space-y-4">
+                  <div className="rounded-[22px] border border-[#E5DEE2] bg-white p-4 space-y-3 sm:p-5">
+                    <h3 className="text-sm font-extrabold text-[#111111]">Добавить куратора</h3>
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        value={newCuratorName}
+                        onChange={(e) => setNewCuratorName(e.target.value)}
+                        placeholder="Имя и фамилия"
+                        className="min-h-[42px] rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3.5 text-xs focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                      />
+                      <input
+                        type="url"
+                        value={newCuratorLink}
+                        onChange={(e) => setNewCuratorLink(e.target.value)}
+                        placeholder="Ссылка на Telegram-чат"
+                        className="min-h-[42px] rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3.5 text-xs focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!authedCode || !newCuratorName.trim()) {
+                          showToast('Введите имя куратора.', 'error');
+                          return;
+                        }
+                        const res = await addCuratorApi(authedCode, {
+                          name: newCuratorName,
+                          telegramChatLink: newCuratorLink,
+                        });
+                        if (res.ok) {
+                          setNewCuratorName('');
+                          setNewCuratorLink('https://t.me/');
+                          await loadStaffData(authedCode, staffRole!, memberSearch);
+                          showToast('Куратор добавлен.');
+                        } else {
+                          showToast(res.error || 'Не удалось добавить куратора.', 'error');
+                        }
+                      }}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#111111] px-5 text-xs font-bold text-white hover:bg-[#E91E78]"
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span>Добавить куратора</span>
+                    </button>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {(overview?.workload ?? []).map((w) => (
+                      <div
+                        key={w.curatorId}
+                        className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <h4 className="text-sm font-extrabold text-[#111111]">{w.name}</h4>
+                          <a
+                            href={w.telegramChatLink}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-xs font-bold text-[#E91E78] hover:underline"
+                          >
+                            Чат ↗
+                          </a>
                         </div>
+                        <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                          <div className="rounded-xl bg-[#FAF8F6] p-2">
+                            <p className="text-[10px] text-[#6F686C]">Участниц</p>
+                            <p className="text-base font-extrabold">{w.assignedMembersCount}</p>
+                          </div>
+                          <div className="rounded-xl bg-[#FAF8F6] p-2">
+                            <p className="text-[10px] text-[#6F686C]">Очередь</p>
+                            <p className="text-base font-extrabold text-[#E91E78]">{w.pendingQueueCount}</p>
+                          </div>
+                          <div className="rounded-xl bg-[#FAF8F6] p-2">
+                            <p className="text-[10px] text-[#6F686C]">Точка А</p>
+                            <p className="text-base font-extrabold">{w.pendingPointACount}</p>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* ============ TAB: ПРОВЕРКА ВИДЕО (КУРАТОР) ============ */}
+              {tab === 'reviews' && (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-[#E5DEE2] bg-white p-4">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-sm font-extrabold text-[#111111]">
+                          {user.firstName} {user.lastName}
+                        </h3>
+                        {supportPreference === 'self_paced' && (
+                          <span className="rounded-full bg-[#EDE9FE] px-2.5 py-0.5 text-[10.5px] font-bold text-[#6D28D9]">
+                            В своём ритме
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-xs text-[#6F686C]">
+                        Маршрут:{' '}
+                        <strong className="text-[#111111]">
+                          {route?.methodologyStatus === 'curator_confirmed'
+                            ? 'подтверждён куратором'
+                            : 'предварительный (ждёт Точку А)'}
+                        </strong>
+                      </p>
+                    </div>
+                    <a
+                      href={user.curatorChatLink || 'https://t.me/highheelsclub_support'}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#E91E78] px-4 text-xs font-bold text-white"
+                    >
+                      <span>Написать в Telegram</span>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  </div>
+
+                  {activeSub ? (
+                    <div className="space-y-3 rounded-[22px] border border-[#E5DEE2] bg-white p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm font-extrabold text-[#111111]">
+                          {activeSub.videoTitle}
+                        </span>
                         {pendingSubs.length > 1 && (
                           <select
                             value={activeSub.id}
                             onChange={(e) => setActiveSubId(e.target.value)}
-                            className="rounded-lg border border-[#EAE3E6] bg-[#FAF8F6] px-2 py-1 text-[11px] font-semibold"
+                            className="rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-2.5 py-1.5 text-xs font-semibold"
                           >
                             {pendingSubs.map((s) => (
                               <option key={s.id} value={s.id}>
-                                {s.type}: {s.videoTitle.slice(0, 24)}
+                                {s.videoTitle.slice(0, 32)}
                               </option>
                             ))}
                           </select>
@@ -491,7 +1690,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                       </div>
 
                       {activeSub.kinescopeEmbedUrl ? (
-                        <div className="aspect-video w-full overflow-hidden rounded-xl bg-black">
+                        <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black">
                           <iframe
                             src={activeSub.kinescopeEmbedUrl}
                             title={activeSub.videoTitle}
@@ -501,28 +1700,32 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                           />
                         </div>
                       ) : (
-                        <p className="rounded-xl bg-[#FAF8F6] px-3 py-2 text-xs text-[#6F686C]">
-                          Видео загружено локально или по ссылке: {activeSub.videoUrl || '—'}
+                        <p className="rounded-xl bg-[#FAF8F6] px-3.5 py-3 text-xs text-[#6F686C]">
+                          Видео по ссылке или локальный файл: {activeSub.videoUrl || '—'}
                         </p>
                       )}
 
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap gap-2">
                         {activeSub.kinescopeVideoId && (
                           <button
                             type="button"
                             onClick={() => void handleRefreshVideo(activeSub)}
                             disabled={refreshingVideoId === activeSub.id}
-                            className="inline-flex items-center gap-1 rounded-full border border-[#E2DADD] px-3 py-1.5 text-[11px] font-bold text-[#111111]"
+                            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#E5DEE2] px-3.5 text-xs font-bold text-[#111111]"
                           >
-                            <RefreshCw className={`h-3 w-3 ${refreshingVideoId === activeSub.id ? 'animate-spin' : ''}`} />
-                            <span>Обновить статус Kinescope</span>
+                            <RefreshCw
+                              className={`h-3.5 w-3.5 ${
+                                refreshingVideoId === activeSub.id ? 'animate-spin' : ''
+                              }`}
+                            />
+                            <span>Обновить плеер</span>
                           </button>
                         )}
                         {onStartReview && activeSub.status === 'submitted' && (
                           <button
                             type="button"
                             onClick={() => onStartReview(activeSub.id)}
-                            className="rounded-full bg-[#FAF8F6] px-3 py-1.5 text-[11px] font-bold text-[#111111]"
+                            className="min-h-[36px] rounded-full bg-[#FAF8F6] px-3.5 text-xs font-bold text-[#111111]"
                           >
                             Взять в проверку
                           </button>
@@ -530,22 +1733,26 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                       </div>
                     </div>
                   ) : (
-                    <div className="rounded-[18px] border border-[#EAE3E6] bg-white p-4 text-center text-xs text-[#6F686C]">
-                      Новых видео на проверку пока нет. Выставить оценки можно ниже.
+                    <div className="rounded-[22px] border border-[#E5DEE2] bg-white p-6 text-center text-xs text-[#6F686C]">
+                      Новых видео пока нет — можно выставить или обновить оценки ниже.
                     </div>
                   )}
 
-                  {/* 6-skill Expert Scoring — NO mandatory text feedback, explicit null «Не оценено» */}
-                  <div className="space-y-3 rounded-[18px] border border-[#E2DADD] bg-white p-4">
+                  <div className="space-y-3 rounded-[22px] border border-[#E5DEE2] bg-white p-4 sm:p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-xs font-extrabold text-[#111111] uppercase">
-                        Экспертная оценка 6 навыков
-                      </h3>
-                      <div className="flex gap-1 rounded-full bg-[#FAF8F6] p-0.5 text-[11px] font-bold">
+                      <div>
+                        <h3 className="text-sm font-extrabold text-[#111111]">
+                          Оценка 6 навыков
+                        </h3>
+                        <p className="text-xs text-[#6F686C]">
+                          Неоценённые навыки не подменяются нулём. Текст пишется в Telegram.
+                        </p>
+                      </div>
+                      <div className="flex gap-1 rounded-full bg-[#F7F4F6] p-1 text-xs font-bold">
                         <button
                           type="button"
                           onClick={() => setSelectedCheckpoint('point_a')}
-                          className={`rounded-full px-3 py-1 ${
+                          className={`rounded-full px-3.5 py-1.5 ${
                             selectedCheckpoint === 'point_a'
                               ? 'bg-[#111111] text-white'
                               : 'text-[#6F686C]'
@@ -556,7 +1763,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                         <button
                           type="button"
                           onClick={() => setSelectedCheckpoint('point_b')}
-                          className={`rounded-full px-3 py-1 ${
+                          className={`rounded-full px-3.5 py-1.5 ${
                             selectedCheckpoint === 'point_b'
                               ? 'bg-[#E91E78] text-white'
                               : 'text-[#6F686C]'
@@ -567,26 +1774,19 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                       </div>
                     </div>
 
-                    <p className="text-[11px] text-[#6F686C]">
-                      Неоценённые навыки сохраняются как «Не оценено» и НИКОГДА не подменяются 0.
-                      Текстовые комментарии необязательны — обсуждение идёт в Telegram.
-                    </p>
-
-                    <div className="space-y-2.5">
+                    <div className="grid gap-2 sm:grid-cols-2">
                       {SKILLS.map((skill) => {
                         const val = expertScores[skill.id];
                         const selfVal = initialScores?.[skill.id];
                         return (
                           <div
                             key={skill.id}
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] px-3 py-2 text-xs"
+                            className="flex items-center justify-between gap-2 rounded-xl border border-[#E5DEE2] bg-[#FAF8F6] px-3.5 py-2.5 text-xs"
                           >
-                            <div>
-                              <span className="font-bold text-[#111111]">{skill.name}</span>
+                            <div className="min-w-0">
+                              <p className="truncate font-bold text-[#111111]">{skill.name}</p>
                               {selfVal !== undefined && (
-                                <span className="ml-2 text-[10.5px] text-[#6F686C]">
-                                  самооценка: {selfVal}
-                                </span>
+                                <p className="text-[11px] text-[#6F686C]">Самооценка: {selfVal}</p>
                               )}
                             </div>
                             <select
@@ -598,7 +1798,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                   [skill.id]: raw === '' ? null : Number(raw),
                                 }));
                               }}
-                              className="rounded-lg border border-[#EAE3E6] bg-white px-2.5 py-1 text-xs font-bold text-[#111111]"
+                              className="min-h-[36px] rounded-lg border border-[#DDD5D9] bg-white px-2.5 text-xs font-bold"
                             >
                               <option value="">Не оценено</option>
                               {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
@@ -615,7 +1815,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => void handlePublishScores(user.telegramId)}
-                      className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[#E91E78] text-xs font-extrabold text-white uppercase hover:bg-[#c91666]"
+                      className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#E91E78] text-xs font-extrabold text-white hover:bg-[#c91666]"
                     >
                       <CheckCircle2 className="h-4 w-4" />
                       <span>Сохранить и опубликовать результат</span>
@@ -624,567 +1824,269 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                 </div>
               )}
 
-              {/* TAB 2: ADMIN & OWNER */}
-              {tab === 'admin' && isAdminOrOwner && (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap gap-1.5">
-                    {[
-                      { id: 'members' as const, label: 'Участницы', icon: Users },
-                      { id: 'curators' as const, label: 'Кураторы', icon: Users },
-                      { id: 'lessons' as const, label: 'Уроки (18+)', icon: Film },
-                      ...(isOwner ? [{ id: 'roles' as const, label: 'Роли команды', icon: Shield }] : []),
-                    ].map((st) => (
-                      <button
-                        key={st.id}
-                        type="button"
-                        onClick={() => setAdminSubTab(st.id)}
-                        className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-bold ${
-                          adminSubTab === st.id
-                            ? 'bg-[#111111] text-white'
-                            : 'border border-[#E2DADD] bg-white text-[#6F686C]'
-                        }`}
-                      >
-                        <st.icon className="h-3 w-3" />
-                        <span>{st.label}</span>
-                      </button>
-                    ))}
-                  </div>
-
-                  {adminSubTab === 'members' && (
-                    <div className="space-y-3">
-                      <div className="flex gap-2">
-                        <div className="relative flex-1">
-                          <Search className="absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#6F686C]" />
-                          <input
-                            type="text"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Поиск по имени, email или Telegram ID"
-                            className="min-h-[38px] w-full rounded-full border border-[#EAE3E6] bg-white pl-9 pr-3 text-xs"
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => authedCode && staffRole && void loadStaffData(authedCode, staffRole, searchQuery)}
-                          className="rounded-full bg-[#111111] px-4 text-xs font-bold text-white"
-                        >
-                          Найти
-                        </button>
-                      </div>
-
-                      <div className="rounded-xl border border-[#EAE3E6] bg-white p-3 text-xs">
-                        <p className="font-bold text-[#111111]">Ручная выдача / отзыв доступа (ADM-02)</p>
-                        <p className="mt-0.5 text-[11px] text-[#6F686C]">
-                          Не означает оплату и не отменяет автосписания в GetCourse.
-                        </p>
-                        <div className="mt-2 flex flex-wrap items-center gap-2">
-                          <input
-                            type="date"
-                            value={manualUntilDate}
-                            onChange={(e) => setManualUntilDate(e.target.value)}
-                            className="rounded-lg border border-[#EAE3E6] px-2 py-1 text-xs"
-                          />
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              if (!authedCode) return;
-                              const res = await grantOrRevokeManualAccessApi(authedCode, {
-                                memberTelegramId: user.telegramId,
-                                mode: 'grant',
-                                untilIso: `${manualUntilDate}T23:59:59+03:00`,
-                              });
-                              setNotice(res.ok ? `Доступ выдан до ${manualUntilDate}` : res.error || 'Ошибка');
-                            }}
-                            className="rounded-full bg-[#2F855A] px-3 py-1.5 text-[11px] font-bold text-white"
-                          >
-                            Выдать/продлить
-                          </button>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              if (!authedCode) return;
-                              const res = await grantOrRevokeManualAccessApi(authedCode, {
-                                memberTelegramId: user.telegramId,
-                                mode: 'revoke',
-                              });
-                              setNotice(res.ok ? 'Доступ отозван' : res.error || 'Ошибка');
-                            }}
-                            className="rounded-full bg-[#D94343] px-3 py-1.5 text-[11px] font-bold text-white"
-                          >
-                            Отозвать
-                          </button>
-                        </div>
-                      </div>
-
-                      {(overview?.members ?? []).map((m) => (
-                        <div
-                          key={m.telegramId}
-                          className="rounded-xl border border-[#EAE3E6] bg-white p-3 text-xs space-y-1"
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className="font-extrabold text-[#111111]">
-                              {m.name} ({m.telegramId})
-                            </span>
-                            <span className="font-bold text-[#E91E78]">
-                              {m.subscription?.status || 'none'}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-[#6F686C]">
-                            Куратор: {m.assignedCuratorName || '—'} · A: {m.pointAStatus} · B: {m.pointBStatus} ·
-                            Автопродление: {m.subscription?.autoRenewStatus || 'unknown'}
-                          </p>
-                          {(overview?.curators?.length ?? 0) > 0 && (
-                            <select
-                              value={m.assignedCuratorId || ''}
-                              onChange={async (e) => {
-                                if (!authedCode) return;
-                                await assignCuratorApi(authedCode, {
-                                  memberTelegramId: m.telegramId,
-                                  curatorId: e.target.value,
-                                });
-                                await loadStaffData(authedCode, staffRole!, searchQuery);
-                                setNotice('Куратор перераспределён — доступ прежнего закрыт.');
-                              }}
-                              className="mt-1 rounded-lg border border-[#EAE3E6] bg-[#FAF8F6] px-2 py-1 text-[11px]"
-                            >
-                              {overview?.curators.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                  Передать: {c.name}
-                                </option>
-                              ))}
-                            </select>
-                          )}
-                        </div>
-                      ))}
-
-                      {(overview?.unmatchedPayments?.length ?? 0) > 0 && (
-                        <div className="rounded-xl border border-[#D94343]/30 bg-[#D94343]/5 p-3 text-xs">
-                          <p className="font-extrabold text-[#D94343]">
-                            Несопоставленные платежи GetCourse ({overview!.unmatchedPayments.length})
-                          </p>
-                          {overview!.unmatchedPayments.map((p) => (
-                            <p key={p.id} className="mt-1 text-[11px] text-[#111111]">
-                              {p.email || 'без email'} · Заказ {p.orderId || '—'} · {p.resolved ? 'связан' : 'ждёт привязки'}
-                            </p>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {adminSubTab === 'curators' && (
-                    <div className="space-y-3">
-                      <div className="rounded-xl border border-[#EAE3E6] bg-white p-3 space-y-2 text-xs">
-                        <p className="font-extrabold text-[#111111]">Добавить куратора</p>
-                        <input
-                          type="text"
-                          value={newCuratorName}
-                          onChange={(e) => setNewCuratorName(e.target.value)}
-                          placeholder="Имя куратора"
-                          className="min-h-[36px] w-full rounded-lg border border-[#EAE3E6] px-3"
-                        />
-                        <input
-                          type="url"
-                          value={newCuratorLink}
-                          onChange={(e) => setNewCuratorLink(e.target.value)}
-                          placeholder="Ссылка на Telegram чат"
-                          className="min-h-[36px] w-full rounded-lg border border-[#EAE3E6] px-3"
-                        />
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            if (!authedCode || !newCuratorName.trim()) return;
-                            const res = await addCuratorApi(authedCode, {
-                              name: newCuratorName,
-                              telegramChatLink: newCuratorLink,
-                            });
-                            if (res.ok) {
-                              setNewCuratorName('');
-                              await loadStaffData(authedCode, staffRole!, searchQuery);
-                              setNotice('Куратор добавлен.');
-                            }
-                          }}
-                          className="inline-flex items-center gap-1 rounded-full bg-[#111111] px-4 py-1.5 text-[11px] font-bold text-white"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                          <span>Добавить</span>
-                        </button>
-                      </div>
-
-                      {(overview?.workload ?? []).map((w) => (
-                        <div
-                          key={w.curatorId}
-                          className="rounded-xl border border-[#EAE3E6] bg-white p-3 text-xs"
-                        >
-                          <p className="font-extrabold text-[#111111]">{w.name}</p>
-                          <p className="mt-1 text-[11px] text-[#6F686C]">
-                            Участниц: {w.assignedMembersCount} · Входящие: {w.incomingWorksCount} ·
-                            Очередь: {w.pendingQueueCount} (Точка А: {w.pendingPointACount})
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {adminSubTab === 'lessons' && (
-                    <div className="space-y-3 text-xs">
-                      <p className="text-[11px] text-[#6F686C]">
-                        Управление каталогом 18 базовых уроков (6 навыков × 3 уровня) и бонусами.
-                      </p>
-                      {(overview?.lessons ?? []).map((lesson) => (
-                        <div
-                          key={lesson.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#EAE3E6] bg-white p-3"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate font-bold text-[#111111]">{lesson.title}</p>
-                            <p className="text-[10.5px] text-[#6F686C]">
-                              {lesson.skillId} · ур. {lesson.internalLevel} · {lesson.accessType} ·{' '}
-                              <span className={lesson.publishStatus === 'published' ? 'text-[#2F855A]' : 'text-[#E91E78]'}>
-                                {lesson.publishStatus}
-                              </span>
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setEditingLesson(lesson)}
-                            className="rounded-full border border-[#E2DADD] px-3 py-1 text-[11px] font-bold"
-                          >
-                            Редактировать
-                          </button>
-                        </div>
-                      ))}
-
-                      {editingLesson && (
-                        <div className="space-y-2 rounded-xl border-2 border-[#E91E78] bg-white p-3.5">
-                          <p className="font-extrabold text-[#111111]">Урок: {editingLesson.id}</p>
-                          <input
-                            type="text"
-                            value={editingLesson.title}
-                            onChange={(e) => setEditingLesson({ ...editingLesson, title: e.target.value })}
-                            placeholder="Название"
-                            className="w-full rounded-lg border border-[#EAE3E6] px-2.5 py-1.5"
-                          />
-                          <input
-                            type="text"
-                            value={editingLesson.kinescopeVideoId || ''}
-                            onChange={(e) =>
-                              setEditingLesson({ ...editingLesson, kinescopeVideoId: e.target.value })
-                            }
-                            placeholder="Kinescope video ID"
-                            className="w-full rounded-lg border border-[#EAE3E6] px-2.5 py-1.5"
-                          />
-                          <div className="grid grid-cols-2 gap-2">
-                            <select
-                              value={editingLesson.publishStatus}
-                              onChange={(e) =>
-                                setEditingLesson({
-                                  ...editingLesson,
-                                  publishStatus: e.target.value as 'draft' | 'published',
-                                })
-                              }
-                              className="rounded-lg border border-[#EAE3E6] px-2 py-1.5"
-                            >
-                              <option value="published">published</option>
-                              <option value="draft">draft</option>
-                            </select>
-                            <select
-                              value={editingLesson.accessType}
-                              onChange={(e) =>
-                                setEditingLesson({
-                                  ...editingLesson,
-                                  accessType: e.target.value as 'route' | 'bonus',
-                                })
-                              }
-                              className="rounded-lg border border-[#EAE3E6] px-2 py-1.5"
-                            >
-                              <option value="route">route</option>
-                              <option value="bonus">bonus</option>
-                            </select>
-                          </div>
-                          <div className="flex gap-2">
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                if (!authedCode) return;
-                                await upsertLessonApi(authedCode, editingLesson);
-                                setEditingLesson(null);
-                                await loadStaffData(authedCode, staffRole!, searchQuery);
-                                setNotice('Урок сохранён.');
-                              }}
-                              className="flex-1 rounded-full bg-[#E91E78] py-1.5 font-bold text-white"
-                            >
-                              Сохранить
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingLesson(null)}
-                              className="rounded-full border border-[#EAE3E6] px-4 py-1.5"
-                            >
-                              Отмена
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {adminSubTab === 'roles' && isOwner && (
-                    <div className="space-y-3 text-xs">
-                      <div className="rounded-xl border border-[#EAE3E6] bg-white p-3 space-y-2">
-                        <p className="font-extrabold text-[#111111]">
-                          Управление ролями команды (только владелец, ADM-10)
-                        </p>
-                        <input
-                          type="text"
-                          value={roleTgId}
-                          onChange={(e) => setRoleTgId(e.target.value)}
-                          placeholder="Telegram ID"
-                          className="w-full rounded-lg border border-[#EAE3E6] px-3 py-1.5"
-                        />
-                        <input
-                          type="text"
-                          value={roleName}
-                          onChange={(e) => setRoleName(e.target.value)}
-                          placeholder="Имя сотрудника"
-                          className="w-full rounded-lg border border-[#EAE3E6] px-3 py-1.5"
-                        />
-                        <select
-                          value={roleSelect}
-                          onChange={(e) => setRoleSelect(e.target.value as StaffRole)}
-                          className="w-full rounded-lg border border-[#EAE3E6] px-3 py-1.5"
-                        >
-                          <option value="curator">curator</option>
-                          <option value="admin">admin</option>
-                          <option value="member">Отозвать роль (member)</option>
-                        </select>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            if (!authedCode || !roleTgId.trim()) return;
-                            const res = await setStaffRoleApi(authedCode, {
-                              telegramId: roleTgId.trim(),
-                              name: roleName.trim() || 'Сотрудник',
-                              role: roleSelect,
-                            });
-                            if (res.ok) {
-                              setRoleTgId('');
-                              setRoleName('');
-                              await loadStaffData(authedCode, staffRole!, searchQuery);
-                              setNotice('Роль обновлена.');
-                            } else {
-                              setNotice(res.error || 'Ошибка');
-                            }
-                          }}
-                          className="w-full rounded-full bg-[#111111] py-2 font-bold text-white"
-                        >
-                          Применить роль
-                        </button>
-                      </div>
-
-                      {(overview?.staff ?? []).map((st) => (
-                        <div
-                          key={st.telegramId}
-                          className="flex items-center justify-between rounded-xl border border-[#EAE3E6] bg-white px-3 py-2"
-                        >
-                          <span className="font-bold text-[#111111]">
-                            {st.name} ({st.telegramId})
-                          </span>
-                          <span className="rounded-full bg-[#FCD6E7] px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase text-[#E91E78]">
-                            {st.role}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* TAB 3: 22 METRICS DASHBOARD */}
+              {/* ============ TAB: МЕТРИКИ (22) ============ */}
               {tab === 'metrics' && isAdminOrOwner && (
                 <div className="space-y-4 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <BarChart3 className="h-4 w-4 text-[#E91E78]" />
-                      <h3 className="font-display text-[20px] uppercase text-[#111111]">
-                        Продуктовые метрики · 22 показателя
+                    <div>
+                      <h3 className="text-base font-extrabold text-[#111111]">
+                        Продуктовые метрики (22 показателя)
                       </h3>
+                      <p className="text-xs text-[#6F686C]">
+                        Уникальные сегменты просмотра, порог 90%, медиана ответа, дедупликация сбоев
+                      </p>
                     </div>
                     <button
                       type="button"
-                      onClick={() => authedCode && void downloadMetricsCsv({ passcode: authedCode })}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#111111] px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#E91E78]"
+                      onClick={() =>
+                        authedCode && void downloadMetricsCsv({ passcode: authedCode })
+                      }
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#111111] px-4 text-xs font-bold text-white hover:bg-[#E91E78]"
                     >
                       <Download className="h-3.5 w-3.5" />
-                      <span>Экспорт CSV</span>
+                      <span>Скачать CSV</span>
                     </button>
                   </div>
 
                   {!metricsReport ? (
-                    <p className="rounded-xl bg-white p-4 text-[#6F686C]">
-                      Загрузка данных метрик с сервера...
+                    <p className="rounded-2xl bg-white p-6 text-center text-[#6F686C]">
+                      Загрузка метрик с сервера...
                     </p>
                   ) : (
                     <>
-                      {/* Блок 1 */}
-                      <section className="rounded-[18px] border border-[#E2DADD] bg-white p-4 space-y-2">
-                        <h4 className="font-extrabold text-[#111111] uppercase">
-                          1. Активация (метрики 1–7)
-                        </h4>
+                      <section className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-2.5">
+                        <h4 className="font-extrabold text-[#111111]">1. Активация (метрики 1–7)</h4>
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                          <div className="rounded-xl bg-[#FCD6E7]/45 p-2.5">
-                            <p className="text-[10px] font-bold text-[#6F686C]">1. В 1-ю неделю (цель 80–90%)</p>
-                            <p className="text-lg font-extrabold text-[#E91E78]">
+                          <div className="rounded-xl bg-[#FCD6E7]/45 p-3">
+                            <p className="text-[11px] text-[#5E575B]">В 1-ю неделю (цель 80–90%)</p>
+                            <p className="text-xl font-extrabold text-[#E91E78]">
                               {metricsReport.block1Activation.m1FirstWeekActivationPct ?? '—'}%
                             </p>
                           </div>
-                          <div className="rounded-xl bg-[#FAF8F6] p-2.5">
-                            <p className="text-[10px] font-bold text-[#6F686C]">2. Первый вход</p>
-                            <p className="text-lg font-extrabold">
+                          <div className="rounded-xl bg-[#FAF8F6] p-3">
+                            <p className="text-[11px] text-[#6F686C]">Первый вход</p>
+                            <p className="text-xl font-extrabold">
                               {metricsReport.block1Activation.m2FirstLoginPct ?? '—'}%
                             </p>
                           </div>
-                          <div className="rounded-xl bg-[#FAF8F6] p-2.5">
-                            <p className="text-[10px] font-bold text-[#6F686C]">3. Начало онбординга</p>
-                            <p className="text-lg font-extrabold">
+                          <div className="rounded-xl bg-[#FAF8F6] p-3">
+                            <p className="text-[11px] text-[#6F686C]">Начало онбординга</p>
+                            <p className="text-xl font-extrabold">
                               {metricsReport.block1Activation.m3OnboardingStartedPct ?? '—'}%
                             </p>
                           </div>
-                          <div className="rounded-xl bg-[#FAF8F6] p-2.5">
-                            <p className="text-[10px] font-bold text-[#6F686C]">4. Ответы сохранены</p>
-                            <p className="text-lg font-extrabold">
+                          <div className="rounded-xl bg-[#FAF8F6] p-3">
+                            <p className="text-[11px] text-[#6F686C]">Ответы сохранены</p>
+                            <p className="text-xl font-extrabold">
                               {metricsReport.block1Activation.m4OnboardingCompletedPct ?? '—'}%
                             </p>
                           </div>
-                          <div className="rounded-xl bg-[#FAF8F6] p-2.5">
-                            <p className="text-[10px] font-bold text-[#6F686C]">5. Сдача Точки А</p>
-                            <p className="text-lg font-extrabold">
+                          <div className="rounded-xl bg-[#FAF8F6] p-3">
+                            <p className="text-[11px] text-[#6F686C]">Сдача Точки А</p>
+                            <p className="text-xl font-extrabold">
                               {metricsReport.block1Activation.m5DiagnosticASubmittedPct ?? '—'}%
                             </p>
                           </div>
-                          <div className="rounded-xl bg-[#FAF8F6] p-2.5">
-                            <p className="text-[10px] font-bold text-[#6F686C]">
-                              6. Завершение А (ждут: {metricsReport.block1Activation.m6PendingCount})
+                          <div className="rounded-xl bg-[#FAF8F6] p-3">
+                            <p className="text-[11px] text-[#6F686C]">
+                              Готово А (ждут: {metricsReport.block1Activation.m6PendingCount})
                             </p>
-                            <p className="text-lg font-extrabold">
+                            <p className="text-xl font-extrabold">
                               {metricsReport.block1Activation.m6DiagnosticACompletedPct ?? '—'}%
                             </p>
                           </div>
                         </div>
-                        <div className="pt-1">
-                          <p className="text-[10.5px] font-bold text-[#6F686C]">7. Отвал по шагам 1–9:</p>
-                          <div className="mt-1 grid grid-cols-3 gap-1 sm:grid-cols-9">
-                            {metricsReport.block1Activation.m7OnboardingStepDropoff.map((st) => (
-                              <div key={st.step} className="rounded-lg bg-[#FAF8F6] p-1.5 text-center">
-                                <p className="text-[10px] font-bold text-[#6F686C]">Ш{st.step}</p>
-                                <p className="text-[11px] font-extrabold">{st.dropoffPercent ?? '—'}%</p>
-                              </div>
-                            ))}
-                          </div>
+                        <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-9">
+                          {metricsReport.block1Activation.m7OnboardingStepDropoff.map((st) => (
+                            <div key={st.step} className="rounded-xl bg-[#FAF8F6] p-2 text-center">
+                              <p className="text-[10px] font-bold text-[#6F686C]">Шаг {st.step}</p>
+                              <p className="font-extrabold">{st.dropoffPercent ?? '—'}%</p>
+                            </div>
+                          ))}
                         </div>
                       </section>
 
-                      {/* Блок 2 */}
-                      <section className="rounded-[18px] border border-[#E2DADD] bg-white p-4 space-y-2">
-                        <h4 className="font-extrabold text-[#111111] uppercase">
+                      <section className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-2.5">
+                        <h4 className="font-extrabold text-[#111111]">
                           2. Активность и контент (метрики 8–16)
                         </h4>
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                          <div className="rounded-xl bg-[#FAF8F6] p-2.5">
-                            <p className="text-[10px] text-[#6F686C]">9. Начали урок (бон: {metricsReport.block2ActivityContent.m9BonusStartersCount})</p>
-                            <p className="text-base font-extrabold">{metricsReport.block2ActivityContent.m9StartedLessonRoutePct ?? '—'}%</p>
-                          </div>
-                          <div className="rounded-xl bg-[#FAF8F6] p-2.5">
-                            <p className="text-[10px] text-[#6F686C]">10. Досматриваемость</p>
-                            <p className="text-base font-extrabold">{metricsReport.block2ActivityContent.m10AvgWatchCompletionPct ?? '—'}%</p>
-                          </div>
-                          <div className="rounded-xl bg-[#FAF8F6] p-2.5">
-                            <p className="text-[10px] text-[#6F686C]">11. Досмотр ≥90%</p>
-                            <p className="text-base font-extrabold">{metricsReport.block2ActivityContent.m11FinishedWatch90Pct ?? '—'}%</p>
-                          </div>
-                          <div className="rounded-xl bg-[#FAF8F6] p-2.5">
-                            <p className="text-[10px] text-[#6F686C]">12. Отметили пройденным</p>
-                            <p className="text-base font-extrabold">{metricsReport.block2ActivityContent.m12MarkedLessonDonePct ?? '—'}%</p>
-                          </div>
-                          <div className="rounded-xl bg-[#FAF8F6] p-2.5">
-                            <p className="text-[10px] text-[#6F686C]">13. Повторные (&gt;1 сесс.)</p>
-                            <p className="text-base font-extrabold">{metricsReport.block2ActivityContent.m13RepeatViewsPct ?? '—'}%</p>
-                          </div>
-                          <div className="rounded-xl bg-[#FAF8F6] p-2.5">
-                            <p className="text-[10px] text-[#6F686C]">14. Прогресс /6 (/откр.)</p>
-                            <p className="text-base font-extrabold">
-                              {metricsReport.block2ActivityContent.m14AvgMonthProgressOf6Pct ?? '—'}% ({metricsReport.block2ActivityContent.m14AvgMonthProgressOfOpenPct ?? '—'}%)
+                          <div className="rounded-xl bg-[#FAF8F6] p-3">
+                            <p className="text-[11px] text-[#6F686C]">Начали урок</p>
+                            <p className="text-lg font-extrabold">
+                              {metricsReport.block2ActivityContent.m9StartedLessonRoutePct ?? '—'}%
                             </p>
                           </div>
-                          <div className="rounded-xl bg-[#FAF8F6] p-2.5">
-                            <p className="text-[10px] text-[#6F686C]">15. Сдача Точки Б</p>
-                            <p className="text-base font-extrabold">{metricsReport.block2ActivityContent.m15PointBSubmittedPct ?? '—'}%</p>
+                          <div className="rounded-xl bg-[#FAF8F6] p-3">
+                            <p className="text-[11px] text-[#6F686C]">Досматриваемость</p>
+                            <p className="text-lg font-extrabold">
+                              {metricsReport.block2ActivityContent.m10AvgWatchCompletionPct ?? '—'}%
+                            </p>
                           </div>
-                          <div className="rounded-xl bg-[#FAF8F6] p-2.5">
-                            <p className="text-[10px] text-[#6F686C]">16. Завершили месяц</p>
-                            <p className="text-base font-extrabold">{metricsReport.block2ActivityContent.m16MonthCompletedPct ?? '—'}%</p>
+                          <div className="rounded-xl bg-[#FAF8F6] p-3">
+                            <p className="text-[11px] text-[#6F686C]">Досмотр ≥90%</p>
+                            <p className="text-lg font-extrabold">
+                              {metricsReport.block2ActivityContent.m11FinishedWatch90Pct ?? '—'}%
+                            </p>
+                          </div>
+                          <div className="rounded-xl bg-[#FAF8F6] p-3">
+                            <p className="text-[11px] text-[#6F686C]">Пройдено</p>
+                            <p className="text-lg font-extrabold">
+                              {metricsReport.block2ActivityContent.m12MarkedLessonDonePct ?? '—'}%
+                            </p>
+                          </div>
+                          <div className="rounded-xl bg-[#FAF8F6] p-3">
+                            <p className="text-[11px] text-[#6F686C]">Повторные просмотры</p>
+                            <p className="text-lg font-extrabold">
+                              {metricsReport.block2ActivityContent.m13RepeatViewsPct ?? '—'}%
+                            </p>
+                          </div>
+                          <div className="rounded-xl bg-[#FAF8F6] p-3">
+                            <p className="text-[11px] text-[#6F686C]">Прогресс месяца</p>
+                            <p className="text-lg font-extrabold">
+                              {metricsReport.block2ActivityContent.m14AvgMonthProgressOf6Pct ?? '—'}%
+                            </p>
+                          </div>
+                          <div className="rounded-xl bg-[#FAF8F6] p-3">
+                            <p className="text-[11px] text-[#6F686C]">Сдача Точки Б</p>
+                            <p className="text-lg font-extrabold">
+                              {metricsReport.block2ActivityContent.m15PointBSubmittedPct ?? '—'}%
+                            </p>
+                          </div>
+                          <div className="rounded-xl bg-[#FAF8F6] p-3">
+                            <p className="text-[11px] text-[#6F686C]">Завершили месяц</p>
+                            <p className="text-lg font-extrabold">
+                              {metricsReport.block2ActivityContent.m16MonthCompletedPct ?? '—'}%
+                            </p>
                           </div>
                         </div>
                       </section>
 
-                      {/* Блок 3 */}
-                      <section className="rounded-[18px] border border-[#E2DADD] bg-white p-4">
-                        <h4 className="font-extrabold text-[#111111] uppercase">
-                          3. Результат и методология (метрика 17)
-                        </h4>
-                        <p className="mt-1.5">
-                          Корректировки маршрута при первом разборе:{' '}
-                          <strong className="text-[#E91E78]">
-                            {metricsReport.block3ResultMethodology.m17RouteAdjustmentPct ?? '—'}%
-                          </strong>{' '}
-                          ({metricsReport.block3ResultMethodology.m17AdjustedCount}/
-                          {metricsReport.block3ResultMethodology.m17ReviewedCount})
-                        </p>
-                      </section>
-
-                      {/* Блок 4 */}
-                      <section className="rounded-[18px] border border-[#E2DADD] bg-white p-4 space-y-2">
-                        <h4 className="font-extrabold text-[#111111] uppercase">
-                          4. Кураторское сопровождение (метрики 18–20)
-                        </h4>
-                        <div className="grid grid-cols-2 gap-2">
-                          <div className="rounded-xl bg-[#FAF8F6] p-2.5">
-                            <p className="text-[10px] text-[#6F686C]">19. Полнота (SLA 48ч)</p>
-                            <p className="text-base font-extrabold">{metricsReport.block4CuratorSupport.m19SupportCompletenessPct ?? '—'}%</p>
-                          </div>
-                          <div className="rounded-xl bg-[#FAF8F6] p-2.5">
-                            <p className="text-[10px] text-[#6F686C]">20. Первый ответ (ср. / мед.)</p>
-                            <p className="text-base font-extrabold">
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <section className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-1.5">
+                          <h4 className="font-extrabold text-[#111111]">3. Методология (17) и кураторы (18–20)</h4>
+                          <p>
+                            Корректировки маршрута:{' '}
+                            <strong className="text-[#E91E78]">
+                              {metricsReport.block3ResultMethodology.m17RouteAdjustmentPct ?? '—'}%
+                            </strong>
+                          </p>
+                          <p>
+                            Полнота (SLA 48ч):{' '}
+                            <strong>{metricsReport.block4CuratorSupport.m19SupportCompletenessPct ?? '—'}%</strong>
+                          </p>
+                          <p>
+                            Первый ответ (среднее / медиана):{' '}
+                            <strong>
                               {metricsReport.block4CuratorSupport.m20FirstResponseMeanHours ?? '—'}ч /{' '}
                               {metricsReport.block4CuratorSupport.m20FirstResponseMedianHours ?? '—'}ч
-                            </p>
-                          </div>
-                        </div>
-                        {metricsReport.block4CuratorSupport.m18CuratorWorkload.map((c) => (
-                          <p key={c.curatorId} className="text-[11px] text-[#3E393C]">
-                            18. <strong>{c.name}</strong>: уч. {c.assignedMembers}, очередь {c.openQueue} (А: {c.pendingPointA})
+                            </strong>
                           </p>
-                        ))}
-                      </section>
+                        </section>
 
-                      {/* Блок 5 */}
-                      <section className="rounded-[18px] border border-[#E2DADD] bg-white p-4 space-y-1.5">
-                        <h4 className="font-extrabold text-[#111111] uppercase">
-                          5. Качество продукта (метрики 21–22)
-                        </h4>
-                        <p>
-                          21. Еженедельная ОС: отклик{' '}
-                          <strong>{metricsReport.block5ProductQuality.m21SurveyResponseRatePct ?? '—'}%</strong> ·
-                          ясность <strong>{metricsReport.block5ProductQuality.m21ClarityMean ?? '—'}</strong> ·
-                          польза <strong>{metricsReport.block5ProductQuality.m21UsefulnessMean ?? '—'}</strong>
-                        </p>
-                        <p>
-                          22. Уникальные сбои ключевых действий:{' '}
-                          <strong>{metricsReport.block5ProductQuality.m22UniqueErrorsCount}</strong>
-                        </p>
-                      </section>
+                        <section className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-1.5">
+                          <h4 className="font-extrabold text-[#111111]">5. Качество продукта (21–22)</h4>
+                          <p>
+                            Отклик еженедельного опроса:{' '}
+                            <strong>{metricsReport.block5ProductQuality.m21SurveyResponseRatePct ?? '—'}%</strong>
+                          </p>
+                          <p>
+                            Ясность:{' '}
+                            <strong>{metricsReport.block5ProductQuality.m21ClarityMean ?? '—'}</strong> · Польза:{' '}
+                            <strong>{metricsReport.block5ProductQuality.m21UsefulnessMean ?? '—'}</strong>
+                          </p>
+                          <p>
+                            Уникальные сбои:{' '}
+                            <strong>{metricsReport.block5ProductQuality.m22UniqueErrorsCount}</strong>
+                          </p>
+                        </section>
+                      </div>
                     </>
                   )}
+                </div>
+              )}
+
+              {/* ============ TAB: КОМАНДА (ТОЛЬКО ВЛАДЕЛЕЦ) ============ */}
+              {tab === 'roles' && isOwner && (
+                <div className="space-y-4">
+                  <div className="rounded-[22px] border border-[#E5DEE2] bg-white p-4 space-y-3 sm:p-5">
+                    <div>
+                      <h3 className="text-sm font-extrabold text-[#111111]">
+                        Выдача и отзыв ролей команды
+                      </h3>
+                      <p className="text-xs text-[#6F686C]">
+                        Доступно только владельцу клуба. Администраторы и кураторы не видят этот
+                        раздел.
+                      </p>
+                    </div>
+                    <div className="grid gap-2.5 sm:grid-cols-3">
+                      <input
+                        type="text"
+                        value={roleTgId}
+                        onChange={(e) => setRoleTgId(e.target.value)}
+                        placeholder="Telegram ID"
+                        className="min-h-[42px] rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3.5 text-xs"
+                      />
+                      <input
+                        type="text"
+                        value={roleName}
+                        onChange={(e) => setRoleName(e.target.value)}
+                        placeholder="Имя сотрудника"
+                        className="min-h-[42px] rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3.5 text-xs"
+                      />
+                      <select
+                        value={roleSelect}
+                        onChange={(e) => setRoleSelect(e.target.value as StaffRole)}
+                        className="min-h-[42px] rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3 text-xs font-semibold"
+                      >
+                        <option value="curator">Куратор</option>
+                        <option value="admin">Администратор</option>
+                        <option value="member">Отозвать роль</option>
+                      </select>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!authedCode || !roleTgId.trim()) {
+                          showToast('Введите Telegram ID сотрудника.', 'error');
+                          return;
+                        }
+                        const res = await setStaffRoleApi(authedCode, {
+                          telegramId: roleTgId.trim(),
+                          name: roleName.trim() || 'Сотрудник',
+                          role: roleSelect,
+                        });
+                        if (res.ok) {
+                          setRoleTgId('');
+                          setRoleName('');
+                          await loadStaffData(authedCode, staffRole!, memberSearch);
+                          showToast('Роль сотрудника обновлена.');
+                        } else {
+                          showToast(res.error || 'Недостаточно прав.', 'error');
+                        }
+                      }}
+                      className="min-h-[40px] rounded-full bg-[#111111] px-5 text-xs font-bold text-white hover:bg-[#E91E78]"
+                    >
+                      Сохранить роль
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    {(overview?.staff ?? []).map((st) => (
+                      <div
+                        key={st.telegramId}
+                        className="flex items-center justify-between rounded-[18px] border border-[#E5DEE2] bg-white px-4 py-3 text-xs"
+                      >
+                        <div>
+                          <p className="font-extrabold text-[#111111]">{st.name}</p>
+                          <p className="text-[#6F686C]">{st.telegramId}</p>
+                        </div>
+                        <span className="rounded-full bg-[#FCD6E7] px-3 py-1 text-[11px] font-bold text-[#B8135C]">
+                          {ROLE_LABELS[st.role]}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

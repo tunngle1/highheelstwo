@@ -3,6 +3,7 @@ import {
   assertCuratorMemberAccess,
   assertRole,
   assignMemberToCurator,
+  deleteLesson,
   getCuratorWorkload,
   listMembersForActor,
   loadAdminStore,
@@ -259,7 +260,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
 
       if (action === 'upsert_lesson') {
         const lessonRes = upsertLesson(adminStore, actor, {
-          id: String(body.id ?? ''),
+          id: typeof body.id === 'string' && body.id.trim() ? body.id.trim() : undefined,
           skillId: typeof body.skillId === 'string' ? body.skillId : undefined,
           internalLevel:
             body.internalLevel === 1 || body.internalLevel === 2 || body.internalLevel === 3
@@ -274,6 +275,8 @@ export default async function handler(req: VercelReq, res: VercelRes) {
           coverUrl: typeof body.coverUrl === 'string' ? body.coverUrl : undefined,
           kinescopeVideoId:
             typeof body.kinescopeVideoId === 'string' ? body.kinescopeVideoId : undefined,
+          kinescopeEmbedUrl:
+            typeof body.kinescopeEmbedUrl === 'string' ? body.kinescopeEmbedUrl : undefined,
           publishStatus:
             body.publishStatus === 'draft' || body.publishStatus === 'published'
               ? body.publishStatus
@@ -282,9 +285,16 @@ export default async function handler(req: VercelReq, res: VercelRes) {
             body.accessType === 'bonus' || body.accessType === 'route'
               ? body.accessType
               : undefined,
-        } as Partial<AdminLessonEntry> & { id: string });
+        } as Partial<AdminLessonEntry> & { id?: string });
         await saveAdminStore(lessonRes.store);
         res.status(200).json({ ok: true, lesson: lessonRes.lesson });
+        return;
+      }
+
+      if (action === 'delete_lesson') {
+        const deleted = deleteLesson(adminStore, actor, String(body.lessonId ?? body.id ?? ''));
+        await saveAdminStore(deleted.store);
+        res.status(200).json({ ok: true, deletedId: deleted.deletedId });
         return;
       }
 

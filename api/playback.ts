@@ -1,3 +1,6 @@
+import { loadAdminStore } from './_adminStore.mjs';
+import type { AdminStoreData } from './_adminStore.d.ts';
+
 interface VercelReq {
   query?: Record<string, string | string[] | undefined>;
 }
@@ -48,9 +51,32 @@ export default async function handler(req: VercelReq, res: VercelRes) {
   const slot = readSingleQuery(req.query?.slot);
   const isFirstSlot = slot === 'first';
 
-  const mapping =
+  let mapping: typeof DEFAULT_TEST_KINESCOPE_VIDEO | undefined =
     LESSON_KINESCOPE_MAP[lessonId] ??
     (isFirstSlot ? DEFAULT_TEST_KINESCOPE_VIDEO : undefined);
+
+  try {
+    const adminStore: AdminStoreData = await loadAdminStore();
+    const adminLesson = adminStore.lessons.find((l) => l.id === lessonId);
+    if (adminLesson) {
+      const rawId = (adminLesson.kinescopeVideoId || '').trim();
+      const rawEmbed = (adminLesson.kinescopeEmbedUrl || '').trim();
+      const isDirectUrl = rawId.startsWith('http://') || rawId.startsWith('https://');
+      const resolvedEmbed = rawEmbed || (isDirectUrl ? rawId : '');
+      const resolvedVideoId = !isDirectUrl && rawId ? rawId : mapping?.videoId || '';
+      if (resolvedVideoId || resolvedEmbed) {
+        mapping = {
+          videoId: resolvedVideoId || `embed_${lessonId}`,
+          fallbackEmbedUrl:
+            resolvedEmbed || `https://kinescope.io/embed/${encodeURIComponent(resolvedVideoId)}`,
+          fallbackTitle: adminLesson.title || 'Урок High Heels Club',
+          fallbackDuration: (adminLesson.durationMinutes || 8) * 60,
+        };
+      }
+    }
+  } catch {
+    // Fallback to static map if admin store is unreachable
+  }
 
   if (!mapping) {
     res.status(200).json({ hasVideo: false, provider: null } satisfies KinescopePlaybackPayload);

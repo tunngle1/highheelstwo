@@ -57,8 +57,10 @@ export interface AdminLessonEntry {
   instruction: string;
   coverUrl?: string;
   kinescopeVideoId?: string;
+  kinescopeEmbedUrl?: string;
   publishStatus: 'draft' | 'published';
   accessType: 'route' | 'bonus';
+  publishedAtIso?: string;
   updatedAtIso: string;
 }
 
@@ -133,9 +135,14 @@ export function listMembersForActor(
 export function upsertLesson(
   store: AdminStoreData,
   actor: StaffActor,
-  payload: Partial<AdminLessonEntry> & { id: string },
+  payload: Partial<AdminLessonEntry> & { id?: string },
   now?: Date
 ): { store: AdminStoreData; lesson: AdminLessonEntry };
+export function deleteLesson(
+  store: AdminStoreData,
+  actor: StaffActor,
+  lessonId: string
+): { store: AdminStoreData; deletedId: string };
 export function getCuratorWorkload(
   store: AdminStoreData,
   submissions?: Array<{ memberTelegramId: string; type: string; status: string }>

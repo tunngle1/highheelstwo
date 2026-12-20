@@ -28,6 +28,8 @@ import {
   updateSubmissionRecord,
 } from '../api/_submissionsStore.mjs';
 import adminHandler from '../api/admin.ts';
+import { loadAdminStore } from '../api/_adminStore.mjs';
+import type { AdminStoreData } from '../api/_adminStore.d.ts';
 import metricsHandler from '../api/metrics.ts';
 import {
   applyGetCourseEvent,
@@ -685,9 +687,32 @@ export function createApiApp(): express.Express {
     res.setHeader('Cache-Control', 'no-store');
     const lessonId = String(req.query.lessonId || '').trim();
     const isFirstSlot = req.query.slot === 'first';
-    const mapping =
+    let mapping =
       LESSON_KINESCOPE_MAP[lessonId] ??
       (isFirstSlot ? DEFAULT_TEST_KINESCOPE_VIDEO : undefined);
+
+    try {
+      const adminStore: AdminStoreData = await loadAdminStore();
+      const adminLesson = adminStore.lessons.find((l) => l.id === lessonId);
+      if (adminLesson) {
+        const rawId = (adminLesson.kinescopeVideoId || '').trim();
+        const rawEmbed = (adminLesson.kinescopeEmbedUrl || '').trim();
+        const isDirectUrl = rawId.startsWith('http://') || rawId.startsWith('https://');
+        const resolvedEmbed = rawEmbed || (isDirectUrl ? rawId : '');
+        const resolvedVideoId = !isDirectUrl && rawId ? rawId : mapping?.videoId || '';
+        if (resolvedVideoId || resolvedEmbed) {
+          mapping = {
+            videoId: resolvedVideoId || `embed_${lessonId}`,
+            fallbackEmbedUrl:
+              resolvedEmbed || `https://kinescope.io/embed/${encodeURIComponent(resolvedVideoId)}`,
+            fallbackTitle: adminLesson.title || 'Урок High Heels Club',
+            fallbackDuration: (adminLesson.durationMinutes || 8) * 60,
+          };
+        }
+      }
+    } catch {
+      // Fallback safely
+    }
 
     if (!mapping) {
       res.json({ hasVideo: false, provider: null } satisfies KinescopePlaybackPayload);
