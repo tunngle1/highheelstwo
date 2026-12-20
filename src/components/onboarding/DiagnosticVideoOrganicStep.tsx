@@ -88,7 +88,11 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
         onCancel={onCancel}
       />
 
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain px-5 pt-3.5 pb-4 space-y-3.5">
+      <div
+        className={`relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-5 pt-3.5 pb-4 ${
+          submitted ? 'flex flex-col' : 'space-y-3.5'
+        }`}
+      >
         {submitted ? (
           <div className="my-auto space-y-4">
             <div className="relative shrink-0 overflow-hidden rounded-[24px] bg-[#111111] p-6 text-white shadow-club-floating">
