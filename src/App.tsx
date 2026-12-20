@@ -644,6 +644,7 @@ export default function App() {
         initialMode={curatorMode}
         allowStaffTabs={isStaffMode}
         user={state.user}
+        onboarding={state.onboarding}
         route={state.route}
         supportPreference={state.onboarding?.supportPreference}
         levelAssessment={state.onboarding?.levelAssessment ?? null}

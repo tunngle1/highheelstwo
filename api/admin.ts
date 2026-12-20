@@ -104,6 +104,11 @@ export default async function handler(req: VercelReq, res: VercelRes) {
           subscription: sub
             ? {
                 status: resolveEffectiveStatus(sub),
+                orderId: sub.orderId ?? null,
+                gcUserId: sub.gcUserId ?? null,
+                lastEvent: sub.lastEvent ?? null,
+                lastPaymentFailedAtIso: sub.lastPaymentFailedAtIso ?? null,
+                updatedAtIso: sub.updatedAtIso ?? null,
                 paidPeriodStartIso: sub.paidPeriodStartIso ?? null,
                 paidUntilIso: sub.paidUntilIso ?? null,
                 accessUntilIso: sub.accessUntilIso ?? null,
@@ -145,10 +150,15 @@ export default async function handler(req: VercelReq, res: VercelRes) {
 
       // Overview (role-scoped)
       const isAdminOrOwner = actor.role === 'admin' || actor.role === 'owner';
+      const visibleMemberIds = new Set(members.map((m) => m.telegramId));
+      const scopedSubmissions = submissionsStore.submissions.filter(
+        (s) => isAdminOrOwner || visibleMemberIds.has(s.memberTelegramId)
+      );
       res.status(200).json({
         ok: true,
         actor,
         members,
+        submissions: scopedSubmissions,
         curators: isAdminOrOwner ? adminStore.curators : [],
         workload: isAdminOrOwner
           ? getCuratorWorkload(adminStore, submissionsStore.submissions)

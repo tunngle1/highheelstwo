@@ -1,9 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
   BarChart3,
   CheckCircle2,
   ChevronDown,
+  ChevronRight,
   Download,
   ExternalLink,
   Eye,
@@ -41,7 +44,7 @@ import {
 } from '../api/adminApi';
 import { downloadMetricsCsv, fetchMetricsReport } from '../api/metricsApi';
 import { updateSubmissionOnServer, uploadVideoToKinescope } from '../api/videoUploadApi';
-import { SKILLS, SKILL_MAP } from '../data/lessons';
+import { DIRECTIONS, SKILLS, SKILL_MAP } from '../data/lessons';
 import type {
   CuratorMessage,
   DancerLevelAssessment,
@@ -50,6 +53,7 @@ import type {
   LessonWatchMetric,
   LevelChangeHistoryEntry,
   LevelChangeSource,
+  OnboardingData,
   PersonalRoute,
   PracticeSubmission,
   SkillId,
@@ -62,6 +66,7 @@ interface CuratorDrawerProps {
   initialMode?: 'chat' | 'studio' | 'stats';
   allowStaffTabs?: boolean;
   user: TelegramUserProfile;
+  onboarding?: OnboardingData | null;
   route: PersonalRoute | null;
   supportPreference?: SupportPreference;
   levelAssessment?: DancerLevelAssessment | null;
@@ -187,11 +192,59 @@ function resolvePreviewEmbedUrl(videoId?: string, embedUrl?: string): string {
   return `https://kinescope.io/embed/${encodeURIComponent(cleanId)}`;
 }
 
+function formatCheckpointStatusRu(status?: string): { label: string; className: string } {
+  switch (status) {
+    case 'approved':
+      return { label: 'Проверено', className: 'bg-[#E3F9E5] text-[#1E6B38]' };
+    case 'submitted':
+      return { label: 'Ждёт проверки', className: 'bg-[#FEF3C7] text-[#92400E]' };
+    case 'in_review':
+      return { label: 'На проверке', className: 'bg-[#FCE7F3] text-[#BE185D]' };
+    case 'more_video_needed':
+      return { label: 'Нужно ещё видео', className: 'bg-[#FEE2E2] text-[#991B1B]' };
+    case 'revision_needed':
+      return { label: 'На доработке', className: 'bg-[#FEE2E2] text-[#991B1B]' };
+    default:
+      return { label: 'Не сдано', className: 'bg-[#F3F4F6] text-[#6B7280]' };
+  }
+}
+
+function formatSubscriptionEventRu(event?: string | null): string {
+  switch (event) {
+    case 'subscribed':
+      return 'Первая оплата';
+    case 'renewed':
+      return 'Продление подписки';
+    case 'payment_failed':
+      return 'Ошибка списания';
+    case 'autorenew_disabled':
+      return 'Автопродление отключено';
+    case 'expired':
+      return 'Подписка завершена';
+    case 'manual_access_granted':
+      return 'Доступ выдан вручную';
+    case 'manual_access_revoked':
+      return 'Доступ отозван вручную';
+    case 'checkout_created':
+      return 'Создан счёт GetCourse';
+    default:
+      return '—';
+  }
+}
+
+const ADJUSTMENT_REASON_CHIPS = [
+  'По видео Точки А',
+  'Усилить базу',
+  'С учётом цели',
+  'Запрос участницы',
+];
+
 export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   open,
   initialMode = 'studio',
   allowStaffTabs = false,
   user,
+  onboarding,
   route,
   supportPreference,
   initialScores,
@@ -230,21 +283,33 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   const [memberSearch, setMemberSearch] = useState('');
   const [expandedMemberId, setExpandedMemberId] = useState<string | null>(null);
   const [memberManualDates, setMemberManualDates] = useState<Record<string, string>>({});
+  const [memberChatEdits, setMemberChatEdits] = useState<Record<string, string>>({});
 
   // Кураторы
   const [newCuratorName, setNewCuratorName] = useState('');
   const [newCuratorLink, setNewCuratorLink] = useState('https://t.me/');
+  const [curatorChatEdits, setCuratorChatEdits] = useState<Record<string, string>>({});
 
   // Роли команды (owner)
   const [roleTgId, setRoleTgId] = useState('');
   const [roleName, setRoleName] = useState('');
   const [roleSelect, setRoleSelect] = useState<StaffRole>('curator');
 
-  // Проверка видео куратором
+  // Проверка видео куратором (пошагово: список участниц -> карточка)
+  const [curatorSearch, setCuratorSearch] = useState('');
+  const [curatorFilter, setCuratorFilter] = useState<'all' | 'pending' | 'point_a' | 'point_b' | 'self_paced'>('all');
+  const [selectedCuratorMemberId, setSelectedCuratorMemberId] = useState<string | null>(null);
+  const [videoTab, setVideoTab] = useState<'point_a' | 'point_b' | 'practice'>('point_a');
   const [expertScores, setExpertScores] = useState<ExpertSkillScores>(() =>
     route?.expertDiagnosticScores ?? createEmptyExpertScores()
   );
   const [selectedCheckpoint, setSelectedCheckpoint] = useState<'point_a' | 'point_b'>('point_a');
+  const [showManualAdjust, setShowManualAdjust] = useState(false);
+  const [manualPriorityOrder, setManualPriorityOrder] = useState<SkillId[]>(() =>
+    route?.prioritySkills?.length === 6 ? [...route.prioritySkills] : SKILLS.map((s) => s.id)
+  );
+  const [manualLevelOverrides, setManualLevelOverrides] = useState<Partial<Record<SkillId, DifficultyLevel>>>({});
+  const [selectedReasons, setSelectedReasons] = useState<string[]>([]);
   const [activeSubId, setActiveSubId] = useState<string | null>(null);
   const [refreshingVideoId, setRefreshingVideoId] = useState<string | null>(null);
 
@@ -461,7 +526,21 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   };
 
   const handlePublishScores = async (memberTgId: string) => {
-    onPublishExpertDiagnostic?.(expertScores, { targetCheckpoint: selectedCheckpoint });
+    const hasManualOverride =
+      showManualAdjust &&
+      (Object.keys(manualLevelOverrides).length > 0 ||
+        (route?.prioritySkills && manualPriorityOrder.join(',') !== route.prioritySkills.join(',')) ||
+        selectedReasons.length > 0);
+    onPublishExpertDiagnostic?.(expertScores, {
+      targetCheckpoint: selectedCheckpoint,
+      ...(hasManualOverride
+        ? {
+            priorityOrder: manualPriorityOrder,
+            levelOverrides: manualLevelOverrides,
+            adjustmentReasons: selectedReasons.length > 0 ? selectedReasons : ['По видео Точки А'],
+          }
+        : {}),
+    });
     if (authedCode) {
       const apiRes = await publishDiagnosticApi(authedCode, {
         memberTelegramId: memberTgId,
@@ -477,7 +556,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
     showToast(
       selectedCheckpoint === 'point_a'
         ? 'Оценки Точки А опубликованы — маршрут пересчитан.'
-        : 'Итоговые оценки Точки Б опубликованы.'
+        : 'Итоговые оценки Точки Б опубликованы (новый месяц не запускается автоматически).'
     );
   };
 
@@ -1386,6 +1465,9 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                         const isOpen = expandedMemberId === m.telegramId;
                         const subStatus = SUB_STATUS_LABELS[m.subscription?.status || 'none'] ?? SUB_STATUS_LABELS.none;
                         const manualDate = memberManualDates[m.telegramId] || '2027-04-01';
+                        const pointAChip = formatCheckpointStatusRu(m.pointAStatus);
+                        const pointBChip = formatCheckpointStatusRu(m.pointBStatus);
+                        const chatLinkVal = memberChatEdits[m.telegramId] ?? m.curatorChatLink ?? '';
                         return (
                           <div
                             key={m.telegramId}
@@ -1397,7 +1479,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                               className="flex w-full flex-wrap items-center justify-between gap-2 p-4 text-left hover:bg-[#FAF8F6]"
                             >
                               <div className="min-w-0">
-                                <div className="flex flex-wrap items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-1.5">
                                   <span className="text-sm font-extrabold text-[#111111]">
                                     {m.name}
                                   </span>
@@ -1408,6 +1490,12 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                   )}
                                   <span className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${subStatus.className}`}>
                                     {subStatus.label}
+                                  </span>
+                                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${pointAChip.className}`}>
+                                    А: {pointAChip.label}
+                                  </span>
+                                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${pointBChip.className}`}>
+                                    Б: {pointBChip.label}
                                   </span>
                                 </div>
                                 <p className="mt-1 text-xs text-[#6F686C]">
@@ -1426,7 +1514,28 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
 
                             {isOpen && (
                               <div className="space-y-4 border-t border-[#F0EAED] bg-[#FAF8F6]/70 p-4 text-xs">
-                                <div className="grid gap-2 sm:grid-cols-3">
+                                {/* Анкета участницы (ADM-01) */}
+                                <div className="rounded-xl border border-[#E5DEE2] bg-white p-3 space-y-2">
+                                  <p className="font-bold text-[#111111]">Анкета и формат</p>
+                                  <p className="text-[#3E393C]">
+                                    Цель: <strong>{m.goalLabel || 'не указана'}</strong> · Направление:{' '}
+                                    <strong>{m.directionId ? (DIRECTIONS.find((d) => d.id === m.directionId)?.title || m.directionId) : '—'}</strong> ·
+                                    Формат: <strong>{m.supportPreference === 'self_paced' ? 'В своём ритме' : m.supportPreference === 'support' ? 'С поддержкой куратора' : '—'}</strong>
+                                  </p>
+                                  {m.initialScores && (
+                                    <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+                                      {SKILLS.map((sk) => (
+                                        <div key={sk.id} className="rounded-lg bg-[#FAF8F6] px-2 py-1 text-center">
+                                          <p className="truncate text-[10px] text-[#6F686C]">{sk.shortName}</p>
+                                          <p className="font-extrabold text-[#111111]">{m.initialScores?.[sk.id] ?? '—'}</p>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+
+                                {/* Платежи и 3 даты подписки (без данных карт, ADM-01) */}
+                                <div className="grid gap-2 sm:grid-cols-4">
                                   <div className="rounded-xl bg-white p-3">
                                     <p className="text-[11px] text-[#6F686C]">Оплачено до</p>
                                     <p className="mt-0.5 font-bold text-[#111111]">
@@ -1449,11 +1558,23 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                         : 'Неизвестно'}
                                     </p>
                                   </div>
+                                  <div className="rounded-xl bg-white p-3">
+                                    <p className="text-[11px] text-[#6F686C]">Заказ / событие</p>
+                                    <p className="mt-0.5 truncate font-bold text-[#111111]">
+                                      {m.subscription?.orderId ? `№${m.subscription.orderId} · ` : ''}
+                                      {formatSubscriptionEventRu(m.subscription?.lastEvent)}
+                                    </p>
+                                    {m.subscription?.lastPaymentFailedAtIso && (
+                                      <p className="mt-0.5 text-[10px] font-bold text-[#B91C1C]">
+                                        Сбой: {formatDateShort(m.subscription.lastPaymentFailedAtIso)}
+                                      </p>
+                                    )}
+                                  </div>
                                 </div>
 
                                 <div className="grid gap-3 sm:grid-cols-2">
                                   <div className="rounded-xl border border-[#E5DEE2] bg-white p-3 space-y-2">
-                                    <p className="font-bold text-[#111111]">Назначенный куратор</p>
+                                    <p className="font-bold text-[#111111]">Куратор и ссылка на TG-чат</p>
                                     <select
                                       value={m.assignedCuratorId || ''}
                                       onChange={async (e) => {
@@ -1461,6 +1582,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                         const res = await assignCuratorApi(authedCode, {
                                           memberTelegramId: m.telegramId,
                                           curatorId: e.target.value,
+                                          curatorChatLink: chatLinkVal || undefined,
                                         });
                                         if (res.ok) {
                                           await loadStaffData(authedCode, staffRole!, memberSearch);
@@ -1475,9 +1597,38 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                         </option>
                                       ))}
                                     </select>
-                                    <p className="text-[11px] text-[#6F686C]">
-                                      Точка А: {m.pointAStatus} · Точка Б: {m.pointBStatus}
-                                    </p>
+                                    <div className="flex gap-1.5">
+                                      <input
+                                        type="url"
+                                        value={chatLinkVal}
+                                        onChange={(e) =>
+                                          setMemberChatEdits((prev) => ({
+                                            ...prev,
+                                            [m.telegramId]: e.target.value,
+                                          }))
+                                        }
+                                        placeholder="https://t.me/..."
+                                        className="min-h-[36px] flex-1 rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-2.5 text-[11px]"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={async () => {
+                                          if (!authedCode || !m.assignedCuratorId) return;
+                                          const res = await assignCuratorApi(authedCode, {
+                                            memberTelegramId: m.telegramId,
+                                            curatorId: m.assignedCuratorId,
+                                            curatorChatLink: chatLinkVal.trim(),
+                                          });
+                                          if (res.ok) {
+                                            await loadStaffData(authedCode, staffRole!, memberSearch);
+                                            showToast('Ссылка на Telegram-чат сохранена.');
+                                          }
+                                        }}
+                                        className="min-h-[36px] rounded-xl bg-[#111111] px-3 text-[11px] font-bold text-white"
+                                      >
+                                        Сохранить
+                                      </button>
+                                    </div>
                                   </div>
 
                                   <div className="rounded-xl border border-[#E5DEE2] bg-white p-3 space-y-2">
@@ -1597,232 +1748,671 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                   </div>
 
                   <div className="grid gap-3 sm:grid-cols-2">
-                    {(overview?.workload ?? []).map((w) => (
-                      <div
-                        key={w.curatorId}
-                        className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-2"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <h4 className="text-sm font-extrabold text-[#111111]">{w.name}</h4>
-                          <a
-                            href={w.telegramChatLink}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-xs font-bold text-[#E91E78] hover:underline"
-                          >
-                            Чат ↗
-                          </a>
+                    {(overview?.workload ?? []).map((w) => {
+                      const editedLink = curatorChatEdits[w.curatorId] ?? w.telegramChatLink;
+                      return (
+                        <div
+                          key={w.curatorId}
+                          className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-2.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <h4 className="text-sm font-extrabold text-[#111111]">{w.name}</h4>
+                            <a
+                              href={w.telegramChatLink}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-xs font-bold text-[#E91E78] hover:underline"
+                            >
+                              Открыть чат ↗
+                            </a>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                            <div className="rounded-xl bg-[#FAF8F6] p-2">
+                              <p className="text-[10px] text-[#6F686C]">Участниц</p>
+                              <p className="text-base font-extrabold">{w.assignedMembersCount}</p>
+                            </div>
+                            <div className="rounded-xl bg-[#FAF8F6] p-2">
+                              <p className="text-[10px] text-[#6F686C]">Очередь</p>
+                              <p className="text-base font-extrabold text-[#E91E78]">{w.pendingQueueCount}</p>
+                            </div>
+                            <div className="rounded-xl bg-[#FAF8F6] p-2">
+                              <p className="text-[10px] text-[#6F686C]">Точка А</p>
+                              <p className="text-base font-extrabold">{w.pendingPointACount}</p>
+                            </div>
+                          </div>
+                          <div className="flex gap-1.5 pt-1">
+                            <input
+                              type="url"
+                              value={editedLink}
+                              onChange={(e) =>
+                                setCuratorChatEdits((prev) => ({
+                                  ...prev,
+                                  [w.curatorId]: e.target.value,
+                                }))
+                              }
+                              placeholder="https://t.me/..."
+                              className="min-h-[34px] flex-1 rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-2.5 text-[11px]"
+                            />
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!authedCode) return;
+                                const res = await addCuratorApi(authedCode, {
+                                  id: w.curatorId,
+                                  name: w.name,
+                                  telegramChatLink: editedLink.trim(),
+                                });
+                                if (res.ok) {
+                                  await loadStaffData(authedCode, staffRole!, memberSearch);
+                                  showToast(`Ссылка чата для ${w.name} обновлена.`);
+                                }
+                              }}
+                              className="min-h-[34px] rounded-xl bg-[#111111] px-3 text-[11px] font-bold text-white"
+                            >
+                              Сохранить
+                            </button>
+                          </div>
                         </div>
-                        <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                          <div className="rounded-xl bg-[#FAF8F6] p-2">
-                            <p className="text-[10px] text-[#6F686C]">Участниц</p>
-                            <p className="text-base font-extrabold">{w.assignedMembersCount}</p>
-                          </div>
-                          <div className="rounded-xl bg-[#FAF8F6] p-2">
-                            <p className="text-[10px] text-[#6F686C]">Очередь</p>
-                            <p className="text-base font-extrabold text-[#E91E78]">{w.pendingQueueCount}</p>
-                          </div>
-                          <div className="rounded-xl bg-[#FAF8F6] p-2">
-                            <p className="text-[10px] text-[#6F686C]">Точка А</p>
-                            <p className="text-base font-extrabold">{w.pendingPointACount}</p>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
 
-              {/* ============ TAB: ПРОВЕРКА ВИДЕО (КУРАТОР) ============ */}
-              {tab === 'reviews' && (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-[#E5DEE2] bg-white p-4">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-sm font-extrabold text-[#111111]">
-                          {user.firstName} {user.lastName}
+              {/* ============ TAB: ПАНЕЛЬ КУРАТОРА (2-ШАГОВЫЙ СЦЕНАРИЙ) ============ */}
+              {tab === 'reviews' && (() => {
+                // Объединяем закреплённых участниц с сервера + текущую локальную участницу для удобства демо
+                const serverMembers = overview?.members ?? [];
+                const localPointA =
+                  submissions.find((s) => s.type === 'diagnostic')?.status ?? 'not_submitted';
+                const localPointB =
+                  submissions.find((s) => s.type === 'point_b')?.status ?? 'not_submitted';
+                const localMemberEntry: StaffMemberWithSub = {
+                  telegramId: user.telegramId,
+                  name: `${user.firstName}${user.lastName ? ` ${user.lastName}` : ''}`,
+                  username: user.username,
+                  goalLabel: onboarding?.primaryGoal || onboarding?.goal12Weeks,
+                  directionId: onboarding?.directionId,
+                  supportPreference: onboarding?.supportPreference ?? supportPreference,
+                  assignedCuratorName: user.curatorName,
+                  curatorChatLink: user.curatorChatLink,
+                  pointAStatus: localPointA,
+                  pointBStatus: localPointB,
+                  routeStatus: route?.methodologyStatus ?? 'preliminary_demo',
+                  initialScores: initialScores ?? onboarding?.initialScores,
+                  updatedAtIso: new Date().toISOString(),
+                  subscription: null,
+                };
+                const curatorMembersList: StaffMemberWithSub[] =
+                  serverMembers.some((m) => m.telegramId === user.telegramId)
+                    ? serverMembers
+                    : [localMemberEntry, ...serverMembers];
+
+                const waitACount = curatorMembersList.filter(
+                  (m) => m.pointAStatus === 'submitted' || m.pointAStatus === 'in_review'
+                ).length;
+                const waitBCount = curatorMembersList.filter(
+                  (m) => m.pointBStatus === 'submitted' || m.pointBStatus === 'in_review'
+                ).length;
+
+                const filteredCuratorMembers = curatorMembersList.filter((m) => {
+                  const q = curatorSearch.trim().toLowerCase();
+                  if (q && !m.name.toLowerCase().includes(q) && !(m.username || '').toLowerCase().includes(q)) {
+                    return false;
+                  }
+                  if (curatorFilter === 'pending') {
+                    return (
+                      m.pointAStatus === 'submitted' ||
+                      m.pointAStatus === 'in_review' ||
+                      m.pointBStatus === 'submitted' ||
+                      m.pointBStatus === 'in_review'
+                    );
+                  }
+                  if (curatorFilter === 'point_a') {
+                    return m.pointAStatus === 'submitted' || m.pointAStatus === 'in_review';
+                  }
+                  if (curatorFilter === 'point_b') {
+                    return m.pointBStatus === 'submitted' || m.pointBStatus === 'in_review';
+                  }
+                  if (curatorFilter === 'self_paced') {
+                    return m.supportPreference === 'self_paced';
+                  }
+                  return true;
+                });
+
+                const selectedMember = selectedCuratorMemberId
+                  ? curatorMembersList.find((m) => m.telegramId === selectedCuratorMemberId) ?? null
+                  : null;
+
+                if (!selectedMember) {
+                  // --- ШАГ 1: СПИСОК МОИХ УЧАСТНИЦ И ОЧЕРЕДЬ ---
+                  return (
+                    <div className="space-y-4">
+                      <div>
+                        <h3 className="text-base font-extrabold text-[#111111]">
+                          Мои участницы и очередь проверок
                         </h3>
-                        {supportPreference === 'self_paced' && (
+                        <p className="text-xs text-[#6F686C]">
+                          Выберите участницу, чтобы посмотреть видео Точки А / Б и выставить оценки
+                          по 6 навыкам. Текстовое общение проходит в Telegram.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2.5">
+                        <div className="rounded-2xl border border-[#E5DEE2] bg-white p-3.5">
+                          <p className="text-[11px] text-[#6F686C]">Моих участниц</p>
+                          <p className="text-2xl font-extrabold text-[#111111] tabular-nums">
+                            {curatorMembersList.length}
+                          </p>
+                        </div>
+                        <div className="rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] p-3.5">
+                          <p className="text-[11px] text-[#92400E]">Ждут Точку А</p>
+                          <p className="text-2xl font-extrabold text-[#92400E] tabular-nums">
+                            {waitACount}
+                          </p>
+                        </div>
+                        <div className="rounded-2xl border border-[#FBCFE8] bg-[#FDF2F8] p-3.5">
+                          <p className="text-[11px] text-[#9D174D]">Ждут Точку Б</p>
+                          <p className="text-2xl font-extrabold text-[#BE185D] tabular-nums">
+                            {waitBCount}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2.5 rounded-2xl border border-[#E5DEE2] bg-white p-3">
+                        <div className="relative">
+                          <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6F686C]" />
+                          <input
+                            type="text"
+                            value={curatorSearch}
+                            onChange={(e) => setCuratorSearch(e.target.value)}
+                            placeholder="Найти участницу по имени или @username..."
+                            className="min-h-[40px] w-full rounded-xl border border-[#E5DEE2] bg-[#FAF8F6] pl-10 pr-3 text-xs focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                          />
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {[
+                            { id: 'all' as const, label: 'Все' },
+                            { id: 'pending' as const, label: 'Ждут проверку' },
+                            { id: 'point_a' as const, label: 'Точка А' },
+                            { id: 'point_b' as const, label: 'Точка Б' },
+                            { id: 'self_paced' as const, label: 'В своём ритме' },
+                          ].map((f) => (
+                            <button
+                              key={f.id}
+                              type="button"
+                              onClick={() => setCuratorFilter(f.id)}
+                              className={`rounded-full px-3 py-1 text-[11px] font-bold transition-colors ${
+                                curatorFilter === f.id
+                                  ? 'bg-[#111111] text-white'
+                                  : 'bg-[#F7F4F6] text-[#5E575B] hover:bg-[#EAE3E6]'
+                              }`}
+                            >
+                              {f.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {filteredCuratorMembers.length === 0 ? (
+                        <p className="rounded-2xl bg-white p-6 text-center text-xs text-[#6F686C]">
+                          По выбранному фильтру участниц не найдено.
+                        </p>
+                      ) : (
+                        <div className="space-y-2.5">
+                          {filteredCuratorMembers.map((m) => {
+                            const chipA = formatCheckpointStatusRu(m.pointAStatus);
+                            const chipB = formatCheckpointStatusRu(m.pointBStatus);
+                            return (
+                              <button
+                                key={m.telegramId}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedCuratorMemberId(m.telegramId);
+                                  setSelectedCheckpoint(
+                                    m.pointBStatus === 'submitted' || m.pointBStatus === 'in_review'
+                                      ? 'point_b'
+                                      : 'point_a'
+                                  );
+                                  setVideoTab(
+                                    m.pointBStatus === 'submitted' || m.pointBStatus === 'in_review'
+                                      ? 'point_b'
+                                      : 'point_a'
+                                  );
+                                }}
+                                className="flex w-full flex-col gap-3 rounded-[20px] border border-[#E5DEE2] bg-white p-4 text-left transition-colors hover:border-[#E91E78] sm:flex-row sm:items-center sm:justify-between"
+                              >
+                                <div className="min-w-0 space-y-1.5">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="text-sm font-extrabold text-[#111111]">
+                                      {m.name}
+                                    </span>
+                                    {/* Бейдж показывается ТОЛЬКО для формата «В своём ритме» (ONB-16) */}
+                                    {m.supportPreference === 'self_paced' && (
+                                      <span className="rounded-full bg-[#EDE9FE] px-2.5 py-0.5 text-[10px] font-bold text-[#6D28D9]">
+                                        В своём ритме
+                                      </span>
+                                    )}
+                                    <span
+                                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                                        m.routeStatus === 'curator_confirmed'
+                                          ? 'bg-[#E3F9E5] text-[#1E6B38]'
+                                          : 'bg-[#F3F4F6] text-[#4B5563]'
+                                      }`}
+                                    >
+                                      {m.routeStatus === 'curator_confirmed'
+                                        ? 'Маршрут подтверждён'
+                                        : 'Предварительный маршрут'}
+                                    </span>
+                                  </div>
+                                  <p className="truncate text-xs text-[#6F686C]">
+                                    {m.goalLabel ? `Цель: ${m.goalLabel}` : m.username || m.telegramId}
+                                  </p>
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${chipA.className}`}>
+                                      Точка А: {chipA.label}
+                                    </span>
+                                    <span className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${chipB.className}`}>
+                                      Точка Б: {chipB.label}
+                                    </span>
+                                  </div>
+                                </div>
+                                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#111111] px-4 py-2 text-xs font-bold text-white">
+                                  <span>Открыть карточку</span>
+                                  <ChevronRight className="h-3.5 w-3.5" />
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
+                // --- ШАГ 2: КАРТОЧКА УЧАСТНИЦЫ ---
+                const allVisibleSubs = [
+                  ...(overview?.submissions ?? []).filter(
+                    (s) => s.memberTelegramId === selectedMember.telegramId
+                  ),
+                  ...(selectedMember.telegramId === user.telegramId ? submissions : []),
+                ].filter((s, idx, arr) => arr.findIndex((x) => x.id === s.id) === idx);
+
+                const subsByTab = allVisibleSubs.filter((s) =>
+                  videoTab === 'point_a'
+                    ? s.type === 'diagnostic'
+                    : videoTab === 'point_b'
+                    ? s.type === 'point_b'
+                    : s.type === 'practice' || s.type === 'checkpoint'
+                );
+                const currentSub =
+                  subsByTab.find((s) => s.id === activeSubId) ?? subsByTab[0] ?? null;
+
+                const memberScores = selectedMember.initialScores ?? initialScores;
+                const memberDirection = selectedMember.directionId
+                  ? DIRECTIONS.find((d) => d.id === selectedMember.directionId)?.title
+                  : null;
+
+                const movePriority = (idx: number, dir: -1 | 1) => {
+                  const targetIdx = idx + dir;
+                  if (targetIdx < 0 || targetIdx >= manualPriorityOrder.length) return;
+                  const next = [...manualPriorityOrder];
+                  [next[idx], next[targetIdx]] = [next[targetIdx], next[idx]];
+                  setManualPriorityOrder(next);
+                };
+
+                return (
+                  <div className="space-y-4 pb-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCuratorMemberId(null)}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#111111] shadow-xs hover:bg-[#EAE3E6]"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                        <span>Все мои участницы</span>
+                      </button>
+
+                      <a
+                        href={selectedMember.curatorChatLink || user.curatorChatLink || 'https://t.me/highheelsclub_support'}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#E91E78] px-4 text-xs font-bold text-white"
+                      >
+                        <span>Написать в Telegram</span>
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
+
+                    {/* Шапка карточки */}
+                    <div className="rounded-[22px] border border-[#E5DEE2] bg-white p-4 space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-base font-extrabold text-[#111111]">
+                          {selectedMember.name}
+                        </h3>
+                        {selectedMember.supportPreference === 'self_paced' && (
                           <span className="rounded-full bg-[#EDE9FE] px-2.5 py-0.5 text-[10.5px] font-bold text-[#6D28D9]">
                             В своём ритме
                           </span>
                         )}
-                      </div>
-                      <p className="mt-1 text-xs text-[#6F686C]">
-                        Маршрут:{' '}
-                        <strong className="text-[#111111]">
-                          {route?.methodologyStatus === 'curator_confirmed'
-                            ? 'подтверждён куратором'
-                            : 'предварительный (ждёт Точку А)'}
-                        </strong>
-                      </p>
-                    </div>
-                    <a
-                      href={user.curatorChatLink || 'https://t.me/highheelsclub_support'}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#E91E78] px-4 text-xs font-bold text-white"
-                    >
-                      <span>Написать в Telegram</span>
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
-                  </div>
-
-                  {activeSub ? (
-                    <div className="space-y-3 rounded-[22px] border border-[#E5DEE2] bg-white p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm font-extrabold text-[#111111]">
-                          {activeSub.videoTitle}
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
+                            selectedMember.routeStatus === 'curator_confirmed'
+                              ? 'bg-[#E3F9E5] text-[#1E6B38]'
+                              : 'bg-[#FEF3C7] text-[#92400E]'
+                          }`}
+                        >
+                          {selectedMember.routeStatus === 'curator_confirmed'
+                            ? 'Маршрут подтверждён'
+                            : 'Ждёт подтверждения Точки А'}
                         </span>
-                        {pendingSubs.length > 1 && (
-                          <select
-                            value={activeSub.id}
-                            onChange={(e) => setActiveSubId(e.target.value)}
-                            className="rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-2.5 py-1.5 text-xs font-semibold"
-                          >
-                            {pendingSubs.map((s) => (
-                              <option key={s.id} value={s.id}>
-                                {s.videoTitle.slice(0, 32)}
-                              </option>
-                            ))}
-                          </select>
-                        )}
+                      </div>
+                      <p className="text-xs text-[#6F686C]">
+                        {selectedMember.username || selectedMember.telegramId}
+                        {memberDirection ? ` · Направление: ${memberDirection}` : ''}
+                        {selectedMember.goalLabel ? ` · Цель: ${selectedMember.goalLabel}` : ''}
+                      </p>
+                      {memberScores && (
+                        <div className="grid grid-cols-3 gap-1.5 pt-1 sm:grid-cols-6">
+                          {SKILLS.map((sk) => (
+                            <div key={sk.id} className="rounded-xl bg-[#FAF8F6] px-2 py-1.5 text-center">
+                              <p className="truncate text-[10px] text-[#6F686C]">{sk.shortName}</p>
+                              <p className="text-xs font-extrabold text-[#111111]">
+                                {memberScores[sk.id] ?? '—'}/10
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Блок 1: Видео контрольных точек */}
+                    <section className="space-y-3 rounded-[22px] border border-[#E5DEE2] bg-white p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h4 className="text-sm font-extrabold text-[#111111]">1. Видео участницы</h4>
+                        <div className="flex gap-1 rounded-full bg-[#F7F4F6] p-1 text-[11px] font-bold">
+                          {[
+                            { id: 'point_a' as const, label: 'Точка А' },
+                            { id: 'point_b' as const, label: 'Точка Б' },
+                            { id: 'practice' as const, label: 'Практики' },
+                          ].map((vt) => (
+                            <button
+                              key={vt.id}
+                              type="button"
+                              onClick={() => {
+                                setVideoTab(vt.id);
+                                if (vt.id === 'point_a' || vt.id === 'point_b') {
+                                  setSelectedCheckpoint(vt.id);
+                                }
+                              }}
+                              className={`rounded-full px-3 py-1 ${
+                                videoTab === vt.id ? 'bg-[#111111] text-white' : 'text-[#6F686C]'
+                              }`}
+                            >
+                              {vt.label}
+                            </button>
+                          ))}
+                        </div>
                       </div>
 
-                      {activeSub.kinescopeEmbedUrl ? (
-                        <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black">
-                          <iframe
-                            src={activeSub.kinescopeEmbedUrl}
-                            title={activeSub.videoTitle}
-                            allow="autoplay; fullscreen; picture-in-picture"
-                            allowFullScreen
-                            className="h-full w-full"
-                          />
+                      {currentSub ? (
+                        <div className="space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="font-bold text-[#111111]">{currentSub.videoTitle}</span>
+                            <span className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${formatCheckpointStatusRu(currentSub.status).className}`}>
+                              {formatCheckpointStatusRu(currentSub.status).label}
+                            </span>
+                          </div>
+
+                          {currentSub.kinescopeEmbedUrl ? (
+                            <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black">
+                              <iframe
+                                src={currentSub.kinescopeEmbedUrl}
+                                title={currentSub.videoTitle}
+                                allow="autoplay; fullscreen; picture-in-picture"
+                                allowFullScreen
+                                className="h-full w-full"
+                              />
+                            </div>
+                          ) : (
+                            <p className="rounded-xl bg-[#FAF8F6] px-3.5 py-3 text-xs text-[#6F686C]">
+                              Ссылка или локальный файл: {currentSub.videoUrl || '—'}
+                            </p>
+                          )}
+
+                          <div className="flex flex-wrap gap-2">
+                            {currentSub.kinescopeVideoId && (
+                              <button
+                                type="button"
+                                onClick={() => void handleRefreshVideo(currentSub)}
+                                disabled={refreshingVideoId === currentSub.id}
+                                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#E5DEE2] px-3.5 text-xs font-bold text-[#111111]"
+                              >
+                                <RefreshCw
+                                  className={`h-3.5 w-3.5 ${
+                                    refreshingVideoId === currentSub.id ? 'animate-spin' : ''
+                                  }`}
+                                />
+                                <span>Обновить плеер</span>
+                              </button>
+                            )}
+                            {onStartReview && currentSub.status === 'submitted' && (
+                              <button
+                                type="button"
+                                onClick={() => onStartReview(currentSub.id)}
+                                className="min-h-[36px] rounded-full bg-[#FAF8F6] px-3.5 text-xs font-bold text-[#111111]"
+                              >
+                                Взять в проверку
+                              </button>
+                            )}
+                          </div>
                         </div>
                       ) : (
-                        <p className="rounded-xl bg-[#FAF8F6] px-3.5 py-3 text-xs text-[#6F686C]">
-                          Видео по ссылке или локальный файл: {activeSub.videoUrl || '—'}
+                        <div className="rounded-xl border border-dashed border-[#D8CED3] bg-[#FAF8F6] p-5 text-center text-xs text-[#6F686C]">
+                          Участница ещё не загрузила видео для этого раздела.
+                        </div>
+                      )}
+                    </section>
+
+                    {/* Блок 2: Пошаговая оценка 6 навыков */}
+                    <section className="space-y-3 rounded-[22px] border border-[#E5DEE2] bg-white p-4 sm:p-5">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <h4 className="text-sm font-extrabold text-[#111111]">
+                            2. Оценка 6 навыков ({selectedCheckpoint === 'point_a' ? 'Точка А' : 'Точка Б'})
+                          </h4>
+                          <p className="mt-0.5 text-xs leading-relaxed text-[#6F686C]">
+                            Оцените видимые навыки от 1 до 10. Остальные оставьте «Не оценено» —
+                            система <strong>не подставляет 0</strong>. Текстовый разбор отправьте в Telegram.
+                          </p>
+                        </div>
+                        <div className="flex gap-1 rounded-full bg-[#F7F4F6] p-1 text-xs font-bold">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedCheckpoint('point_a')}
+                            className={`rounded-full px-3 py-1 ${
+                              selectedCheckpoint === 'point_a' ? 'bg-[#111111] text-white' : 'text-[#6F686C]'
+                            }`}
+                          >
+                            Точка А
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedCheckpoint('point_b')}
+                            className={`rounded-full px-3 py-1 ${
+                              selectedCheckpoint === 'point_b' ? 'bg-[#E91E78] text-white' : 'text-[#6F686C]'
+                            }`}
+                          >
+                            Точка Б
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {SKILLS.map((skill) => {
+                          const val = expertScores[skill.id];
+                          const selfVal = memberScores?.[skill.id];
+                          return (
+                            <div
+                              key={skill.id}
+                              className="flex items-center justify-between gap-2 rounded-xl border border-[#E5DEE2] bg-[#FAF8F6] px-3.5 py-2.5 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <p className="truncate font-bold text-[#111111]">{skill.name}</p>
+                                {selfVal !== undefined && (
+                                  <p className="text-[11px] text-[#6F686C]">
+                                    Самооценка: {selfVal}
+                                    {typeof val === 'number' && (
+                                      <span className="ml-1.5 font-bold text-[#E91E78]">
+                                        ({val - selfVal >= 0 ? `+${val - selfVal}` : val - selfVal})
+                                      </span>
+                                    )}
+                                  </p>
+                                )}
+                              </div>
+                              <select
+                                value={val === null || val === undefined ? '' : String(val)}
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  setExpertScores((prev) => ({
+                                    ...prev,
+                                    [skill.id]: raw === '' ? null : Number(raw),
+                                  }));
+                                }}
+                                className="min-h-[36px] rounded-lg border border-[#DDD5D9] bg-white px-2.5 text-xs font-bold"
+                              >
+                                <option value="">Не оценено</option>
+                                {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                                  <option key={n} value={n}>
+                                    {n} / 10
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Опциональная ручная корректировка маршрута (только для Точки А, учитывается в метрике 17) */}
+                      {selectedCheckpoint === 'point_a' && (
+                        <div className="overflow-hidden rounded-xl border border-[#E5DEE2]">
+                          <button
+                            type="button"
+                            onClick={() => setShowManualAdjust((v) => !v)}
+                            className="flex w-full items-center justify-between bg-[#FAF8F6] px-3.5 py-2.5 text-left text-xs font-bold text-[#111111]"
+                          >
+                            <span>Скорректировать приоритеты или сложность вручную (необязательно)</span>
+                            <ChevronDown
+                              className={`h-4 w-4 text-[#6F686C] transition-transform ${
+                                showManualAdjust ? 'rotate-180' : ''
+                              }`}
+                            />
+                          </button>
+                          {showManualAdjust && (
+                            <div className="space-y-3 border-t border-[#E5DEE2] bg-white p-3.5 text-xs">
+                              <p className="text-[11px] text-[#6F686C]">
+                                При сохранении правок система пересчитает маршрут и учтёт изменение в
+                                метрике 17 («Корректировки маршрута»).
+                              </p>
+                              <div className="space-y-1.5">
+                                {manualPriorityOrder.map((skillId, idx) => (
+                                  <div
+                                    key={skillId}
+                                    className="flex items-center justify-between gap-2 rounded-lg bg-[#FAF8F6] px-3 py-1.5"
+                                  >
+                                    <span className="font-bold text-[#111111]">
+                                      {idx + 1}. {SKILL_MAP[skillId].name}
+                                    </span>
+                                    <div className="flex items-center gap-1.5">
+                                      <select
+                                        value={manualLevelOverrides[skillId] ?? ''}
+                                        onChange={(e) => {
+                                          const v = e.target.value;
+                                          setManualLevelOverrides((prev) => {
+                                            const next = { ...prev };
+                                            if (!v) delete next[skillId];
+                                            else next[skillId] = Number(v) as DifficultyLevel;
+                                            return next;
+                                          });
+                                        }}
+                                        className="rounded-lg border border-[#DDD5D9] bg-white px-2 py-1 text-[11px]"
+                                      >
+                                        <option value="">Авто ур.</option>
+                                        <option value="1">Ур. 1</option>
+                                        <option value="2">Ур. 2</option>
+                                        <option value="3">Ур. 3</option>
+                                      </select>
+                                      <button
+                                        type="button"
+                                        disabled={idx === 0}
+                                        onClick={() => movePriority(idx, -1)}
+                                        className="rounded-lg bg-white p-1 text-[#111111] disabled:opacity-30"
+                                        aria-label="Выше"
+                                      >
+                                        <ArrowUp className="h-3.5 w-3.5" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={idx === manualPriorityOrder.length - 1}
+                                        onClick={() => movePriority(idx, 1)}
+                                        className="rounded-lg bg-white p-1 text-[#111111] disabled:opacity-30"
+                                        aria-label="Ниже"
+                                      >
+                                        <ArrowDown className="h-3.5 w-3.5" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                              <div className="flex flex-wrap gap-1.5">
+                                {ADJUSTMENT_REASON_CHIPS.map((reason) => {
+                                  const active = selectedReasons.includes(reason);
+                                  return (
+                                    <button
+                                      key={reason}
+                                      type="button"
+                                      onClick={() =>
+                                        setSelectedReasons((prev) =>
+                                          prev.includes(reason)
+                                            ? prev.filter((r) => r !== reason)
+                                            : [...prev, reason]
+                                        )
+                                      }
+                                      className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                                        active
+                                          ? 'bg-[#E91E78] text-white'
+                                          : 'bg-[#F3EFF1] text-[#5E575B]'
+                                      }`}
+                                    >
+                                      {reason}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {selectedCheckpoint === 'point_b' && (
+                        <p className="rounded-xl bg-[#FDF2F8] px-3 py-2 text-[11px] font-semibold text-[#9D174D]">
+                          Точка Б фиксирует итоговый результат месяца и не запускает новый месяц
+                          автоматически.
                         </p>
                       )}
 
-                      <div className="flex flex-wrap gap-2">
-                        {activeSub.kinescopeVideoId && (
-                          <button
-                            type="button"
-                            onClick={() => void handleRefreshVideo(activeSub)}
-                            disabled={refreshingVideoId === activeSub.id}
-                            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#E5DEE2] px-3.5 text-xs font-bold text-[#111111]"
-                          >
-                            <RefreshCw
-                              className={`h-3.5 w-3.5 ${
-                                refreshingVideoId === activeSub.id ? 'animate-spin' : ''
-                              }`}
-                            />
-                            <span>Обновить плеер</span>
-                          </button>
-                        )}
-                        {onStartReview && activeSub.status === 'submitted' && (
-                          <button
-                            type="button"
-                            onClick={() => onStartReview(activeSub.id)}
-                            className="min-h-[36px] rounded-full bg-[#FAF8F6] px-3.5 text-xs font-bold text-[#111111]"
-                          >
-                            Взять в проверку
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="rounded-[22px] border border-[#E5DEE2] bg-white p-6 text-center text-xs text-[#6F686C]">
-                      Новых видео пока нет — можно выставить или обновить оценки ниже.
-                    </div>
-                  )}
-
-                  <div className="space-y-3 rounded-[22px] border border-[#E5DEE2] bg-white p-4 sm:p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <h3 className="text-sm font-extrabold text-[#111111]">
-                          Оценка 6 навыков
-                        </h3>
-                        <p className="text-xs text-[#6F686C]">
-                          Неоценённые навыки не подменяются нулём. Текст пишется в Telegram.
-                        </p>
-                      </div>
-                      <div className="flex gap-1 rounded-full bg-[#F7F4F6] p-1 text-xs font-bold">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedCheckpoint('point_a')}
-                          className={`rounded-full px-3.5 py-1.5 ${
-                            selectedCheckpoint === 'point_a'
-                              ? 'bg-[#111111] text-white'
-                              : 'text-[#6F686C]'
-                          }`}
-                        >
-                          Точка А
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedCheckpoint('point_b')}
-                          className={`rounded-full px-3.5 py-1.5 ${
-                            selectedCheckpoint === 'point_b'
-                              ? 'bg-[#E91E78] text-white'
-                              : 'text-[#6F686C]'
-                          }`}
-                        >
-                          Точка Б
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {SKILLS.map((skill) => {
-                        const val = expertScores[skill.id];
-                        const selfVal = initialScores?.[skill.id];
-                        return (
-                          <div
-                            key={skill.id}
-                            className="flex items-center justify-between gap-2 rounded-xl border border-[#E5DEE2] bg-[#FAF8F6] px-3.5 py-2.5 text-xs"
-                          >
-                            <div className="min-w-0">
-                              <p className="truncate font-bold text-[#111111]">{skill.name}</p>
-                              {selfVal !== undefined && (
-                                <p className="text-[11px] text-[#6F686C]">Самооценка: {selfVal}</p>
-                              )}
-                            </div>
-                            <select
-                              value={val === null || val === undefined ? '' : String(val)}
-                              onChange={(e) => {
-                                const raw = e.target.value;
-                                setExpertScores((prev) => ({
-                                  ...prev,
-                                  [skill.id]: raw === '' ? null : Number(raw),
-                                }));
-                              }}
-                              className="min-h-[36px] rounded-lg border border-[#DDD5D9] bg-white px-2.5 text-xs font-bold"
-                            >
-                              <option value="">Не оценено</option>
-                              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
-                                <option key={n} value={n}>
-                                  {n} / 10
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => void handlePublishScores(user.telegramId)}
-                      className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#E91E78] text-xs font-extrabold text-white hover:bg-[#c91666]"
-                    >
-                      <CheckCircle2 className="h-4 w-4" />
-                      <span>Сохранить и опубликовать результат</span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => void handlePublishScores(selectedMember.telegramId)}
+                        className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#E91E78] text-xs font-extrabold text-white shadow-sm hover:bg-[#c91666]"
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>Сохранить и опубликовать результат</span>
+                      </button>
+                    </section>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* ============ TAB: МЕТРИКИ (22) ============ */}
               {tab === 'metrics' && isAdminOrOwner && (
@@ -1999,6 +2589,52 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                             Уникальные сбои:{' '}
                             <strong>{metricsReport.block5ProductQuality.m22UniqueErrorsCount}</strong>
                           </p>
+                        </section>
+                      </div>
+
+                      {/* Метрика 8 и 18: таблицы для админа */}
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <section className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-2">
+                          <h4 className="font-extrabold text-[#111111]">
+                            8. Последнее действие участниц
+                          </h4>
+                          {metricsReport.block2ActivityContent.m8LastActions.length === 0 ? (
+                            <p className="text-[#6F686C]">Нет данных об активности.</p>
+                          ) : (
+                            <div className="max-h-48 space-y-1.5 overflow-y-auto">
+                              {metricsReport.block2ActivityContent.m8LastActions.map((row) => (
+                                <div key={row.telegramId} className="rounded-xl bg-[#FAF8F6] px-3 py-2 text-[11px]">
+                                  <p className="font-bold text-[#111111]">{row.name}</p>
+                                  <p className="text-[#6F686C]">
+                                    Вход: {row.lastLoginAt ? formatDateShort(row.lastLoginAt) : '—'} · Обучение:{' '}
+                                    {row.lastLearningActionAt === 'не начинала'
+                                      ? 'не начинала'
+                                      : formatDateShort(row.lastLearningActionAt)}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </section>
+
+                        <section className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-2">
+                          <h4 className="font-extrabold text-[#111111]">
+                            18. Нагрузка и очередь кураторов
+                          </h4>
+                          {metricsReport.block4CuratorSupport.m18CuratorWorkload.length === 0 ? (
+                            <p className="text-[#6F686C]">Нет данных по кураторам.</p>
+                          ) : (
+                            <div className="space-y-1.5">
+                              {metricsReport.block4CuratorSupport.m18CuratorWorkload.map((c) => (
+                                <div key={c.curatorId} className="rounded-xl bg-[#FAF8F6] px-3 py-2 text-[11px]">
+                                  <p className="font-bold text-[#111111]">{c.name}</p>
+                                  <p className="text-[#6F686C]">
+                                    Участниц: {c.assignedMembers} · Работ: {c.incomingWorks} · Очередь: {c.openQueue} (А: {c.pendingPointA})
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </section>
                       </div>
                     </>

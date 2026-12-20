@@ -9,9 +9,16 @@ import type {
 } from '../../api/_adminStore.d.ts';
 import type { UnmatchedPaymentRecord } from '../../api/_subscriptionStore.d.ts';
 
+import type { PracticeSubmission } from '../types/club';
+
 export interface StaffMemberWithSub extends AdminMemberRecord {
   subscription: {
     status: string;
+    orderId?: string | null;
+    gcUserId?: string | null;
+    lastEvent?: string | null;
+    lastPaymentFailedAtIso?: string | null;
+    updatedAtIso?: string | null;
     paidPeriodStartIso: string | null;
     paidUntilIso: string | null;
     accessUntilIso: string | null;
@@ -31,6 +38,7 @@ export interface AdminOverviewResponse {
   ok: boolean;
   actor?: StaffActor;
   members: StaffMemberWithSub[];
+  submissions?: PracticeSubmission[];
   curators: CuratorEntry[];
   workload: CuratorWorkloadRow[];
   staff: StaffRosterEntry[];
@@ -161,7 +169,7 @@ export async function grantOrRevokeManualAccessApi(
 
 export async function addCuratorApi(
   passcode: string,
-  params: { name: string; telegramId?: string; telegramChatLink?: string }
+  params: { id?: string; name: string; telegramId?: string; telegramChatLink?: string }
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     const res = await fetch('/api/admin', {
