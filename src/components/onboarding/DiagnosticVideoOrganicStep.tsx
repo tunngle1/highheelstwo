@@ -31,7 +31,7 @@ interface DiagnosticVideoOrganicStepProps {
 }
 
 /**
- * ЭКРАН 8 (8/8): «ДАВАЙ ЗАФИКСИРУЕМ ТВОЮ ТОЧКУ А» (ONB-11, ONB-12, DIAG-01)
+ * ЭКРАН 9 (9/9): «ДАВАЙ ЗАФИКСИРУЕМ ТВОЮ ТОЧКУ А» (ONB-11, ONB-12, DIAG-01)
  * Актуальная запись танца без единого обязательного упражнения.
  */
 export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProps> = ({
@@ -88,10 +88,10 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
         onCancel={onCancel}
       />
 
-      <div className="relative z-10 flex flex-1 flex-col overflow-y-auto overscroll-y-contain px-5 pt-3.5 pb-2 space-y-3.5">
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain px-5 pt-3.5 pb-4 space-y-3.5">
         {submitted ? (
           <div className="my-auto space-y-4">
-            <div className="relative overflow-hidden rounded-[24px] bg-[#111111] p-6 text-white shadow-club-floating">
+            <div className="relative shrink-0 overflow-hidden rounded-[24px] bg-[#111111] p-6 text-white shadow-club-floating">
               <PrintStar
                 variant="steel-burst"
                 className="pointer-events-none absolute -right-7 -bottom-7 z-0 h-32 w-32 -rotate-[18deg] opacity-[0.28]"
@@ -111,7 +111,7 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
           </div>
         ) : (
           <>
-            <div className="relative overflow-hidden rounded-[24px] bg-[#111111] p-5 text-white shadow-club-floating">
+            <div className="relative shrink-0 overflow-hidden rounded-[24px] bg-[#111111] p-5 text-white shadow-club-floating">
               <PrintStar
                 variant="steel-burst"
                 className="pointer-events-none absolute -right-7 -bottom-7 z-0 h-32 w-32 -rotate-[18deg] opacity-[0.28]"
@@ -140,7 +140,7 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
             </div>
 
             {/* Требования к видео Точки А (ONB-11, DIAG-01): свёрнуто по умолчанию, без чекбокса */}
-            <div className="space-y-1.5">
+            <div className="shrink-0 space-y-1.5">
               <p className="px-1 text-[11.5px] font-semibold text-[#6F686C]">
                 Пожалуйста, ознакомься с требованиями к видео перед загрузкой
               </p>
@@ -169,7 +169,7 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
             </div>
 
             <div
-              className={`hhc-card p-4 shadow-club-card transition-colors ${
+              className={`hhc-card shrink-0 p-4 shadow-club-card transition-colors ${
                 hasAttachment ? 'border-[#E91E78]' : ''
               }`}
             >
