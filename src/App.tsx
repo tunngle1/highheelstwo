@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
   Home,
@@ -34,7 +34,7 @@ import { ProgressProfileScreen } from './screens/ProgressProfileScreen';
 import { RouteScreen } from './screens/RouteScreen';
 import { useClubStore } from './store/useClubStore';
 import { TabId } from './types/club';
-import { hapticSelection } from './utils/haptics';
+import { hapticNotification, hapticSelection } from './utils/haptics';
 
 const NAV_ITEMS: {
   id: TabId;
@@ -97,6 +97,16 @@ export default function App() {
   const [showOnboardingPreview, setShowOnboardingPreview] = useState(false);
   const [bypassCountdownPreview, setBypassCountdownPreview] = useState(false);
   const [simulatedPaymentTest, setSimulatedPaymentTest] = useState(false);
+  const logoTapCountRef = useRef(0);
+  const logoTapTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (logoTapTimerRef.current !== null) {
+        window.clearTimeout(logoTapTimerRef.current);
+      }
+    };
+  }, []);
 
   const assignedWeekMap = useMemo(() => getAssignedLessonWeekMap(state.route), [state.route]);
 
@@ -242,6 +252,31 @@ export default function App() {
     setMenuOpen(false);
   };
 
+  const handleLogoTap = () => {
+    if (logoTapTimerRef.current !== null) {
+      window.clearTimeout(logoTapTimerRef.current);
+      logoTapTimerRef.current = null;
+    }
+
+    logoTapCountRef.current += 1;
+
+    if (logoTapCountRef.current >= 10) {
+      logoTapCountRef.current = 0;
+      hapticNotification('success');
+      openCurator('studio');
+      return;
+    }
+
+    logoTapTimerRef.current = window.setTimeout(() => {
+      logoTapCountRef.current = 0;
+      logoTapTimerRef.current = null;
+    }, 2500);
+
+    if (activeTab !== 'home') {
+      handleNavigate('home');
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#FAF8F6] text-[#111111]">
       {/* Clean Sticky Header */}
@@ -254,8 +289,8 @@ export default function App() {
           <div className="flex items-center min-w-0">
             <button
               type="button"
-              onClick={() => handleNavigate('home')}
-              className="flex items-center gap-2 text-left transition-opacity hover:opacity-80 active:scale-[0.98]"
+              onClick={handleLogoTap}
+              className="flex select-none items-center gap-2 text-left transition-opacity hover:opacity-80 active:scale-[0.98]"
             >
               <BrandStarSticker className="shrink-0" />
               <span className="font-display truncate text-[20px] leading-none tracking-[-0.01em] uppercase text-[#111111] sm:text-[22px]">
@@ -540,16 +575,16 @@ export default function App() {
                   <span>Чат с куратором ({state.user.curatorName})</span>
                 </a>
 
-                <div className="mt-3 space-y-1 border-t border-[#EAE3E6] pt-3">
-                  <button
-                    type="button"
-                    onClick={() => openCurator('studio')}
-                    className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 py-2 text-left text-xs font-bold leading-snug text-[#111111] hover:bg-white"
-                  >
-                    <SlidersHorizontal className="h-4 w-4 shrink-0 text-[#E91E78]" />
-                    <span>Панель команды / Админка</span>
-                  </button>
-                  {isStaffMode && (
+                {isStaffMode && (
+                  <div className="mt-3 space-y-1 border-t border-[#EAE3E6] pt-3">
+                    <button
+                      type="button"
+                      onClick={() => openCurator('studio')}
+                      className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 py-2 text-left text-xs font-bold leading-snug text-[#111111] hover:bg-white"
+                    >
+                      <SlidersHorizontal className="h-4 w-4 shrink-0 text-[#E91E78]" />
+                      <span>Панель команды / Админка</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => openCurator('stats')}
@@ -558,8 +593,8 @@ export default function App() {
                       <BarChart3 className="h-4 w-4 shrink-0 text-[#E91E78]" />
                       <span>Аналитика PM</span>
                     </button>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             </div>
 
