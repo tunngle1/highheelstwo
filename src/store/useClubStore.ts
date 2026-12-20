@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AdminLessonEntry } from '../../api/_adminStore.d.ts';
 import { fetchPublishedLessonsApi, syncMemberProfileApi } from '../api/adminApi';
 import { ensureMemberSession, fetchMemberAssessment } from '../api/levelApi';
@@ -1817,6 +1817,25 @@ export function useClubStore() {
       return fresh;
     });
   }, []);
+
+  // Отправка метрик первого входа и активной сессии (метрики 1, 2, 3, 8)
+  const sessionPingSentRef = useRef<string | null>(null);
+  useEffect(() => {
+    const tgId = state.user?.telegramId;
+    if (!tgId || typeof window === 'undefined') return;
+    if (sessionPingSentRef.current === tgId) return;
+    sessionPingSentRef.current = tgId;
+    const firstKey = `hhc_first_login_sent_${tgId}`;
+    try {
+      if (!localStorage.getItem(firstKey)) {
+        localStorage.setItem(firstKey, new Date().toISOString());
+        trackMetricEvent('first_login', tgId);
+      }
+    } catch {
+      trackMetricEvent('first_login', tgId);
+    }
+    trackMetricEvent('session_ping', tgId);
+  }, [state.user?.telegramId]);
 
   // Живой каталог уроков с сервера (синхронизируется с редактором уроков в админке)
   const [serverLessons, setServerLessons] = useState<AdminLessonEntry[]>([]);

@@ -545,7 +545,15 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
             variant={user.subscriptionStatus === 'active' ? 'lime' : 'pink'}
             size="xs"
           >
-            {user.subscriptionStatus === 'active' ? 'Активна' : user.subscriptionStatus}
+            {user.subscriptionStatus === 'active'
+              ? 'Активна'
+              : user.subscriptionStatus === 'past_due'
+              ? 'Льготный период'
+              : user.subscriptionStatus === 'expired'
+              ? 'Истекла'
+              : user.subscriptionStatus === 'pending_renewal'
+              ? 'Ожидает продления'
+              : 'Не оформлена'}
           </StickerPill>
         </div>
         <div className="mt-3 space-y-1.5 text-[11.5px] text-[#3E393C]">

@@ -4,6 +4,7 @@ import {
   Calendar,
   ChevronRight,
   ListChecks,
+  Lock,
   MessageCircle,
   Play,
   Users,
@@ -11,10 +12,11 @@ import {
 import { PrintStar, StickerPill, StickerVariant } from '../components/EditorialAccents';
 import { CLUB_EVENTS } from '../data/clubContent';
 import { DIRECTIONS, LESSON_MAP, SKILL_MAP } from '../data/lessons';
-import { MemberState, TabId } from '../types/club';
+import { Lesson, MemberState, TabId } from '../types/club';
 
 interface HomeScreenProps {
   state: MemberState;
+  catalogLessons?: Lesson[];
   hasDraft?: boolean;
   onNavigate: (tab: TabId, subSection?: string) => void;
   onOpenLesson: (lessonId: string) => void;
@@ -24,34 +26,49 @@ interface HomeScreenProps {
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   state,
+  catalogLessons,
   hasDraft = false,
   onNavigate,
   onOpenLesson,
-  onOpenCurator,
   onOpenOnboarding,
 }) => {
   const { user, onboarding, route, submissions } = state;
   if (!user) return null;
 
+  const findLesson = (id?: string) => {
+    if (!id) return null;
+    if (catalogLessons && catalogLessons.length > 0) {
+      return catalogLessons.find((l) => l.id === id) ?? LESSON_MAP[id] ?? null;
+    }
+    return LESSON_MAP[id] ?? null;
+  };
+
   const hasRoute = Boolean(onboarding && route);
+  const isPreLaunch = Boolean(user.isPreLaunch);
+  const lessonsStartLabel = user.lessonsStartLabel || user.cohortStartLabel || '11 января';
+  const isRouteConfirmed = Boolean(
+    route && route.methodologyStatus === 'curator_confirmed' && !route.isPreliminary
+  );
+  const canOpenLessons = !isPreLaunch && isRouteConfirmed;
+
   const currentWeekPlan = route
     ? route.weeks.find((w) => w.weekNumber === route.currentWeek) ?? route.weeks[0]
     : null;
 
   const primaryLesson =
     currentWeekPlan && !currentWeekPlan.isCheckpointWeek && currentWeekPlan.assignedLessonIds[0]
-      ? LESSON_MAP[currentWeekPlan.assignedLessonIds[0]] ?? null
+      ? findLesson(currentWeekPlan.assignedLessonIds[0])
       : null;
   const secondaryLesson =
     currentWeekPlan && !currentWeekPlan.isCheckpointWeek && currentWeekPlan.assignedLessonIds[1]
-      ? LESSON_MAP[currentWeekPlan.assignedLessonIds[1]] ?? null
+      ? findLesson(currentWeekPlan.assignedLessonIds[1])
       : null;
 
   const diagnosticSub = submissions.find((s) => s.type === 'diagnostic');
   const revisionSub = submissions.find(
     (s) => s.status === 'revision_needed' || s.status === 'more_video_needed'
   );
-  const revisionLesson = revisionSub?.lessonId ? LESSON_MAP[revisionSub.lessonId] ?? null : null;
+  const revisionLesson = revisionSub?.lessonId ? findLesson(revisionSub.lessonId) : null;
   const pendingCount = submissions.filter(
     (s) => s.status === 'in_review' || s.status === 'submitted'
   ).length;
@@ -86,7 +103,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     stepTitle = revisionLesson ? revisionLesson.title : 'Комментарий по видео';
     stepMeta = 'Посмотри замечания и обнови видео';
     onStep = () =>
-      revisionSub.lessonId ? onOpenLesson(revisionSub.lessonId) : onNavigate('route');
+      canOpenLessons && revisionSub.lessonId
+        ? onOpenLesson(revisionSub.lessonId)
+        : onNavigate('route');
   } else if (currentWeekPlan?.isCheckpointWeek) {
     stepLabel = 'Контрольное задание';
     stepTitle = currentWeekPlan.checkpointTitle || 'Итоговое видео месяца';
@@ -94,9 +113,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   } else if (primaryLesson) {
     stepLabel = `Урок · ${SKILL_MAP[primaryLesson.skillId].shortName}`;
     stepTitle = primaryLesson.title;
-    stepMeta = `${primaryLesson.durationMinutes} мин`;
+    stepMeta = canOpenLessons
+      ? `${primaryLesson.durationMinutes} мин`
+      : isPreLaunch
+      ? `Откроется ${lessonsStartLabel}`
+      : 'Откроется после проверки Точки А';
     stepIsLesson = true;
-    onStep = () => onOpenLesson(primaryLesson.id);
+    onStep = () => (canOpenLessons ? onOpenLesson(primaryLesson.id) : onNavigate('route'));
   }
 
   const diagnosticTitle = !diagnosticSub
@@ -107,10 +130,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     ? 'Дополни видео Точки А'
     : 'Точка А на проверке';
   const diagnosticSubtitle = !diagnosticSub
-    ? 'Куратор проверит танец и уточнит маршрут'
+    ? 'Куратор проверит танец и подтвердит маршрут'
     : diagnosticSub.status === 'approved'
     ? 'Сверка прогресса на контрольной неделе 4'
-    : 'Пока ждёшь разбор, базовые уроки открыты';
+    : 'Куратор проверит видео и подтвердит доступ к урокам';
 
   const nextEvents = CLUB_EVENTS.slice(0, 2);
 
@@ -146,11 +169,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     },
     {
       title: 'Куратор',
-      subtitle: 'Разбор твоих видео',
+      subtitle: 'Чат в Telegram',
       icon: MessageCircle,
       iconBg: 'bg-[#EDE4FA] text-[#7C3AED]',
       fillIcon: false,
-      onClick: () => onOpenCurator('chat'),
+      onClick: () => {
+        const url = user.curatorChatLink || 'https://t.me/highheelsclub_support';
+        const tgOpen = window.Telegram?.WebApp?.openLink;
+        if (typeof tgOpen === 'function') {
+          tgOpen(url);
+        } else {
+          window.open(url, '_blank', 'noopener,noreferrer');
+        }
+      },
     },
     {
       title: 'Комьюнити',
@@ -318,7 +349,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#111111] text-[#111111]">
                   {stepIsLesson ? (
-                    <Play className="ml-0.5 h-4 w-4 fill-current" />
+                    canOpenLessons ? (
+                      <Play className="ml-0.5 h-4 w-4 fill-current" />
+                    ) : (
+                      <Lock className="h-4 w-4 text-[#E91E78]" />
+                    )
                   ) : (
                     <ArrowRight className="h-4 w-4" />
                   )}
@@ -326,7 +361,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
                     <span className="text-[11px] font-bold text-[#E91E78]">{stepLabel}</span>
-                    {stepIsLesson && (
+                    {stepIsLesson && canOpenLessons && (
                       <StickerPill variant="lime" size="xs">
                         NEW
                       </StickerPill>
@@ -343,18 +378,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               {!revisionSub && !currentWeekPlan?.isCheckpointWeek && secondaryLesson && (
                 <button
                   type="button"
-                  onClick={() => onOpenLesson(secondaryLesson.id)}
+                  onClick={() =>
+                    canOpenLessons ? onOpenLesson(secondaryLesson.id) : onNavigate('route')
+                  }
                   className="flex w-full items-center gap-3.5 px-4 py-3 text-left transition-colors active:bg-[#FAF8F6]"
                 >
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#EAE3E6] text-[#6F686C]">
-                    <Play className="ml-0.5 h-4 w-4" />
+                    {canOpenLessons ? (
+                      <Play className="ml-0.5 h-4 w-4" />
+                    ) : (
+                      <Lock className="h-3.5 w-3.5 text-[#E91E78]" />
+                    )}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14px] font-bold text-[#111111]">
                       {secondaryLesson.title}
                     </span>
                     <span className="block text-[12px] text-[#6F686C]">
-                      {secondaryLesson.durationMinutes} мин · второй урок недели
+                      {canOpenLessons
+                        ? `${secondaryLesson.durationMinutes} мин · второй урок недели`
+                        : isPreLaunch
+                        ? `Откроется ${lessonsStartLabel}`
+                        : 'Откроется после проверки Точки А'}
                     </span>
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-[#6F686C]" />

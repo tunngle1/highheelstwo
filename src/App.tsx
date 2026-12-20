@@ -357,6 +357,7 @@ export default function App() {
         {activeTab === 'home' && (
           <HomeScreen
             state={state}
+            catalogLessons={catalogLessons}
             hasDraft={hasOnboardingDraft(state.user.telegramId)}
             onNavigate={handleNavigate}
             onOpenLesson={setSelectedLessonId}
@@ -368,6 +369,7 @@ export default function App() {
         {activeTab === 'route' && (
           <RouteScreen
             state={state}
+            catalogLessons={catalogLessons}
             onOpenLesson={setSelectedLessonId}
             onSelectCurrentWeek={setCurrentWeek}
             onSubmitDiagnostic={submitVideo}
@@ -527,14 +529,16 @@ export default function App() {
                   <PlayCircle className="h-4 w-4 shrink-0 text-[#E91E78]" />
                   <span>Уроки и рутины</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => openCurator('chat')}
+                <a
+                  href={state.user.curatorChatLink || 'https://t.me/highheelsclub_support'}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => setMenuOpen(false)}
                   className="flex min-h-[46px] w-full items-center gap-3 rounded-xl px-3.5 py-2 text-left text-sm font-bold leading-snug text-[#111111] hover:bg-white"
                 >
                   <MessageCircle className="h-4 w-4 shrink-0 text-[#E91E78]" />
                   <span>Чат с куратором ({state.user.curatorName})</span>
-                </button>
+                </a>
 
                 <div className="mt-3 space-y-1 border-t border-[#EAE3E6] pt-3">
                   <button

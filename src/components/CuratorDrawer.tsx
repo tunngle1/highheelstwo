@@ -788,7 +788,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
             )}
 
             {/* Main Content */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+            <div className="flex-1 overflow-y-auto p-4 pb-safe sm:p-6">
               {/* ============ TAB: УРОКИ И ВИДЕО (LIST + FULL EDITOR) ============ */}
               {tab === 'lessons' && isAdminOrOwner && (
                 editorLesson ? (

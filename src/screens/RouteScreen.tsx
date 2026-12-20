@@ -16,7 +16,7 @@ import { PrintStar, StickerPill, WeekCardSwooshStar } from '../components/Editor
 import { getStatusLabel } from '../components/LessonDetailModal';
 import { LESSON_MAP, SKILL_MAP } from '../data/lessons';
 import { getBaseStarterLessons } from '../engine/routeEngine';
-import { MemberState, SkillId } from '../types/club';
+import { Lesson, MemberState, SkillId } from '../types/club';
 import {
   MAX_DIAGNOSTIC_VIDEO_SECONDS,
   MAX_HOMEWORK_VIDEO_SECONDS,
@@ -25,6 +25,7 @@ import {
 
 interface RouteScreenProps {
   state: MemberState;
+  catalogLessons?: Lesson[];
   onOpenLesson: (lessonId: string) => void;
   onSelectCurrentWeek: (week: number) => void;
   onSubmitDiagnostic: (params: {
@@ -48,13 +49,22 @@ interface RouteScreenProps {
 
 export const RouteScreen: React.FC<RouteScreenProps> = ({
   state,
+  catalogLessons,
   onOpenLesson,
   onSubmitDiagnostic,
   onStartOnboarding,
 }) => {
   const { route, onboarding, submissions, watchedLessonIds, confirmedScores, user } = state;
+  const findLesson = (id: string) =>
+    (catalogLessons && catalogLessons.length > 0
+      ? catalogLessons.find((l) => l.id === id)
+      : undefined) ?? LESSON_MAP[id];
   const isPreLaunch = Boolean(user?.isPreLaunch);
   const lessonsStartLabel = user?.lessonsStartLabel || user?.cohortStartLabel || '11 января';
+  const isRouteConfirmed = Boolean(
+    route && route.methodologyStatus === 'curator_confirmed' && !route.isPreliminary
+  );
+  const canOpenLessons = !isPreLaunch && isRouteConfirmed;
   const [selectedWeek, setSelectedWeek] = useState<number>(
     Math.min(4, Math.max(1, route?.currentWeek ?? 1))
   );
@@ -127,31 +137,33 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
         <section className="rounded-[18px] border border-[#E2DADD] bg-white">
           <div className="border-b border-[#EAE3E6] px-4 py-3.5 sm:px-5">
             <h3 className="text-sm font-extrabold text-[#111111]">
-              Базовые уроки открыты сразу
+              Как откроются уроки
             </h3>
             <p className="mt-0.5 text-xs text-[#6F686C]">
-              Пока ты настраиваешь программу и ждёшь разбор куратора, базовые классы уже доступны:
+              После анкеты и проверки видео Точки А куратором уроки станут доступны{' '}
+              <strong>{lessonsStartLabel}</strong>. Ниже — примеры тем клуба:
             </p>
           </div>
           <div className="divide-y divide-[#EAE3E6]">
-            {baseStarterLessons.map((lesson) => (
-              <button
-                key={lesson.id}
-                type="button"
-                onClick={() => onOpenLesson(lesson.id)}
-                className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#FAF8F6] active:bg-[#FAF8F6] sm:px-5"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-bold text-[#111111] sm:text-sm">
-                    {lesson.issueCode} · {lesson.title}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-[#6F686C]">
-                    {SKILL_MAP[lesson.skillId].shortName} · {lesson.durationMinutes} мин
-                  </p>
+            {baseStarterLessons.map((lesson) => {
+              const live = findLesson(lesson.id) ?? lesson;
+              return (
+                <div
+                  key={lesson.id}
+                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left opacity-80 sm:px-5"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-[#111111] sm:text-sm">
+                      {live.issueCode} · {live.title}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#6F686C]">
+                      {SKILL_MAP[live.skillId].shortName} · {live.durationMinutes} мин
+                    </p>
+                  </div>
+                  <Lock className="h-4 w-4 shrink-0 text-[#E91E78]" />
                 </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-[#E91E78]" />
-              </button>
-            ))}
+              );
+            })}
           </div>
         </section>
       </div>
@@ -159,7 +171,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   }
 
   const weekPlan = route.weeks.find((w) => w.weekNumber === selectedWeek) ?? route.weeks[0];
-  const isFutureWeek = weekPlan.weekNumber > route.currentWeek || isPreLaunch;
+  const isFutureWeek = weekPlan.weekNumber > route.currentWeek || !canOpenLessons;
 
   const diagnosticSubmissions = submissions.filter((s) => s.type === 'diagnostic');
   const latestDiag = diagnosticSubmissions[0];
@@ -413,11 +425,15 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                 <p className="font-bold text-[#111111]">
                   {isPreLaunch
                     ? `Уроки откроются ${lessonsStartLabel} (старт оплаченного месяца)`
+                    : !isRouteConfirmed
+                    ? 'Уроки откроются после проверки видео Точки А куратором'
                     : `Материалы откроются по календарю (${weekPlan.unlockDateLabel})`}
                 </p>
                 <p className="mt-0.5">
                   {isPreLaunch
                     ? `Оплаченный месяц начнётся только с ${lessonsStartLabel}, а сейчас ты уже можешь посмотреть всю программу и загрузить видео Точки А.`
+                    : !isRouteConfirmed
+                    ? 'Сдай стартовое видео Точки А ниже — куратор подтвердит маршрут и откроет первую неделю.'
                     : 'Будущие недели видны заранее, чтобы видеть всю программу целиком, а открываются они по понедельникам.'}
                 </p>
               </div>
@@ -456,7 +472,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                 Открыто в понедельник ({weekPlan.unlockDateLabel}) · {weekPlan.assignedLessonIds.length} урока
               </p>
               {weekPlan.assignedLessonIds.map((lessonId, idx) => {
-                const lesson = LESSON_MAP[lessonId];
+                const lesson = findLesson(lessonId);
                 if (!lesson) return null;
                 const watched = watchedLessonIds.includes(lesson.id);
                 const latestSub = submissions.find(
@@ -591,26 +607,14 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                   </div>
                 )}
 
-                {isPreliminaryRoute && (
-                  <div className="rounded-[16px] border border-[#E91E78]/25 bg-[#FCD6E7]/35 p-3.5 text-xs">
-                    <p className="font-bold text-[#111111]">
-                      Базовые уроки открыты уже сейчас (в ожидании диагностики Точки А):
+                {!canOpenLessons && (
+                  <div className="flex items-start gap-2.5 rounded-[16px] border border-[#E91E78]/25 bg-[#FCD6E7]/35 p-3.5 text-xs text-[#111111]">
+                    <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#E91E78]" />
+                    <p className="leading-relaxed">
+                      {isPreLaunch
+                        ? `Сейчас открыт ранний доступ: можно загрузить видео Точки А. Основные уроки откроются ${lessonsStartLabel} после подтверждения маршрута куратором.`
+                        : 'Основные уроки откроются сразу после того, как куратор проверит видео Точки А и подтвердит твой персональный маршрут.'}
                     </p>
-                    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {baseStarterLessons.slice(0, 4).map((lesson) => (
-                        <button
-                          key={lesson.id}
-                          type="button"
-                          onClick={() => onOpenLesson(lesson.id)}
-                          className="flex items-center justify-between gap-2 rounded-xl border border-[#E2DADD] bg-white px-3 py-2 text-left transition-colors hover:border-[#E91E78]"
-                        >
-                          <span className="truncate text-[11px] font-bold text-[#111111]">
-                            {lesson.issueCode} · {lesson.title}
-                          </span>
-                          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#E91E78]" />
-                        </button>
-                      ))}
-                    </div>
                   </div>
                 )}
 
@@ -808,7 +812,8 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
             <button
               type="button"
               onClick={() => setSurveyDismissed(true)}
-              className="text-[11px] font-bold text-[#6F686C] hover:text-[#111111]"
+              aria-label="Скрыть еженедельный опрос"
+              className="min-h-[36px] rounded-full px-2.5 text-[11px] font-bold text-[#6F686C] hover:text-[#111111]"
             >
               Скрыть
             </button>

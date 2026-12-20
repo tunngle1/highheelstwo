@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { loadMetricsStore, saveMetricsStore } from './_metricsStore.mjs';
 import { dispatchNotification } from './_notifications.mjs';
 import {
   applyGetCourseEvent,
@@ -94,6 +95,25 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     }
 
     if (!duplicate && record.telegramId) {
+      if (record.lastEvent === 'subscribed' || record.lastEvent === 'renewed') {
+        try {
+          const mStore = await loadMetricsStore();
+          mStore.events.unshift({
+            id: `pay_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            eventType: 'payment_recorded',
+            telegramId: record.telegramId,
+            timestampIso: new Date().toISOString(),
+            payload: {
+              event: record.lastEvent,
+              orderId: record.orderId ?? null,
+            },
+          });
+          mStore.events = mStore.events.slice(0, 5000);
+          await saveMetricsStore(mStore);
+        } catch {
+          // Non-fatal telemetry write
+        }
+      }
       const eventKey =
         readSingle(payload.event_id ?? payload.eventId) ||
         `${record.lastEvent}:${record.orderId || record.id}:${record.updatedAtIso.slice(0, 10)}`;

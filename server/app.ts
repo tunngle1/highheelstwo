@@ -30,6 +30,7 @@ import {
 import adminHandler from '../api/admin.ts';
 import { loadAdminStore } from '../api/_adminStore.mjs';
 import type { AdminStoreData } from '../api/_adminStore.d.ts';
+import { loadMetricsStore, saveMetricsStore } from '../api/_metricsStore.mjs';
 import metricsHandler from '../api/metrics.ts';
 import {
   applyGetCourseEvent,
@@ -765,16 +766,39 @@ export function createApiApp(): express.Express {
       return;
     }
     const store = await loadSubscriptionStore();
-    const { store: nextStore, record } = applyGetCourseEvent(store, { ...queryObj, ...bodyObj });
-    await saveSubscriptionStore(nextStore, record);
+    const { store: nextStore, record, duplicate } = applyGetCourseEvent(store, { ...queryObj, ...bodyObj });
+    if (!duplicate) {
+      await saveSubscriptionStore(nextStore, record);
+      if (record.telegramId && (record.lastEvent === 'subscribed' || record.lastEvent === 'renewed')) {
+        try {
+          const mStore = await loadMetricsStore();
+          mStore.events.unshift({
+            id: `pay_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            eventType: 'payment_recorded',
+            telegramId: record.telegramId,
+            timestampIso: new Date().toISOString(),
+            payload: { event: record.lastEvent, orderId: record.orderId ?? null },
+          });
+          mStore.events = mStore.events.slice(0, 5000);
+          await saveMetricsStore(mStore);
+        } catch {
+          // Non-fatal telemetry write
+        }
+      }
+    }
     res.json({
       ok: true,
+      duplicate,
       event: record.lastEvent,
       status: record.status,
       telegramId: record.telegramId ?? null,
       gcUserId: record.gcUserId ?? null,
       email: record.email ?? null,
+      paidPeriodStartIso: record.paidPeriodStartIso ?? null,
       paidUntilIso: record.paidUntilIso ?? null,
+      accessUntilIso: record.accessUntilIso ?? null,
+      nextBillingIso: record.nextBillingIso ?? null,
+      autoRenewStatus: record.autoRenewStatus ?? 'unknown',
       linked: Boolean(record.telegramId),
     });
   });
@@ -870,16 +894,34 @@ export function createApiApp(): express.Express {
     const record = telegramId ? findSubscriptionByTelegramId(store, telegramId) : null;
     const effectiveStatus = record ? resolveEffectiveStatus(record) : 'none';
     const exposedStatus = !enforced && effectiveStatus === 'none' ? 'active' : effectiveStatus;
+    const accessUntilIso =
+      record?.accessUntilIso ?? record?.paidUntilIso ?? (enforced ? null : cohort.accessUntilIso);
+    const paidUntilIso = record?.paidUntilIso ?? (enforced ? null : cohort.paidPeriodEndIso);
+    const paidPeriodStartIso = record?.paidPeriodStartIso ?? cohort.paidPeriodStartIso;
+    const nextBillingIso = record?.nextBillingIso ?? (enforced ? null : cohort.nextBillingIso);
     res.json({
+      ...cohort,
       enforced,
       verified,
       subscriptionStatus: exposedStatus,
-      paidUntilIso: record?.paidUntilIso ?? null,
-      paidUntilLabel: record?.paidUntilIso
-        ? formatRuDateLabel(record.paidUntilIso)
-        : !enforced
-          ? '11 февраля 2027'
-          : 'Доступ ограничен',
+      paidPeriodStartIso,
+      paidUntilIso,
+      paidUntilLabel:
+        exposedStatus === 'expired'
+          ? paidUntilIso
+            ? `Истекла ${formatRuDateLabel(paidUntilIso)}`
+            : 'Подписка не активна'
+          : accessUntilIso
+            ? formatRuDateLabel(accessUntilIso)
+            : !enforced
+              ? '1 марта 2027'
+              : 'Доступ ограничен',
+      accessUntilIso,
+      accessUntilLabel: accessUntilIso ? formatRuDateLabel(accessUntilIso) : null,
+      nextBillingIso,
+      nextBillingLabel: nextBillingIso ? formatRuDateLabel(nextBillingIso) : null,
+      autoRenewStatus: record?.autoRenewStatus ?? 'unknown',
+      manualAccessOverride: record?.manualAccessOverride ?? null,
       graceUntilIso: record?.graceUntilIso ?? null,
       graceUntilLabel: record?.graceUntilIso ? formatRuDateLabel(record.graceUntilIso) : null,
       email: record?.email ?? null,
@@ -887,7 +929,6 @@ export function createApiApp(): express.Express {
       checkoutUrl,
       apiCheckoutEnabled: isGetCourseApiConfigured(),
       supportUrl,
-      ...cohort,
     });
   });
 
