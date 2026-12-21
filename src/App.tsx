@@ -462,7 +462,7 @@ export default function App() {
         }}
         aria-label="Мобильная навигация"
       >
-        <div className="pointer-events-auto relative mx-auto grid max-w-[420px] grid-cols-5 items-end rounded-full border border-[#E2DADD] bg-white/95 px-1.5 py-1.5 shadow-[0_10px_28px_rgba(17,17,17,0.09)] backdrop-blur-xl">
+        <div className="pointer-events-auto relative mx-auto grid max-w-[420px] grid-cols-5 items-center gap-0.5 rounded-full border border-[#E6DCE0] bg-white/92 p-1.5 shadow-[0_8px_26px_rgba(17,17,17,0.07)] backdrop-blur-xl">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -474,22 +474,22 @@ export default function App() {
                   type="button"
                   aria-current={active ? 'page' : undefined}
                   onClick={() => handleNavigate(item.id)}
-                  className="relative flex flex-col items-center justify-end gap-1 pb-1 select-none transition-transform duration-150 active:scale-[0.94]"
+                  className="relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-full select-none transition-transform duration-150 active:scale-[0.94]"
                 >
                   <motion.span
-                    animate={{ scale: active ? 1.06 : 1, y: active ? -2 : 0 }}
+                    animate={{ scale: active ? 1.06 : 1 }}
                     transition={{ type: 'spring', stiffness: 460, damping: 28 }}
-                    className={`-mt-6 flex h-[54px] w-[54px] items-center justify-center rounded-full text-white ring-[4px] ring-[#FAF8F6] transition-shadow ${
+                    className={`flex h-[34px] w-[34px] items-center justify-center rounded-full transition-colors ${
                       active
-                        ? 'bg-gradient-to-br from-[#FF3B93] via-[#E91E78] to-[#C21060] shadow-[0_10px_24px_rgba(233,30,120,0.42)]'
-                        : 'bg-gradient-to-b from-[#262224] to-[#111111] shadow-[0_8px_20px_rgba(17,17,17,0.26)]'
+                        ? 'bg-[#E91E78] text-white shadow-[0_5px_14px_rgba(233,30,120,0.3)]'
+                        : 'border border-[#E91E78]/25 bg-gradient-to-b from-[#FFF5F9] to-[#FCD6E7]/80 text-[#E91E78] shadow-[0_2px_8px_rgba(233,30,120,0.12)]'
                     }`}
                   >
-                    <Play className="ml-0.5 h-5 w-5 fill-current" strokeWidth={2} />
+                    <Play className="ml-0.5 h-3.5 w-3.5 fill-current" strokeWidth={2} />
                   </motion.span>
                   <span
                     className={`text-[9.5px] leading-none whitespace-nowrap ${
-                      active ? 'font-extrabold text-[#E91E78]' : 'font-bold text-[#111111]'
+                      active ? 'font-extrabold text-[#E91E78]' : 'font-semibold text-[#6F686C]'
                     }`}
                   >
                     {item.label}
@@ -504,15 +504,15 @@ export default function App() {
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => handleNavigate(item.id)}
-                className={`relative flex min-h-[50px] flex-col items-center justify-center rounded-full select-none transition-transform duration-150 active:scale-[0.94] ${
-                  active ? 'text-[#E91E78]' : 'text-[#6F686C] hover:text-[#111111]'
+                className={`relative flex min-h-[52px] flex-col items-center justify-center rounded-full select-none transition-transform duration-150 active:scale-[0.94] ${
+                  active ? 'text-[#E91E78]' : 'text-[#7A7276] hover:text-[#111111]'
                 }`}
               >
                 {active && (
                   <motion.span
                     layoutId="hhc-bottom-side-pill"
                     transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.8 }}
-                    className="absolute inset-0 rounded-full border border-[#E91E78]/20 bg-[#FCD6E7]/75"
+                    className="absolute inset-0 rounded-full bg-[#FDEBF3]"
                   />
                 )}
                 <span className="relative z-10 flex flex-col items-center justify-center gap-0.5">
