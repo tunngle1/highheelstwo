@@ -132,17 +132,18 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span
-                    className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] transition-colors ${
-                      isRated
-                        ? 'bg-[#111111] text-white'
-                        : 'border border-[#EAE3E6] bg-[#FAF8F6] text-[#6F686C]'
-                    }`}
-                  >
-                    <SkillEmblem skillId={skill.id} className="h-5 w-5" />
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="relative flex h-11 w-11 shrink-0 items-center justify-center">
+                    <SkillEmblem
+                      skillId={skill.id}
+                      className={`h-11 w-11 transition-all duration-200 ${
+                        isRated
+                          ? 'scale-100 opacity-100 drop-shadow-[0_3px_6px_rgba(17,17,17,0.14)]'
+                          : 'scale-[0.96] opacity-80'
+                      }`}
+                    />
                     {isRated && (
-                      <span className="absolute -right-1 -bottom-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#E91E78] text-white">
+                      <span className="absolute -right-0.5 -bottom-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#111111] text-white ring-2 ring-white">
                         <Check className="h-2.5 w-2.5" strokeWidth={3} />
                       </span>
                     )}
