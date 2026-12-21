@@ -461,15 +461,7 @@ export default function App() {
         }}
         aria-label="Мобильная навигация"
       >
-        <div className="pointer-events-auto relative mx-auto grid max-w-[420px] grid-cols-5 items-center gap-0.5 overflow-visible rounded-[28px] border border-white/85 bg-white/86 p-1.5 shadow-[0_14px_34px_rgba(17,17,17,0.14),0_2px_12px_rgba(233,30,120,0.1)] ring-1 ring-[#111111]/[0.06] backdrop-blur-xl">
-          {/* Beveled crystal-glass rim highlight */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 overflow-hidden rounded-[28px] bg-gradient-to-b from-white/70 via-transparent to-[#FCD6E7]/20"
-          >
-            <span className="absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent" />
-          </span>
-
+        <div className="pointer-events-auto relative mx-auto grid max-w-[420px] grid-cols-5 items-center gap-0.5 rounded-full border border-[#E2DADD] bg-white/94 p-1.5 shadow-[0_8px_24px_rgba(17,17,17,0.08)] backdrop-blur-xl">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -479,37 +471,20 @@ export default function App() {
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => handleNavigate(item.id)}
-                className={`relative flex min-h-[52px] flex-col items-center justify-center overflow-visible rounded-[22px] select-none transition-transform duration-150 active:scale-[0.94] ${
-                  active ? 'text-white' : 'text-[#6F686C] hover:text-[#111111]'
+                className={`relative flex min-h-[50px] flex-col items-center justify-center rounded-full select-none transition-transform duration-150 active:scale-[0.94] ${
+                  active ? 'text-[#E91E78]' : 'text-[#6F686C] hover:text-[#111111]'
                 }`}
               >
                 {active && (
                   <motion.span
                     layoutId="hhc-bottom-nav-pill"
                     transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.8 }}
-                    className="absolute inset-0 rounded-[22px] border border-white/15 bg-[#111111] shadow-[0_8px_18px_rgba(17,17,17,0.26)]"
-                    style={{
-                      backgroundImage:
-                        'radial-gradient(circle at 50% 105%, rgba(233,30,120,0.52) 0%, rgba(233,30,120,0) 68%)',
-                    }}
-                  />
-                )}
-                {active && (
-                  <motion.img
-                    key={`star-${item.id}`}
-                    src="/assets/chrome/star_chrome_burst.png"
-                    alt=""
-                    aria-hidden="true"
-                    draggable={false}
-                    initial={{ scale: 0.35, rotate: -40, opacity: 0 }}
-                    animate={{ scale: 1, rotate: 12, opacity: 1 }}
-                    transition={{ type: 'spring', stiffness: 520, damping: 22 }}
-                    className="pointer-events-none absolute -top-1.5 -right-1 z-20 h-[18px] w-[18px] object-contain select-none drop-shadow-[0_2px_6px_rgba(233,30,120,0.45)]"
+                    className="absolute inset-0 rounded-full border border-[#E91E78]/20 bg-[#FCD6E7]/75"
                   />
                 )}
                 <span className="relative z-10 flex flex-col items-center justify-center gap-0.5">
                   <motion.span
-                    animate={{ y: active ? -1.5 : 0, scale: active ? 1.08 : 1 }}
+                    animate={{ y: active ? -1 : 0, scale: active ? 1.05 : 1 }}
                     transition={{ type: 'spring', stiffness: 500, damping: 28 }}
                     className="flex items-center justify-center"
                   >
@@ -520,7 +495,7 @@ export default function App() {
                   </motion.span>
                   <span
                     className={`text-[9.5px] leading-none whitespace-nowrap ${
-                      active ? 'font-extrabold text-[#FCD6E7]' : 'font-semibold'
+                      active ? 'font-extrabold text-[#111111]' : 'font-semibold'
                     }`}
                   >
                     {item.label}
