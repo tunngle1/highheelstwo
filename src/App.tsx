@@ -6,6 +6,7 @@ import {
   Home,
   Menu,
   MessageCircle,
+  Play,
   PlayCircle,
   RotateCcw,
   SlidersHorizontal,
@@ -461,10 +462,42 @@ export default function App() {
         }}
         aria-label="Мобильная навигация"
       >
-        <div className="pointer-events-auto relative mx-auto grid max-w-[420px] grid-cols-5 items-center gap-0.5 rounded-full border border-[#E2DADD] bg-white/94 p-1.5 shadow-[0_8px_24px_rgba(17,17,17,0.08)] backdrop-blur-xl">
+        <div className="pointer-events-auto relative mx-auto grid max-w-[420px] grid-cols-5 items-end rounded-full border border-[#E2DADD] bg-white/95 px-1.5 py-1.5 shadow-[0_10px_28px_rgba(17,17,17,0.09)] backdrop-blur-xl">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
+
+            if (item.id === 'lessons') {
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => handleNavigate(item.id)}
+                  className="relative flex flex-col items-center justify-end gap-1 pb-1 select-none transition-transform duration-150 active:scale-[0.94]"
+                >
+                  <motion.span
+                    animate={{ scale: active ? 1.06 : 1, y: active ? -2 : 0 }}
+                    transition={{ type: 'spring', stiffness: 460, damping: 28 }}
+                    className={`-mt-6 flex h-[54px] w-[54px] items-center justify-center rounded-full text-white ring-[4px] ring-[#FAF8F6] transition-shadow ${
+                      active
+                        ? 'bg-gradient-to-br from-[#FF3B93] via-[#E91E78] to-[#C21060] shadow-[0_10px_24px_rgba(233,30,120,0.42)]'
+                        : 'bg-gradient-to-b from-[#262224] to-[#111111] shadow-[0_8px_20px_rgba(17,17,17,0.26)]'
+                    }`}
+                  >
+                    <Play className="ml-0.5 h-5 w-5 fill-current" strokeWidth={2} />
+                  </motion.span>
+                  <span
+                    className={`text-[9.5px] leading-none whitespace-nowrap ${
+                      active ? 'font-extrabold text-[#E91E78]' : 'font-bold text-[#111111]'
+                    }`}
+                  >
+                    {item.label}
+                  </span>
+                </button>
+              );
+            }
+
             return (
               <button
                 key={item.id}
@@ -477,7 +510,7 @@ export default function App() {
               >
                 {active && (
                   <motion.span
-                    layoutId="hhc-bottom-nav-pill"
+                    layoutId="hhc-bottom-side-pill"
                     transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.8 }}
                     className="absolute inset-0 rounded-full border border-[#E91E78]/20 bg-[#FCD6E7]/75"
                   />
