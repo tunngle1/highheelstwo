@@ -41,10 +41,11 @@ import { hapticNotification, hapticSelection } from './utils/haptics';
 const NAV_ITEMS: {
   id: TabId;
   label: string;
+  shortLabel?: string;
   icon: React.ComponentType<{ className?: string; fill?: string; strokeWidth?: number }>;
 }[] = [
   { id: 'home', label: 'Главная', icon: Home },
-  { id: 'route', label: 'Мой путь', icon: Compass },
+  { id: 'route', label: 'Мой путь', shortLabel: 'Путь', icon: Compass },
   { id: 'lessons', label: 'Уроки', icon: PlayCircle },
   { id: 'club', label: 'Клуб', icon: Users },
   { id: 'profile', label: 'Профиль', icon: User },
@@ -454,7 +455,7 @@ export default function App() {
         )}
       </main>
 
-      {/* Floating Frosted-Glass Capsule Bottom Dock */}
+      {/* Sculptural Wave Bottom Dock: 3D Rose-Glass Lessons Sphere + Expanding Active Pills */}
       <nav
         className="pointer-events-none fixed right-0 bottom-0 left-0 z-40 bg-gradient-to-t from-[#FAF8F6] via-[#FAF8F6]/85 to-transparent px-3 pt-4 md:hidden"
         style={{
@@ -462,81 +463,103 @@ export default function App() {
         }}
         aria-label="Мобильная навигация"
       >
-        <div className="pointer-events-auto relative mx-auto grid max-w-[420px] grid-cols-5 items-center gap-0.5 rounded-full border border-[#E6DCE0] bg-white/92 p-1.5 shadow-[0_8px_26px_rgba(17,17,17,0.07)] backdrop-blur-xl">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
+        <div className="pointer-events-auto relative mx-auto h-[76px] w-full max-w-[390px]">
+          {/* Curved wave frosted white dock surface with central cradle */}
+          <svg
+            viewBox="0 0 366 64"
+            fill="none"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[64px] w-full drop-shadow-[0_10px_22px_rgba(17,17,17,0.09)]"
+          >
+            <path
+              d="M28 0 H128 C144 0 148 26 183 26 C218 26 222 0 238 0 H338 C353.5 0 366 12.5 366 28 V36 C366 51.5 353.5 64 338 64 H28 C12.5 64 0 51.5 0 36 V28 C0 12.5 12.5 0 28 0 Z"
+              fill="rgba(255,255,255,0.95)"
+              stroke="rgba(230,220,224,0.9)"
+              strokeWidth="1"
+            />
+          </svg>
 
-            if (item.id === 'lessons') {
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-current={active ? 'page' : undefined}
-                  onClick={() => handleNavigate(item.id)}
-                  className="relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-full select-none transition-transform duration-150 active:scale-[0.94]"
-                >
-                  <motion.span
-                    animate={{ scale: active ? 1.06 : 1 }}
-                    transition={{ type: 'spring', stiffness: 460, damping: 28 }}
-                    className={`flex h-[34px] w-[34px] items-center justify-center rounded-full transition-colors ${
-                      active
-                        ? 'bg-[#E91E78] text-white shadow-[0_5px_14px_rgba(233,30,120,0.3)]'
-                        : 'border border-[#E91E78]/25 bg-gradient-to-b from-[#FFF5F9] to-[#FCD6E7]/80 text-[#E91E78] shadow-[0_2px_8px_rgba(233,30,120,0.12)]'
-                    }`}
-                  >
-                    <Play className="ml-0.5 h-3.5 w-3.5 fill-current" strokeWidth={2} />
-                  </motion.span>
-                  <span
-                    className={`text-[9.5px] leading-none whitespace-nowrap ${
-                      active ? 'font-extrabold text-[#E91E78]' : 'font-semibold text-[#6F686C]'
-                    }`}
-                  >
-                    {item.label}
-                  </span>
-                </button>
-              );
-            }
+          {/* Center glossy 3D rose-glass sphere for «Уроки» */}
+          <motion.button
+            type="button"
+            aria-label="Уроки"
+            aria-current={activeTab === 'lessons' ? 'page' : undefined}
+            onClick={() => handleNavigate('lessons')}
+            animate={{
+              scale: activeTab === 'lessons' ? 1.07 : 1,
+              y: activeTab === 'lessons' ? -3 : 0,
+            }}
+            whileTap={{ scale: 0.93 }}
+            transition={{ type: 'spring', stiffness: 460, damping: 26 }}
+            className={`absolute top-0 left-1/2 z-20 flex h-[54px] w-[54px] -translate-x-1/2 items-center justify-center rounded-full text-white select-none ${
+              activeTab === 'lessons' ? 'ring-2 ring-white/80' : ''
+            }`}
+            style={{
+              background: 'linear-gradient(145deg, #FF79BA 0%, #E91E78 52%, #B8105C 100%)',
+              boxShadow:
+                activeTab === 'lessons'
+                  ? '0 12px 26px rgba(233,30,120,0.44), 0 3px 8px rgba(233,30,120,0.28), inset 0 2px 4px rgba(255,255,255,0.6), inset 0 -3px 6px rgba(130,10,62,0.35)'
+                  : '0 9px 20px rgba(233,30,120,0.34), 0 2px 6px rgba(233,30,120,0.2), inset 0 2px 4px rgba(255,255,255,0.52), inset 0 -3px 6px rgba(130,10,62,0.3)',
+            }}
+          >
+            <Play className="ml-0.5 h-[21px] w-[21px] fill-current" strokeWidth={1.6} />
+          </motion.button>
 
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-current={active ? 'page' : undefined}
-                onClick={() => handleNavigate(item.id)}
-                className={`relative flex min-h-[52px] flex-col items-center justify-center rounded-full select-none transition-transform duration-150 active:scale-[0.94] ${
-                  active ? 'text-[#E91E78]' : 'text-[#7A7276] hover:text-[#111111]'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="hhc-bottom-side-pill"
-                    transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.8 }}
-                    className="absolute inset-0 rounded-full bg-[#FDEBF3]"
-                  />
+          {/* Side wings with expanding blush pills + center «Уроки» label */}
+          <div className="absolute inset-x-1.5 bottom-0 z-10 flex h-[64px] items-center justify-between">
+            {[NAV_ITEMS.slice(0, 2), NAV_ITEMS.slice(3, 5)].map((wing, wingIdx) => (
+              <React.Fragment key={wingIdx}>
+                <div className="flex flex-1 items-center gap-0.5 px-0.5">
+                  {wing.map((item) => {
+                    const Icon = item.icon;
+                    const active = activeTab === item.id;
+                    return (
+                      <motion.button
+                        key={item.id}
+                        type="button"
+                        layout
+                        aria-label={item.label}
+                        aria-current={active ? 'page' : undefined}
+                        onClick={() => handleNavigate(item.id)}
+                        transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+                        whileTap={{ scale: 0.94 }}
+                        className={`flex h-[42px] items-center justify-center gap-1 rounded-full select-none transition-colors ${
+                          active
+                            ? 'flex-[2.2] bg-gradient-to-br from-[#FFE8F2] to-[#FCD6E7] px-2 text-[#E91E78] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_3px_10px_rgba(233,30,120,0.14)]'
+                            : 'flex-1 text-[#7A7276] hover:text-[#111111]'
+                        }`}
+                      >
+                        <Icon
+                          className={active ? 'h-[16px] w-[16px] shrink-0' : 'h-[19px] w-[19px] shrink-0'}
+                          strokeWidth={active ? 2.2 : 1.85}
+                        />
+                        {active && (
+                          <span className="truncate text-[10.5px] font-extrabold leading-none text-[#111111] whitespace-nowrap">
+                            {item.shortLabel ?? item.label}
+                          </span>
+                        )}
+                      </motion.button>
+                    );
+                  })}
+                </div>
+
+                {wingIdx === 0 && (
+                  <div className="flex w-[64px] shrink-0 flex-col items-center justify-end self-stretch pb-[9px]">
+                    <span
+                      className={`text-[9.5px] leading-none whitespace-nowrap ${
+                        activeTab === 'lessons'
+                          ? 'font-extrabold text-[#E91E78]'
+                          : 'font-semibold text-[#8A8085]'
+                      }`}
+                    >
+                      Уроки
+                    </span>
+                  </div>
                 )}
-                <span className="relative z-10 flex flex-col items-center justify-center gap-0.5">
-                  <motion.span
-                    animate={{ y: active ? -1 : 0, scale: active ? 1.05 : 1 }}
-                    transition={{ type: 'spring', stiffness: 500, damping: 28 }}
-                    className="flex items-center justify-center"
-                  >
-                    <Icon
-                      className="h-[19px] w-[19px]"
-                      strokeWidth={active ? 2.2 : 1.8}
-                    />
-                  </motion.span>
-                  <span
-                    className={`text-[9.5px] leading-none whitespace-nowrap ${
-                      active ? 'font-extrabold text-[#111111]' : 'font-semibold'
-                    }`}
-                  >
-                    {item.label}
-                  </span>
-                </span>
-              </button>
-            );
-          })}
+              </React.Fragment>
+            ))}
+          </div>
         </div>
       </nav>
 
