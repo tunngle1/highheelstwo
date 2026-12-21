@@ -40,9 +40,9 @@ export const WelcomeOrganicStep: React.FC<WelcomeOrganicStepProps> = ({
         className="pointer-events-none absolute top-10 -right-12 z-0 h-44 w-44 rotate-[20deg] opacity-[0.12]"
       />
       <OrganicStepHeader
-        stepIndexLabel="2/8"
+        stepIndexLabel="2/9"
         stepNumber={2}
-        totalSteps={8}
+        totalSteps={9}
         logoTone="dark"
         counterTone="dark"
         showBack={true}

@@ -7,8 +7,9 @@ interface SkillEmblemProps {
 }
 
 /**
- * Кастомные минималистичные эмблемы 6 танцевальных навыков (без буквальных иконок библиотек).
- * Выполнены в единой editorial-пластике шпильки, ритма, линии тела, корпуса и сценического взгляда.
+ * Чистые узнаваемые editorial-иконки для 6 танцевальных навыков:
+ * шпилька (техника), ноты (музыкальность), волна ленты (пластика),
+ * гантель (физуха), кошачий взгляд (подача), россыпь искр (импровизация).
  */
 export const SkillEmblem: React.FC<SkillEmblemProps> = ({
   skillId,
@@ -16,137 +17,130 @@ export const SkillEmblem: React.FC<SkillEmblemProps> = ({
 }) => {
   switch (skillId) {
     case 'technique':
-      // Архитектурный силуэт каблука-шпильки и вертикальной оси баланса
+      // Узнаваемый силуэт туфли на шпильке
       return (
         <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" className={className}>
           <path
-            d="M7 9.5C10.5 14 13.8 18.8 17.5 22.8C19.4 24.8 22.2 25.5 25.8 25.5"
+            d="M5.5 11.5L8.2 9.5C11.4 13.8 14.3 19.2 19.6 21.8C22 23 24.7 22.8 26.8 22C27.2 22.9 26.8 24 25.6 24.2H18.5C14.8 24.2 12.1 20.5 9.8 16.5L8.2 14.5V24.2"
             stroke="currentColor"
             strokeWidth="2.1"
             strokeLinecap="round"
+            strokeLinejoin="round"
           />
           <path
-            d="M8.5 12V25.5"
+            d="M6.2 24.2H10.2"
             stroke="currentColor"
-            strokeWidth="2.1"
+            strokeWidth="2"
             strokeLinecap="round"
           />
           <path
-            d="M23.5 6.5V21"
+            d="M17.5 24.2H26"
             stroke="currentColor"
-            strokeWidth="1.4"
+            strokeWidth="1.6"
             strokeLinecap="round"
-            strokeDasharray="2.2 2.8"
-            opacity="0.72"
+            opacity="0.55"
           />
-          <circle cx="23.5" cy="6.5" r="1.8" fill="currentColor" />
         </svg>
       );
 
     case 'musicality':
-      // Синкопированный ритм-импульс + острый ромб сильной доли
+      // Две восьмые ноты под общим ребром
       return (
         <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" className={className}>
           <path
-            d="M6.5 20.5V12.5M11.5 24V8M16.5 19V13M21.5 23V9.5M26 17.5V14.5"
+            d="M12.5 21.5V9.5L24.5 7V19"
             stroke="currentColor"
             strokeWidth="2.2"
             strokeLinecap="round"
+            strokeLinejoin="round"
           />
           <path
-            d="M16.5 4.2L18.4 6.5L16.5 8.8L14.6 6.5L16.5 4.2Z"
-            fill="currentColor"
+            d="M12.5 13.2L24.5 10.7"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            opacity="0.7"
           />
+          <ellipse cx="9.6" cy="22.1" rx="3.4" ry="2.7" transform="rotate(-16 9.6 22.1)" fill="currentColor" />
+          <ellipse cx="21.6" cy="19.6" rx="3.4" ry="2.7" transform="rotate(-16 21.6 19.6)" fill="currentColor" />
         </svg>
       );
 
     case 'plasticity':
-      // Текучая каллиграфическая S-линия корпуса и позвоночника
+      // Две плавные пересекающиеся волны-ленты
       return (
         <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" className={className}>
           <path
-            d="M21.5 6C14 6.5 10.5 10.5 15.5 14.5C20.5 18.5 18.5 24 9.5 25.8"
+            d="M5 18.5C8.5 10.5 13.5 10.5 16 16C18.5 21.5 23.5 21.5 27 13.5"
             stroke="currentColor"
             strokeWidth="2.3"
             strokeLinecap="round"
           />
           <path
-            d="M23.5 11.5C18.5 12 17 15 20.5 18C23 20.2 21.5 23.2 17 24.5"
+            d="M7 22.8C10.5 16.2 14.5 16.5 17 20.5C19.5 24.5 23 23.8 26 18.5"
             stroke="currentColor"
-            strokeWidth="1.5"
+            strokeWidth="1.6"
             strokeLinecap="round"
-            opacity="0.6"
+            opacity="0.58"
           />
-          <circle cx="22.5" cy="6" r="1.9" fill="currentColor" />
+          <circle cx="27" cy="10.2" r="1.8" fill="currentColor" />
+          <circle cx="5.2" cy="14" r="1.4" fill="currentColor" opacity="0.7" />
         </svg>
       );
 
     case 'strength':
-      // Перекрещённые силовые шевроны опоры + центральный ромб кора
+      // Минималистичная гантель по диагонали
       return (
         <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" className={className}>
-          <path
-            d="M8 23.5L16 14.5L24 23.5"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M10.5 14.5L16 8L21.5 14.5"
-            stroke="currentColor"
-            strokeWidth="2.1"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M16 18.2L19 21.8L16 25.4L13 21.8L16 18.2Z"
-            fill="currentColor"
-          />
+          <g transform="rotate(-45 16 16)">
+            <path d="M9.5 16H22.5" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+            <rect x="6.5" y="10.5" width="3.8" height="11" rx="1.6" fill="currentColor" />
+            <rect x="21.7" y="10.5" width="3.8" height="11" rx="1.6" fill="currentColor" />
+            <rect x="3.2" y="12.5" width="2.4" height="7" rx="1.1" fill="currentColor" opacity="0.78" />
+            <rect x="26.4" y="12.5" width="2.4" height="7" rx="1.1" fill="currentColor" opacity="0.78" />
+          </g>
         </svg>
       );
 
     case 'expression':
-      // Сценический кошачий разрез взгляда в камеру + фокус-блик
+      // Выразительный кошачий взгляд со стрелкой
       return (
         <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" className={className}>
           <path
-            d="M4.5 16.5C8.5 10.2 13 8.8 17 9.4C21.5 10 25 13 27.5 15C24.5 19.8 20.5 22.8 15.5 22.8C10.8 22.8 7 19.8 4.5 16.5Z"
+            d="M4.5 16.5C8.5 10.5 13 9 17 9.6C21.2 10.2 24.4 13 26.8 15.2C24.2 19.6 20.4 22.6 15.6 22.6C10.8 22.6 7 19.8 4.5 16.5Z"
             stroke="currentColor"
-            strokeWidth="2"
+            strokeWidth="2.1"
             strokeLinejoin="round"
           />
           <path
-            d="M24 12.2L28.5 10.5"
+            d="M23.5 12.2L28 10.2"
             stroke="currentColor"
-            strokeWidth="2"
+            strokeWidth="2.1"
             strokeLinecap="round"
           />
-          <circle cx="15.8" cy="16" r="3" fill="currentColor" />
-          <circle cx="14.6" cy="14.8" r="1" fill="#FFFFFF" />
+          <circle cx="15.8" cy="16.1" r="3.2" fill="currentColor" />
+          <circle cx="14.6" cy="14.9" r="1.1" fill="#FFFFFF" />
         </svg>
       );
 
     case 'improvisation':
     default:
-      // Свободная асимметричная спираль фристайла с акцентной искрой
+      // Три динамичные 4-лучевые искры фристайла
       return (
         <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" className={className}>
           <path
-            d="M16.5 15.8C18.5 14.2 21 15.6 20.2 18.2C19.2 21.5 14.5 22.5 11.8 19.6C8.5 16 10.4 9.5 16 8.5C22.4 7.3 26.8 13.5 24.8 20.2"
-            stroke="currentColor"
-            strokeWidth="2.1"
-            strokeLinecap="round"
-          />
-          <path
-            d="M8.5 24.5L10.5 22.5"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-          />
-          <path
-            d="M24.5 6.5L25.4 8.6L27.5 9.5L25.4 10.4L24.5 12.5L23.6 10.4L21.5 9.5L23.6 8.6L24.5 6.5Z"
+            d="M14.5 5.5L16.3 12.2L23 14L16.3 15.8L14.5 22.5L12.7 15.8L6 14L12.7 12.2L14.5 5.5Z"
             fill="currentColor"
+          />
+          <path
+            d="M23.5 18L24.5 21.5L28 22.5L24.5 23.5L23.5 27L22.5 23.5L19 22.5L22.5 21.5L23.5 18Z"
+            fill="currentColor"
+            opacity="0.82"
+          />
+          <path
+            d="M24 5.5L24.7 8L27.2 8.7L24.7 9.4L24 11.9L23.3 9.4L20.8 8.7L23.3 8L24 5.5Z"
+            fill="currentColor"
+            opacity="0.65"
           />
         </svg>
       );

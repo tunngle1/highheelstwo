@@ -22,9 +22,9 @@ export const IntroWelcomeStep: React.FC<IntroWelcomeStepProps> = ({
   return (
     <OrganicScreenShell tone="light">
       <OrganicStepHeader
-        stepIndexLabel="1/8"
+        stepIndexLabel="1/9"
         stepNumber={1}
-        totalSteps={8}
+        totalSteps={9}
         logoTone="dark"
         counterTone="dark"
         showBack={false}

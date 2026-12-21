@@ -37,7 +37,7 @@ export const QualitiesFeelingsStep: React.FC<QualitiesFeelingsStepProps> = ({
       <OrganicStepHeader
         stepIndexLabel={stepIndexLabel}
         stepNumber={5}
-        totalSteps={8}
+        totalSteps={9}
         logoTone="dark"
         counterTone="dark"
         canCancel={canCancel}

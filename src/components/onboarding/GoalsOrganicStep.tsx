@@ -70,7 +70,7 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
       <OrganicStepHeader
         stepIndexLabel={stepIndexLabel}
         stepNumber={4}
-        totalSteps={8}
+        totalSteps={9}
         logoTone="dark"
         counterTone="dark"
         canCancel={canCancel}

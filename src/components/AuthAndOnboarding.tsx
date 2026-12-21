@@ -40,6 +40,7 @@ import { RouteResultStep } from './onboarding/RouteResultStep';
 import { SkillsOrganicStep } from './onboarding/SkillsOrganicStep';
 import { SupportPreferenceStep } from './onboarding/SupportPreferenceStep';
 import { WelcomeOrganicStep } from './onboarding/WelcomeOrganicStep';
+import { BrandStarSticker, PrintStar } from './EditorialAccents';
 import { SketchStar, SketchUnderline } from './Y2KDoodles';
 import {
   hapticImpact,
@@ -280,41 +281,81 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
   const supportUrl = user.supportUrl || 'https://t.me/highheelsclub_support';
 
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-[#120F10] sm:p-6">
-      <div className="relative flex min-h-[100dvh] w-full max-w-[430px] flex-col justify-between overflow-hidden bg-[#0D090B] px-6 py-8 pt-safe pb-safe text-white sm:min-h-[780px] sm:rounded-[36px] sm:border sm:border-white/10">
-        <img
-          src="/assets/onboarding/pink_heels_stage.jpg"
-          alt="High Heels Club"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
-        />
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              'linear-gradient(180deg, rgba(13,9,11,0.75) 0%, rgba(13,9,11,0.92) 65%, #0D090B 100%)',
-          }}
+    <div className="flex min-h-[100dvh] items-center justify-center bg-[#FAF8F6] sm:bg-[#EAE3E6] sm:p-5">
+      <div className="relative flex min-h-[100dvh] w-full max-w-[440px] flex-col justify-between overflow-hidden bg-[#FAF8F6] px-5 py-6 pt-safe pb-safe text-[#111111] sm:min-h-[820px] sm:rounded-[32px] sm:border sm:border-[#EAE3E6] sm:shadow-club-floating">
+        <PrintStar
+          variant="bw-leopard-pink"
+          className="pointer-events-none absolute -right-12 bottom-24 z-0 h-44 w-44 rotate-[20deg] opacity-[0.14]"
         />
 
-        <div className="relative z-10 flex items-center justify-between">
-          <span className="font-display text-lg uppercase">HIGH HEELS CLUB</span>
-          <SketchStar className="h-11 w-11" />
+        {/* Top bar */}
+        <div className="relative z-10 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <BrandStarSticker className="shrink-0" />
+            <span className="font-display truncate text-[20px] leading-none uppercase text-[#111111]">
+              HIGH HEELS CLUB
+            </span>
+          </div>
+          <span className="shrink-0 rounded-full border border-[#EAE3E6] bg-white px-2.5 py-1 text-[10.5px] font-bold text-[#6F686C] shadow-club-card">
+            Доступ в клуб
+          </span>
         </div>
 
-        <div className="relative z-10 my-auto py-6">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#F20A83] text-white">
-            <Lock className="h-5 w-5" />
+        {/* Main content */}
+        <div className="relative z-10 my-auto space-y-4 py-4">
+          {/* Compact editorial photo banner */}
+          <div className="relative h-36 shrink-0 overflow-hidden rounded-[22px] bg-[#111111] shadow-club-card">
+            <img
+              src="/assets/onboarding/pink_heels_stage.jpg"
+              alt="High Heels Club"
+              className="h-full w-full object-cover object-center opacity-85"
+            />
+            <div
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(17,17,17,0.12) 0%, rgba(17,17,17,0.72) 100%)',
+              }}
+            />
+            <PrintStar
+              variant="leopard-starburst-pink"
+              className="pointer-events-none absolute top-2.5 right-2.5 h-12 w-12 -rotate-[12deg] drop-shadow-[0_4px_12px_rgba(233,30,120,0.4)]"
+            />
+            <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-[#E91E78] px-3 py-1 text-[10.5px] font-extrabold tracking-wide text-white uppercase">
+              <Lock className="h-3 w-3" />
+              <span>{isNone ? 'Оплата доступа' : 'Подписка'}</span>
+            </span>
           </div>
-          <h1 className="font-display mt-4 text-4xl leading-[0.94] uppercase">{headline}</h1>
-          <p className="mt-3 text-sm leading-relaxed text-white/80">{description}</p>
+
+          <div>
+            <h1 className="font-display text-[32px] leading-[0.94] uppercase text-[#111111] sm:text-[36px]">
+              {isNone ? (
+                <>
+                  ПОДПИСКА ЕЩЁ <span className="text-[#E91E78]">НЕ НАЙДЕНА</span>
+                </>
+              ) : user.subscriptionStatus === 'pending_renewal' ? (
+                <>
+                  ОЖИДАЕТСЯ <span className="text-[#E91E78]">ПРОДЛЕНИЕ</span>
+                </>
+              ) : (
+                <>
+                  ДОСТУП <span className="text-[#E91E78]">ПРИОСТАНОВЛЕН</span>
+                </>
+              )}
+            </h1>
+            <p className="mt-2 text-xs leading-relaxed text-[#6F686C] sm:text-[13px]">
+              {description}
+            </p>
+          </div>
 
           {useApiCheckout && !showEmailForm ? (
             <form
               id="gc-api-checkout-form"
               onSubmit={handleApiCheckoutSubmit}
-              className="mt-4 space-y-2.5 rounded-[20px] border border-white/15 bg-white/10 p-3.5"
+              className="space-y-2.5 rounded-[20px] border border-[#EAE3E6] bg-white p-4 shadow-club-card"
             >
-              <label className="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-white/85 uppercase">
-                <Mail className="h-3.5 w-3.5 text-[#FCD6E7]" />
+              <label className="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-[#111111] uppercase">
+                <Mail className="h-3.5 w-3.5 text-[#E91E78]" />
                 <span>Твой email для заказа и чека</span>
               </label>
               <input
@@ -323,13 +364,13 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
                 placeholder="you@example.com"
-                className="min-h-[42px] w-full rounded-xl border border-white/20 bg-black/45 px-3.5 text-xs font-semibold text-white placeholder:text-white/45 focus:border-[#F20A83] focus:outline-none"
+                className="min-h-[44px] w-full rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] px-3.5 text-xs font-semibold text-[#111111] placeholder:text-[#9A9095] focus:border-[#E91E78] focus:bg-white focus:outline-none"
               />
               {lastPaymentLink && (
                 <button
                   type="button"
                   onClick={() => openExternalCheckout(lastPaymentLink)}
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#FCD6E7] underline underline-offset-4 hover:text-white"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#E91E78] underline underline-offset-4 hover:text-[#111111]"
                 >
                   <span>Ссылка на оплату создана — открыть снова</span>
                   <ExternalLink className="h-3 w-3" />
@@ -341,18 +382,18 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
             onClaimByEmail && (
               <form
                 onSubmit={handleEmailSubmit}
-                className="mt-4 space-y-2.5 rounded-[20px] border border-white/15 bg-white/10 p-3.5"
+                className="space-y-2.5 rounded-[20px] border border-[#EAE3E6] bg-white p-4 shadow-club-card"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <label className="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-white/85 uppercase">
-                    <Mail className="h-3.5 w-3.5 text-[#FCD6E7]" />
+                  <label className="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-[#111111] uppercase">
+                    <Mail className="h-3.5 w-3.5 text-[#E91E78]" />
                     <span>Email из заказа GetCourse</span>
                   </label>
                   {useApiCheckout && (
                     <button
                       type="button"
                       onClick={() => setShowEmailForm(false)}
-                      className="text-[11px] font-semibold text-[#FCD6E7] underline underline-offset-2 hover:text-white"
+                      className="text-[11px] font-bold text-[#E91E78] underline underline-offset-2 hover:text-[#111111]"
                     >
                       К оплате
                     </button>
@@ -364,12 +405,12 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
                   placeholder="you@example.com"
-                  className="min-h-[42px] w-full rounded-xl border border-white/20 bg-black/45 px-3.5 text-xs font-semibold text-white placeholder:text-white/45 focus:border-[#F20A83] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] px-3.5 text-xs font-semibold text-[#111111] placeholder:text-[#9A9095] focus:border-[#E91E78] focus:bg-white focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={checking}
-                  className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-full bg-white text-xs font-extrabold text-[#111111] uppercase transition-colors hover:bg-[#FCD6E7] disabled:opacity-50"
+                  className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-full bg-[#111111] text-xs font-extrabold text-white uppercase transition-colors hover:bg-[#E91E78] disabled:opacity-50"
                 >
                   {checking ? 'Проверяем...' : 'Найти и привязать оплату'}
                 </button>
@@ -378,18 +419,19 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
           )}
 
           {claimError && (
-            <p className="mt-3 rounded-xl bg-[#D94343]/25 px-3 py-2 text-xs font-semibold text-[#FCA5A5]">
+            <p className="rounded-xl bg-[#D94343]/10 px-3.5 py-2.5 text-xs font-bold text-[#D94343]">
               {claimError}
             </p>
           )}
           {claimNotice && (
-            <p className="mt-3 rounded-xl bg-white/12 px-3 py-2 text-xs font-semibold text-[#FCD6E7]">
+            <p className="rounded-xl bg-[#FCD6E7]/55 px-3.5 py-2.5 text-xs font-bold text-[#111111]">
               {claimNotice}
             </p>
           )}
         </div>
 
-        <div className="relative z-10 space-y-2.5">
+        {/* Bottom actions */}
+        <div className="relative z-10 space-y-2.5 pt-2">
           {useApiCheckout ? (
             showEmailForm ? (
               <button
@@ -399,7 +441,7 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
                   setClaimError(null);
                   setClaimNotice(null);
                 }}
-                className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#F20A83] px-6 text-sm font-extrabold text-white uppercase shadow-[0_8px_24px_rgba(242,10,131,0.4)] hover:bg-[#d80774]"
+                className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#E91E78] px-6 text-sm font-extrabold text-white uppercase shadow-[0_8px_22px_rgba(233,30,120,0.28)] transition-colors hover:bg-[#c91666]"
               >
                 <span>{isNone ? 'Перейти к оплате' : 'Продлить подписку'}</span>
                 <ExternalLink className="h-4 w-4" />
@@ -409,7 +451,7 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
                 type="submit"
                 form="gc-api-checkout-form"
                 disabled={checkoutLoading || checking}
-                className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#F20A83] px-6 text-sm font-extrabold text-white uppercase shadow-[0_8px_24px_rgba(242,10,131,0.4)] hover:bg-[#d80774] disabled:opacity-50"
+                className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#E91E78] px-6 text-sm font-extrabold text-white uppercase shadow-[0_8px_22px_rgba(233,30,120,0.28)] transition-colors hover:bg-[#c91666] disabled:opacity-50"
               >
                 <span>
                   {checkoutLoading
@@ -425,7 +467,7 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
             <button
               type="button"
               onClick={() => openExternalCheckout(user.checkoutUrl!)}
-              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#F20A83] px-6 text-sm font-extrabold text-white uppercase shadow-[0_8px_24px_rgba(242,10,131,0.4)] hover:bg-[#d80774]"
+              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#E91E78] px-6 text-sm font-extrabold text-white uppercase shadow-[0_8px_22px_rgba(233,30,120,0.28)] transition-colors hover:bg-[#c91666]"
             >
               <span>{isNone ? 'Оплатить подписку' : 'Продлить подписку'}</span>
               <ExternalLink className="h-4 w-4" />
@@ -435,7 +477,7 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
               <button
                 type="button"
                 onClick={() => onActivateSubscription('active')}
-                className="min-h-[52px] w-full rounded-full bg-[#F20A83] px-6 text-sm font-extrabold text-white uppercase shadow-[0_8px_24px_rgba(242,10,131,0.4)] hover:bg-[#d80774]"
+                className="min-h-[52px] w-full rounded-full bg-[#E91E78] px-6 text-sm font-extrabold text-white uppercase shadow-[0_8px_22px_rgba(233,30,120,0.28)] transition-colors hover:bg-[#c91666]"
               >
                 Продлить и открыть доступ (демо)
               </button>
@@ -447,9 +489,9 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
               type="button"
               disabled={checking || checkoutLoading}
               onClick={handleRefresh}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-5 text-xs font-bold text-white uppercase hover:bg-white/20 disabled:opacity-50"
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-[#EAE3E6] bg-white px-5 text-xs font-bold text-[#111111] uppercase transition-colors hover:border-[#111111]/30 disabled:opacity-50"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${checking ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-3.5 w-3.5 text-[#E91E78] ${checking ? 'animate-spin' : ''}`} />
               <span>Я уже оплатила — проверить доступ</span>
             </button>
           )}
@@ -458,17 +500,17 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
             type="button"
             disabled={checking || checkoutLoading}
             onClick={() => onActivateSubscription('active')}
-            className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-[#FCD6E7]/55 bg-[#F20A83]/15 px-5 text-xs font-extrabold text-[#FCD6E7] uppercase transition-colors hover:bg-[#F20A83]/25 disabled:opacity-50"
+            className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-[#E91E78]/45 bg-[#FCD6E7]/35 px-5 text-xs font-extrabold text-[#111111] uppercase transition-colors hover:bg-[#FCD6E7]/60 disabled:opacity-50"
           >
             <span>Тест: оплата прошла</span>
-            <ArrowRight className="h-3.5 w-3.5" />
+            <ArrowRight className="h-3.5 w-3.5 text-[#E91E78]" />
           </button>
 
           {!showEmailForm && onClaimByEmail && (
             <button
               type="button"
               onClick={() => setShowEmailForm(true)}
-              className="min-h-[38px] w-full text-center text-xs font-semibold text-[#FCD6E7] underline underline-offset-4 hover:text-white"
+              className="min-h-[38px] w-full text-center text-xs font-bold text-[#E91E78] underline underline-offset-4 hover:text-[#111111]"
             >
               Покупала с сайта GetCourse — привязать по email
             </button>
@@ -479,14 +521,14 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
               href={supportUrl}
               target="_blank"
               rel="noreferrer"
-              className="font-semibold text-white/75 underline underline-offset-4 hover:text-white"
+              className="font-semibold text-[#6F686C] underline underline-offset-4 hover:text-[#111111]"
             >
               Написать в поддержку
             </a>
             <button
               type="button"
               onClick={onLogout}
-              className="font-semibold text-white/75 underline underline-offset-4 hover:text-white"
+              className="font-semibold text-[#6F686C] underline underline-offset-4 hover:text-[#111111]"
             >
               Сменить аккаунт
             </button>
@@ -576,37 +618,38 @@ export const PreAccessCountdownScreen: React.FC<PreAccessCountdownProps> = ({
   };
 
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-[#120F10] sm:p-6">
-      <div className="relative flex min-h-[100dvh] w-full max-w-[430px] flex-col justify-between overflow-hidden bg-[#0D090B] px-6 py-8 pt-safe pb-safe text-white sm:min-h-[780px] sm:rounded-[36px] sm:border sm:border-white/10">
-        <img
-          src="/assets/onboarding/pink_heels_stage.jpg"
-          alt="High Heels Club"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
-        />
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              'linear-gradient(180deg, rgba(13,9,11,0.72) 0%, rgba(13,9,11,0.92) 60%, #0D090B 100%)',
-          }}
+    <div className="flex min-h-[100dvh] items-center justify-center bg-[#FAF8F6] sm:bg-[#EAE3E6] sm:p-5">
+      <div className="relative flex min-h-[100dvh] w-full max-w-[440px] flex-col justify-between overflow-hidden bg-[#FAF8F6] px-5 py-6 pt-safe pb-safe text-[#111111] sm:min-h-[820px] sm:rounded-[32px] sm:border sm:border-[#EAE3E6] sm:shadow-club-floating">
+        <PrintStar
+          variant="bw-leopard-pink"
+          className="pointer-events-none absolute -right-12 bottom-24 z-0 h-44 w-44 rotate-[20deg] opacity-[0.14]"
         />
 
-        <div className="relative z-10 flex items-center justify-between">
-          <span className="font-display text-lg uppercase">HIGH HEELS CLUB</span>
-          <SketchStar className="h-11 w-11" />
+        {/* Top bar */}
+        <div className="relative z-10 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <BrandStarSticker className="shrink-0" />
+            <span className="font-display truncate text-[20px] leading-none uppercase text-[#111111]">
+              HIGH HEELS CLUB
+            </span>
+          </div>
+          <span className="shrink-0 rounded-full border border-[#EAE3E6] bg-white px-2.5 py-1 text-[10.5px] font-bold text-[#6F686C] shadow-club-card">
+            Закрытый набор
+          </span>
         </div>
 
+        {/* Main content */}
         <div className="relative z-10 my-auto py-5">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E91E78]/45 bg-[#E91E78]/20 px-3 py-1 text-[10.5px] font-extrabold tracking-[0.08em] text-[#FCD6E7] uppercase">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FCD6E7]/75 px-3 py-1 text-[10.5px] font-extrabold tracking-[0.06em] text-[#E91E78] uppercase">
             <Sparkles className="h-3 w-3 text-[#E91E78]" />
             <span>Подписка активна · добро пожаловать</span>
           </span>
 
-          <h1 className="font-display mt-3.5 text-[38px] leading-[0.94] uppercase">
+          <h1 className="font-display mt-3.5 text-[38px] leading-[0.92] uppercase text-[#111111]">
             ДОСТУП ОТКРОЕТСЯ{' '}
-            <span className="text-[#F20A83]">{appOpenLabel}</span>
+            <span className="text-[#E91E78]">{appOpenLabel}</span>
           </h1>
-          <p className="mt-2.5 text-xs leading-relaxed text-white/80 sm:text-sm">
+          <p className="mt-2.5 text-xs leading-relaxed text-[#6F686C] sm:text-sm">
             {user.firstName}, твоё место в закрытом наборе закреплено. Запускаем обратный отсчёт до
             открытия кабинета:
           </p>
@@ -616,12 +659,12 @@ export const PreAccessCountdownScreen: React.FC<PreAccessCountdownProps> = ({
             {units.map((unit) => (
               <div
                 key={unit.label}
-                className="flex flex-col items-center justify-center rounded-[16px] border border-white/15 bg-white/10 px-2 py-3 backdrop-blur-sm"
+                className="flex flex-col items-center justify-center rounded-[18px] border border-[#EAE3E6] bg-white px-2 py-3 shadow-club-card"
               >
-                <span className="font-display text-[32px] leading-none text-white tabular-nums sm:text-[36px]">
+                <span className="font-display text-[32px] leading-none text-[#111111] tabular-nums sm:text-[36px]">
                   {String(unit.value).padStart(2, '0')}
                 </span>
-                <span className="mt-1 text-[10px] font-bold tracking-wide text-[#FCD6E7] uppercase">
+                <span className="mt-1 text-[10px] font-bold tracking-wide text-[#E91E78] uppercase">
                   {unit.label}
                 </span>
               </div>
@@ -629,27 +672,31 @@ export const PreAccessCountdownScreen: React.FC<PreAccessCountdownProps> = ({
           </div>
 
           {/* Two-stage schedule card */}
-          <div className="mt-4 space-y-3 rounded-[20px] border border-white/15 bg-white/10 p-4 text-xs">
-            <div className="flex items-start gap-2.5">
-              <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#F20A83]" />
+          <div className="mt-4 space-y-3 rounded-[22px] border border-[#EAE3E6] bg-white p-4 text-xs shadow-club-card">
+            <div className="flex items-start gap-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FCD6E7]/65 text-[#E91E78]">
+                <Clock className="h-4 w-4" />
+              </span>
               <div>
-                <p className="font-extrabold text-white uppercase">
+                <p className="font-extrabold text-[#111111] uppercase">
                   {appOpenLabel} — вход в Mini App
                 </p>
-                <p className="mt-0.5 leading-relaxed text-white/75">
+                <p className="mt-0.5 leading-relaxed text-[#6F686C]">
                   Откроется личный кабинет клуба: пройдёшь анкету, соберёшь персональный маршрут и
                   загрузишь видео Точки А.
                 </p>
               </div>
             </div>
 
-            <div className="border-t border-white/10 pt-3 flex items-start gap-2.5">
-              <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-[#FCD6E7]" />
+            <div className="flex items-start gap-3 border-t border-[#EAE3E6] pt-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#111111] text-white">
+                <Calendar className="h-4 w-4" />
+              </span>
               <div>
-                <p className="font-extrabold text-[#FCD6E7] uppercase">
+                <p className="font-extrabold text-[#111111] uppercase">
                   {lessonsStartLabel} — старт уроков и месяца
                 </p>
-                <p className="mt-0.5 leading-relaxed text-white/75">
+                <p className="mt-0.5 leading-relaxed text-[#6F686C]">
                   Откроется доступ к урокам, и только с {lessonsStartLabel} начнётся твой оплаченный
                   месяц (дни до старта не сгорают).
                 </p>
@@ -658,27 +705,28 @@ export const PreAccessCountdownScreen: React.FC<PreAccessCountdownProps> = ({
           </div>
         </div>
 
-        <div className="relative z-10 space-y-2.5">
+        {/* Bottom actions */}
+        <div className="relative z-10 space-y-2.5 pt-2">
+          {canBypassPreview && onBypassPreview && (
+            <button
+              type="button"
+              onClick={onBypassPreview}
+              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#111111] px-5 text-sm font-extrabold text-white transition-colors hover:bg-[#E91E78]"
+            >
+              <span>Открыть предпросмотр клуба</span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          )}
+
           {onRefreshSubscription && (
             <button
               type="button"
               disabled={refreshing}
               onClick={handleRefresh}
-              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-5 text-xs font-bold text-white uppercase transition-colors hover:bg-white/20 disabled:opacity-50"
+              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full border border-[#EAE3E6] bg-white px-5 text-xs font-bold text-[#111111] uppercase transition-colors hover:border-[#111111]/30 disabled:opacity-50"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-3.5 w-3.5 text-[#E91E78] ${refreshing ? 'animate-spin' : ''}`} />
               <span>Обновить статус</span>
-            </button>
-          )}
-
-          {canBypassPreview && onBypassPreview && (
-            <button
-              type="button"
-              onClick={onBypassPreview}
-              className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full bg-[#F20A83] px-5 text-xs font-extrabold text-white uppercase shadow-[0_6px_18px_rgba(242,10,131,0.35)] hover:bg-[#d80774]"
-            >
-              <span>Открыть предпросмотр клуба</span>
-              <ArrowRight className="h-3.5 w-3.5" />
             </button>
           )}
 
@@ -686,7 +734,7 @@ export const PreAccessCountdownScreen: React.FC<PreAccessCountdownProps> = ({
             <button
               type="button"
               onClick={onBackToPaywallTest}
-              className="min-h-[34px] w-full text-center text-xs font-semibold text-[#FCD6E7] underline underline-offset-4 hover:text-white"
+              className="min-h-[34px] w-full text-center text-xs font-bold text-[#6F686C] underline underline-offset-4 hover:text-[#111111]"
             >
               Вернуться к экрану оплаты (тест)
             </button>
@@ -697,14 +745,14 @@ export const PreAccessCountdownScreen: React.FC<PreAccessCountdownProps> = ({
               href={supportUrl}
               target="_blank"
               rel="noreferrer"
-              className="font-semibold text-white/75 underline underline-offset-4 hover:text-white"
+              className="font-semibold text-[#6F686C] underline underline-offset-4 hover:text-[#111111]"
             >
               Написать в поддержку
             </a>
             <button
               type="button"
               onClick={onLogout}
-              className="font-semibold text-white/75 underline underline-offset-4 hover:text-white"
+              className="font-semibold text-[#6F686C] underline underline-offset-4 hover:text-[#111111]"
             >
               Сменить аккаунт
             </button>

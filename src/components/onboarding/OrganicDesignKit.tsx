@@ -35,7 +35,7 @@ interface OrganicStepHeaderProps {
 export const OrganicStepHeader: React.FC<OrganicStepHeaderProps> = ({
   stepIndexLabel,
   stepNumber,
-  totalSteps = 8,
+  totalSteps = 9,
   logoTone,
   counterTone,
   showBack = true,
