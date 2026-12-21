@@ -73,8 +73,8 @@ export const RouteResultStep: React.FC<RouteResultStepProps> = ({
         {/* Заголовок с розовой лентой и звездой */}
         <div className="hhc-tape relative -rotate-[0.7deg] p-4 sm:p-5">
           <PrintStar
-            variant="zebra-pink"
-            className="pointer-events-none absolute top-1.5 right-2 h-14 w-14 rotate-[15deg] drop-shadow-[0_0_10px_rgba(255,255,255,0.92)]"
+            variant="chrome-orbit"
+            className="pointer-events-none absolute top-1.5 right-2 h-14 w-14 rotate-[12deg] drop-shadow-[0_4px_10px_rgba(17,17,17,0.16)]"
           />
           <div className="pr-14">
             <StickerPill variant="pink" size="xs">

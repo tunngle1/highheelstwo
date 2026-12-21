@@ -97,8 +97,8 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
           <div className="my-auto space-y-4">
             <div className="relative shrink-0 overflow-hidden rounded-[24px] bg-[#111111] p-6 text-white shadow-club-floating">
               <PrintStar
-                variant="steel-burst"
-                className="pointer-events-none absolute -right-7 -bottom-7 z-0 h-32 w-32 -rotate-[18deg] opacity-[0.28]"
+                variant="chrome-burst"
+                className="pointer-events-none absolute -right-7 -bottom-7 z-0 h-32 w-32 -rotate-[18deg] opacity-[0.38]"
               />
               <div className="relative z-10">
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#E91E78] text-white">
@@ -117,8 +117,8 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
           <>
             <div className="relative shrink-0 overflow-hidden rounded-[24px] bg-[#111111] p-5 text-white shadow-club-floating">
               <PrintStar
-                variant="steel-burst"
-                className="pointer-events-none absolute -right-7 -bottom-7 z-0 h-32 w-32 -rotate-[18deg] opacity-[0.28]"
+                variant="chrome-burst"
+                className="pointer-events-none absolute -right-7 -bottom-7 z-0 h-32 w-32 -rotate-[18deg] opacity-[0.38]"
               />
               <div className="relative z-10">
                 <span className="inline-flex items-center gap-2 rounded-full bg-[#E91E78] px-3 py-1 text-[11px] font-bold text-white uppercase">

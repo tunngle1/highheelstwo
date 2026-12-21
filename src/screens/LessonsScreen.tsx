@@ -236,7 +236,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
         </div>
         {!isShowingEmptyState && (
           <OrbitStar
-            variant="zebra-pink"
+            variant="chrome-burst"
             orbitStyle="swirl"
             className="shrink-0"
             starClassName="h-14 w-14 -rotate-[6deg] sm:h-[68px] sm:w-[68px]"

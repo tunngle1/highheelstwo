@@ -101,8 +101,8 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
 
         <div className="hhc-tape relative -rotate-[1deg] px-5 pt-4 pb-5">
           <PrintStar
-            variant="steel-six"
-            className="pointer-events-none absolute top-2.5 right-3.5 h-11 w-11 -rotate-6 drop-shadow-[0_4px_10px_rgba(17,17,17,0.28)]"
+            variant="chrome-orbit"
+            className="pointer-events-none absolute top-2.5 right-3.5 h-12 w-12 -rotate-6 drop-shadow-[0_4px_10px_rgba(17,17,17,0.22)]"
           />
           <p className="text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
             Твоя точка старта
@@ -284,6 +284,10 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
               background:
                 'linear-gradient(180deg, rgba(17,17,17,0.18) 0%, rgba(17,17,17,0.88) 100%)',
             }}
+          />
+          <PrintStar
+            variant="chrome-burst"
+            className="pointer-events-none absolute top-3 right-3.5 z-10 h-10 w-10 rotate-[12deg] drop-shadow-[0_4px_10px_rgba(255,255,255,0.26)]"
           />
           <PrintStar
             variant="leopard-pink"

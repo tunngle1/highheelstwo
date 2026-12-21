@@ -179,7 +179,10 @@ export type PrintStarVariant =
   | 'cheetah-pink'
   | 'steel'
   | 'steel-six'
-  | 'steel-burst';
+  | 'steel-burst'
+  | 'chrome-orbit'
+  | 'chrome-burst'
+  | 'chrome-heart';
 
 interface PrintStarProps {
   variant?: PrintStarVariant;
@@ -198,6 +201,9 @@ const PRINT_STAR_IMAGE_MAP: Record<PrintStarVariant, string> = {
   steel: '/assets/stars/steel-six.png',
   'steel-six': '/assets/stars/steel-six.png',
   'steel-burst': '/assets/stars/steel-burst.png',
+  'chrome-orbit': '/assets/chrome/star_chrome_orbit.png',
+  'chrome-burst': '/assets/chrome/star_chrome_burst.png',
+  'chrome-heart': '/assets/chrome/support_heart.png',
 };
 
 /**
@@ -534,49 +540,28 @@ export const EmptyStateStar: React.FC<EmptyStateStarProps> = ({
  */
 export const WeekCardSwooshStar: React.FC<{ className?: string }> = ({
   className = '',
-}) => {
-  const uid = React.useId().replace(/:/g, '');
-  const chromeGradId = `week-star-chrome-${uid}`;
-
-  return (
-    <div
-      aria-hidden="true"
-      className={`pointer-events-none inline-flex items-center gap-1 select-none ${className}`}
+}) => (
+  <div
+    aria-hidden="true"
+    className={`pointer-events-none inline-flex items-center gap-1 select-none ${className}`}
+  >
+    <svg
+      viewBox="0 0 96 36"
+      fill="none"
+      className="h-9 w-16 overflow-visible sm:h-10 sm:w-24"
     >
-      <svg
-        viewBox="0 0 96 36"
-        fill="none"
-        className="h-9 w-16 overflow-visible sm:h-10 sm:w-24"
-      >
-        <path
-          d="M4 22 C18 8, 42 8, 34 23 C28 32, 16 26, 26 16 C39 5, 68 11, 93 17"
-          stroke="#E91E78"
-          strokeOpacity="0.65"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      <svg
-        viewBox="0 0 40 40"
-        fill="none"
-        className="h-8 w-8 rotate-[8deg] drop-shadow-[0_2px_6px_rgba(233,30,120,0.2)] sm:h-9 sm:w-9"
-      >
-        <defs>
-          <linearGradient id={chromeGradId} x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FFFFFF" />
-            <stop offset="48%" stopColor="#DCD6E0" />
-            <stop offset="100%" stopColor="#ABA3B0" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M20 3.2 L24.6 13.4 L35.8 14.8 L27.5 22.5 L29.7 33.6 L20 28.1 L10.3 33.6 L12.5 22.5 L4.2 14.8 L15.4 13.4 Z"
-          fill={`url(#${chromeGradId})`}
-          stroke="#E91E78"
-          strokeWidth="1.35"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </div>
-  );
-};
+      <path
+        d="M4 22 C18 8, 42 8, 34 23 C28 32, 16 26, 26 16 C39 5, 68 11, 93 17"
+        stroke="#E91E78"
+        strokeOpacity="0.65"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+    <PrintStar
+      variant="chrome-burst"
+      className="h-9 w-9 rotate-[8deg] drop-shadow-[0_3px_8px_rgba(17,17,17,0.18)] sm:h-10 sm:w-10"
+    />
+  </div>
+);

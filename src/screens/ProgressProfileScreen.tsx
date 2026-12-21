@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { EmptyStateStar, OrbitStar, PrintStar, StickerPill } from '../components/EditorialAccents';
 import { getStatusLabel } from '../components/LessonDetailModal';
+import { SkillEmblem } from '../components/SkillEmblem';
 import { SkillRadar } from '../components/SkillRadar';
 import { UserAvatar } from '../components/UserAvatar';
 import {
@@ -137,8 +138,8 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
 
         <section className="hhc-tape relative -rotate-[1deg] px-5 pt-4 pb-5">
           <PrintStar
-            variant="zebra-pink-center"
-            className="pointer-events-none absolute top-2.5 right-4 h-9 w-9 rotate-6"
+            variant="chrome-burst"
+            className="pointer-events-none absolute top-2.5 right-4 h-10 w-10 rotate-6 drop-shadow-[0_3px_8px_rgba(17,17,17,0.18)]"
           />
           <p className="text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
             Твой прогресс и карта навыков
@@ -297,7 +298,10 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
                   return (
                     <div key={skill.id} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-bold text-[#111111]">{skill.name}</span>
+                        <span className="flex items-center gap-2 font-bold text-[#111111]">
+                          <SkillEmblem skillId={skill.id} className="h-5 w-5 shrink-0" />
+                          <span>{skill.name}</span>
+                        </span>
                         <span className="tabular-nums">
                           <span className="text-[#6F686C]">{startVal}</span>
                           <span className="mx-1 text-[#EAE3E6]">→</span>

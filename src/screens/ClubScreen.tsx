@@ -99,8 +99,8 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
           </p>
         </div>
         <PrintStar
-          variant="bw-leopard-pink"
-          className="pointer-events-none mt-1 h-11 w-11 shrink-0 -rotate-[18deg] drop-shadow-[0_3px_8px_rgba(17,17,17,0.18)]"
+          variant="chrome-orbit"
+          className="pointer-events-none mt-1 h-12 w-12 shrink-0 -rotate-[12deg] drop-shadow-[0_4px_10px_rgba(17,17,17,0.16)]"
         />
       </div>
 

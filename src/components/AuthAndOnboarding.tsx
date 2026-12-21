@@ -640,10 +640,16 @@ export const PreAccessCountdownScreen: React.FC<PreAccessCountdownProps> = ({
 
         {/* Main content */}
         <div className="relative z-10 my-auto py-5">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FCD6E7]/75 px-3 py-1 text-[10.5px] font-extrabold tracking-[0.06em] text-[#E91E78] uppercase">
-            <Sparkles className="h-3 w-3 text-[#E91E78]" />
-            <span>Подписка активна · добро пожаловать</span>
-          </span>
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FCD6E7]/75 px-3 py-1 text-[10.5px] font-extrabold tracking-[0.06em] text-[#E91E78] uppercase">
+              <Sparkles className="h-3 w-3 text-[#E91E78]" />
+              <span>Подписка активна · добро пожаловать</span>
+            </span>
+            <PrintStar
+              variant="chrome-burst"
+              className="h-9 w-9 shrink-0 rotate-[10deg] drop-shadow-[0_3px_8px_rgba(17,17,17,0.16)]"
+            />
+          </div>
 
           <h1 className="font-display mt-3.5 text-[38px] leading-[0.92] uppercase text-[#111111]">
             ДОСТУП ОТКРОЕТСЯ{' '}

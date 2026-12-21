@@ -212,6 +212,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               }}
             />
             <PrintStar
+              variant="chrome-burst"
+              className="pointer-events-none absolute top-3.5 right-4 h-10 w-10 -rotate-12 drop-shadow-[0_4px_12px_rgba(255,255,255,0.28)]"
+            />
+            <PrintStar
               variant="leopard-starburst-pink"
               className="pointer-events-none absolute right-3 bottom-3 h-16 w-16 rotate-[14deg] drop-shadow-[0_4px_14px_rgba(233,30,120,0.45)]"
             />
@@ -237,8 +241,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           >
             <div className="flex items-center gap-3.5">
               <PrintStar
-                variant="zebra-pink"
-                className="pointer-events-none h-14 w-14 shrink-0 -rotate-[14deg] drop-shadow-[0_0_10px_rgba(255,255,255,0.95)]"
+                variant="chrome-orbit"
+                className="pointer-events-none h-14 w-14 shrink-0 -rotate-[10deg] drop-shadow-[0_4px_10px_rgba(17,17,17,0.18)]"
               />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
@@ -266,8 +270,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           >
             <div className="flex items-center gap-3.5">
               <PrintStar
-                variant="zebra-pink"
-                className="pointer-events-none h-14 w-14 shrink-0 -rotate-[14deg] drop-shadow-[0_0_10px_rgba(255,255,255,0.95)]"
+                variant="chrome-orbit"
+                className="pointer-events-none h-14 w-14 shrink-0 -rotate-[10deg] drop-shadow-[0_4px_10px_rgba(17,17,17,0.18)]"
               />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
