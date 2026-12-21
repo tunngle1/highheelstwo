@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   BarChart3,
+  Compass,
   Home,
   Menu,
   MessageCircle,
@@ -8,7 +10,6 @@ import {
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
-  TrendingUp,
   User,
   Users,
   X,
@@ -42,7 +43,7 @@ const NAV_ITEMS: {
   icon: React.ComponentType<{ className?: string; fill?: string; strokeWidth?: number }>;
 }[] = [
   { id: 'home', label: 'Главная', icon: Home },
-  { id: 'route', label: 'Мой путь', icon: TrendingUp },
+  { id: 'route', label: 'Мой путь', icon: Compass },
   { id: 'lessons', label: 'Уроки', icon: PlayCircle },
   { id: 'club', label: 'Клуб', icon: Users },
   { id: 'profile', label: 'Профиль', icon: User },
@@ -353,7 +354,7 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-5xl px-4 pb-24 pt-3 sm:px-6 md:pb-12">
+      <main className="mx-auto max-w-5xl px-4 pb-28 pt-3 sm:px-6 md:pb-12">
         {state.user.subscriptionStatus === 'past_due' && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-[#D94343]/30 bg-[#D94343]/10 px-3.5 py-2.5 text-xs">
             <div className="min-w-0 flex-1">
@@ -452,12 +453,15 @@ export default function App() {
         )}
       </main>
 
-      {/* Clean 5-Tab Bottom Navigation Bar */}
+      {/* Floating Frosted-Glass Capsule Bottom Dock */}
       <nav
-        className="fixed right-0 bottom-0 left-0 z-40 border-t border-[#EAE3E6] bg-[#FAF8F6]/95 backdrop-blur-md md:hidden pb-safe"
+        className="pointer-events-none fixed right-0 bottom-0 left-0 z-40 bg-gradient-to-t from-[#FAF8F6] via-[#FAF8F6]/85 to-transparent px-3 pt-4 md:hidden"
+        style={{
+          paddingBottom: 'max(10px, var(--hhc-bottom-inset, env(safe-area-inset-bottom, 0px)))',
+        }}
         aria-label="Мобильная навигация"
       >
-        <div className="mx-auto grid h-[64px] max-w-xl grid-cols-5 items-center px-1">
+        <div className="pointer-events-auto relative mx-auto grid max-w-[420px] grid-cols-5 items-center gap-0.5 rounded-[28px] border border-white/85 bg-white/88 p-1.5 shadow-[0_12px_32px_rgba(17,17,17,0.13),0_2px_10px_rgba(233,30,120,0.08)] ring-1 ring-[#111111]/[0.06] backdrop-blur-xl">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -465,27 +469,34 @@ export default function App() {
               <button
                 key={item.id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => handleNavigate(item.id)}
-                className={`flex min-h-[48px] flex-col items-center justify-center gap-1 transition-colors ${
-                  active ? 'text-[#E91E78]' : 'text-[#6F686C]'
+                className={`relative flex min-h-[52px] flex-col items-center justify-center rounded-[22px] select-none transition-transform duration-150 active:scale-[0.94] ${
+                  active ? 'text-white' : 'text-[#6F686C] hover:text-[#111111]'
                 }`}
               >
-                <span
-                  className={`flex h-7 w-11 items-center justify-center rounded-full transition-colors ${
-                    active ? 'border border-[#111111]/15 bg-[#FCD6E7] text-[#111111]' : ''
-                  }`}
-                >
+                {active && (
+                  <motion.span
+                    layoutId="hhc-bottom-nav-pill"
+                    transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.8 }}
+                    className="absolute inset-0 rounded-[22px] bg-[#111111] shadow-[0_6px_16px_rgba(17,17,17,0.22)]"
+                  />
+                )}
+                <span className="relative z-10 flex flex-col items-center justify-center gap-0.5">
                   <Icon
                     className="h-[19px] w-[19px]"
-                    strokeWidth={active ? 2.2 : 1.75}
+                    strokeWidth={active ? 2.2 : 1.8}
                   />
-                </span>
-                <span
-                  className={`text-[10px] leading-none whitespace-nowrap ${
-                    active ? 'font-extrabold text-[#E91E78]' : 'font-semibold text-[#6F686C]'
-                  }`}
-                >
-                  {item.label}
+                  <span
+                    className={`text-[9.5px] leading-none whitespace-nowrap ${
+                      active ? 'font-extrabold text-white' : 'font-semibold'
+                    }`}
+                  >
+                    {item.label}
+                  </span>
+                  {active && (
+                    <span className="mt-0.5 h-[2.5px] w-3.5 rounded-full bg-[#E91E78]" />
+                  )}
                 </span>
               </button>
             );
@@ -553,7 +564,7 @@ export default function App() {
                   onClick={() => handleNavigate('route')}
                   className="flex min-h-[46px] w-full items-center gap-3 rounded-xl px-3.5 py-2 text-left text-sm font-bold leading-snug text-[#111111] hover:bg-white"
                 >
-                  <TrendingUp className="h-4 w-4 shrink-0 text-[#E91E78]" />
+                  <Compass className="h-4 w-4 shrink-0 text-[#E91E78]" />
                   <span>Мой путь</span>
                 </button>
                 <button
