@@ -109,12 +109,13 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
     return (
       <div className="space-y-4 pb-8">
         <section className="relative overflow-hidden rounded-[20px] border border-[#E2DADD] bg-white p-4">
-          <OrbitStar
-            variant="steel-six"
-            orbitStyle="ribbon"
-            className="pointer-events-none absolute top-1.5 right-2 z-0 sm:top-2 sm:right-3"
-            starClassName="h-20 w-20 rotate-[6deg] sm:h-24 sm:w-24"
-          />
+          <div className="pointer-events-none absolute top-1.5 right-2 z-0 sm:top-2 sm:right-3">
+            <OrbitStar
+              variant="steel-six"
+              orbitStyle="ribbon"
+              starClassName="h-16 w-16 rotate-[6deg] sm:h-20 sm:w-20"
+            />
+          </div>
           <div className="relative z-10 flex items-center gap-3.5 pr-20 sm:pr-24">
             <UserAvatar
               photoUrl={user.photoUrl}
@@ -160,6 +161,49 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
             </button>
           )}
         </section>
+
+        <section className="divide-y divide-[#EAE3E6] overflow-hidden rounded-[20px] border border-[#E2DADD] bg-white">
+          <a
+            href={user.curatorChatLink || 'https://t.me/highheelsclub_support'}
+            target="_blank"
+            rel="noreferrer"
+            className="flex min-h-[54px] w-full items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors hover:bg-[#FAF8F6]"
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#EDE4FA] text-[#7C3AED]">
+                <MessageCircle className="h-4 w-4" strokeWidth={1.9} />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-[13px] font-extrabold text-[#111111]">
+                  Чат с куратором
+                </span>
+                <span className="block truncate text-[11px] text-[#6F686C]">{user.curatorName}</span>
+              </span>
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-[#6F686C]" />
+          </a>
+          <a
+            href={user.communityChatLink || 'https://t.me/highheelsclub_cohort1'}
+            target="_blank"
+            rel="noreferrer"
+            className="flex min-h-[54px] w-full items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors hover:bg-[#FAF8F6]"
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#FCD6E7]/85 text-[#E91E78]">
+                <Sparkles className="h-4 w-4" strokeWidth={1.9} />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-[13px] font-extrabold text-[#111111]">
+                  Канал клуба
+                </span>
+                <span className="block truncate text-[11px] text-[#6F686C]">
+                  Новости, анонсы и эфиры клуба
+                </span>
+              </span>
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-[#6F686C]" />
+          </a>
+        </section>
       </div>
     );
   }
@@ -186,12 +230,13 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
     <div className="space-y-4 pb-8">
       {/* 1. COMPACT HORIZONTAL PROFILE HERO */}
       <section className="relative overflow-hidden rounded-[20px] border border-[#E2DADD] bg-white p-4">
-        <OrbitStar
-          variant="steel-six"
-          orbitStyle="ribbon"
-          className="pointer-events-none absolute top-1.5 right-2 z-0 sm:top-2 sm:right-3"
-          starClassName="h-20 w-20 rotate-[6deg] sm:h-24 sm:w-24"
-        />
+        <div className="pointer-events-none absolute top-1.5 right-2 z-0 sm:top-2 sm:right-3">
+          <OrbitStar
+            variant="steel-six"
+            orbitStyle="ribbon"
+            starClassName="h-16 w-16 rotate-[6deg] sm:h-20 sm:w-20"
+          />
+        </div>
         <div className="relative z-10 flex items-center gap-3.5 pr-20 sm:pr-24">
           <div className="relative h-16 w-16 shrink-0">
             <UserAvatar
@@ -428,9 +473,31 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
             </span>
             <span className="min-w-0">
               <span className="block truncate text-[13px] font-extrabold text-[#111111]">
-                Чат с куратором в Telegram
+                Чат с куратором
               </span>
               <span className="block truncate text-[11px] text-[#6F686C]">{user.curatorName}</span>
+            </span>
+          </span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-[#6F686C]" />
+        </a>
+
+        <a
+          href={user.communityChatLink || 'https://t.me/highheelsclub_cohort1'}
+          target="_blank"
+          rel="noreferrer"
+          className="flex min-h-[54px] w-full items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors hover:bg-[#FAF8F6]"
+        >
+          <span className="flex min-w-0 items-center gap-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#FCD6E7]/85 text-[#E91E78]">
+              <Sparkles className="h-4 w-4" strokeWidth={1.9} />
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-[13px] font-extrabold text-[#111111]">
+                Канал клуба
+              </span>
+              <span className="block truncate text-[11px] text-[#6F686C]">
+                Новости, анонсы и эфиры клуба
+              </span>
             </span>
           </span>
           <ChevronRight className="h-4 w-4 shrink-0 text-[#6F686C]" />

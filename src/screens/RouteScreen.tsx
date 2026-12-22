@@ -105,15 +105,14 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
             className="pointer-events-none absolute top-2.5 right-3.5 h-12 w-12 -rotate-6 drop-shadow-[0_4px_10px_rgba(17,17,17,0.22)]"
           />
           <p className="text-[11px] font-extrabold tracking-[0.06em] text-[#111111]/75 uppercase">
-            Твоя точка старта
+            ТВОЯ ТОЧКА СТАРТА
           </p>
           <h2 className="font-display mt-1 pb-0.5 text-[28px] leading-[0.94] uppercase text-[#111111] sm:text-[34px]">
-            ПРОГРАММА ЕЩЁ НЕ СОБРАНА
+            Твой путь начинается здесь
           </h2>
           <p className="mt-2 max-w-xl text-xs font-semibold leading-relaxed text-[#111111]/85 sm:text-sm">
-            Выбери направление в танце, отметь цели и оцени 6 навыков — мы соберём персональный
-            маршрут на месяц (по 2 урока в понедельник + контрольная неделя), а куратор уточнит
-            его после видео Точки А.
+            Расскажи о своих целях и загрузи видео точки А. Куратор познакомится с твоими ответами и
+            видео и поможет определить твой маршрут в клубе.
           </p>
           {onStartOnboarding && (
             <button
@@ -121,7 +120,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
               onClick={onStartOnboarding}
               className="mt-4 inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-[#111111] px-6 text-xs font-extrabold tracking-wide text-white uppercase transition-colors hover:bg-[#E91E78] active:scale-[0.98]"
             >
-              <span>Настроить программу</span>
+              <span>Начать свой путь</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           )}
@@ -284,10 +283,6 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
               background:
                 'linear-gradient(180deg, rgba(17,17,17,0.18) 0%, rgba(17,17,17,0.88) 100%)',
             }}
-          />
-          <PrintStar
-            variant="chrome-burst"
-            className="pointer-events-none absolute top-3 right-3.5 z-10 h-10 w-10 rotate-[12deg] drop-shadow-[0_4px_10px_rgba(255,255,255,0.26)]"
           />
           <PrintStar
             variant="leopard-pink"

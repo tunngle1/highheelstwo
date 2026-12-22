@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { CLUB_WISHES } from '../../data/lessons';
 import { hapticSelection } from '../../utils/haptics';
 import { PrintStar } from '../EditorialAccents';
@@ -68,7 +68,7 @@ export const QualitiesFeelingsStep: React.FC<QualitiesFeelingsStepProps> = ({
           </p>
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-2 pb-4">
+        <div className="mt-4 grid grid-cols-2 gap-2.5 pb-4">
           {CLUB_WISHES.map((wish) => {
             const selected =
               selectedWishes.includes(wish.id) || selectedWishes.includes(wish.label);
@@ -79,22 +79,21 @@ export const QualitiesFeelingsStep: React.FC<QualitiesFeelingsStepProps> = ({
                 key={wish.id}
                 type="button"
                 disabled={isDisabled}
-                whileTap={isDisabled ? undefined : { scale: 0.97 }}
+                whileTap={isDisabled ? undefined : { scale: 0.98 }}
                 onClick={() => {
                   hapticSelection();
                   onToggleWish(wish.id);
                 }}
                 aria-pressed={selected}
-                className={`inline-flex min-h-[42px] items-center gap-2 rounded-full border px-4 py-2 text-left text-xs font-extrabold transition-colors sm:text-[13px] ${
+                className={`flex min-h-[64px] items-center rounded-[18px] border px-3.5 py-2.5 text-left text-[12px] font-extrabold leading-snug transition-colors ${
                   selected
                     ? 'border-[#E91E78]/50 bg-[#FCD6E7] text-[#111111] shadow-club-card'
                     : isDisabled
-                    ? 'cursor-not-allowed border-[#EAE3E6] bg-white/60 text-[#6F686C]/45'
-                    : 'border-[#EAE3E6] bg-white text-[#111111] hover:border-[#111111]/30'
+                    ? 'cursor-not-allowed border-[#EAE3E6] bg-white/60 text-[#6F686C]/50'
+                    : 'border-[#EAE3E6] bg-white text-[#111111] hover:border-[#111111]/25'
                 }`}
               >
-                {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[#E91E78]" strokeWidth={3} />}
-                <span>{wish.label}</span>
+                <span className="break-words">{wish.label}</span>
               </motion.button>
             );
           })}

@@ -224,10 +224,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
     <div className="space-y-4 pb-8 sm:space-y-5">
       <div className="flex items-center justify-between gap-3 py-1">
         <div className="min-w-0">
-          <p className="text-[10.5px] font-extrabold tracking-[0.14em] text-[#6F686C] uppercase">
-            MY LIBRARY
-          </p>
-          <h1 className="font-display mt-1 text-[32px] leading-none uppercase text-[#111111] sm:text-[38px]">
+          <h1 className="font-display text-[32px] leading-none uppercase text-[#111111] sm:text-[38px]">
             УРОКИ И РУТИНЫ
           </h1>
           <p className="mt-1 text-xs font-medium text-[#6F686C]">

@@ -1,5 +1,6 @@
 export const MAX_HOMEWORK_VIDEO_SECONDS = 120;
 export const MAX_DIAGNOSTIC_VIDEO_SECONDS = 90;
+export const MAX_POINT_A_CLIP_SECONDS = 60;
 
 export function formatDurationSec(sec: number): string {
   const safe = Math.max(0, Math.round(sec));

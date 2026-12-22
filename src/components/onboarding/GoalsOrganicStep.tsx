@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { CLUB_GOALS } from '../../data/lessons';
 import { DirectionId } from '../../types/club';
 import { hapticSelection } from '../../utils/haptics';
@@ -99,7 +99,7 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
           </p>
         </div>
 
-        <div className="mt-3.5 space-y-2 pb-2">
+        <div className="mt-3.5 grid grid-cols-2 gap-2.5 pb-2">
           {orderedGoals.map((goal) => {
             const isSelected = selectedGoalIds.includes(goal.id);
             const isPrimary = isSelected && primaryGoalId === goal.id && goal.isRoutable;
@@ -109,11 +109,11 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
             return (
               <div
                 key={goal.id}
-                className={`rounded-[18px] border px-4 py-3 transition-colors ${
+                className={`flex min-h-[126px] flex-col justify-between rounded-[18px] border p-3.5 transition-colors ${
                   isSelected
-                    ? 'border-[#E91E78]/45 bg-[#FCD6E7] text-[#111111] shadow-club-card'
+                    ? 'border-[#E91E78]/50 bg-[#FCD6E7] text-[#111111] shadow-club-card'
                     : isDisabled
-                    ? 'border-[#EAE3E6] bg-white/60 text-[#6F686C]/55'
+                    ? 'border-[#EAE3E6] bg-white/60 text-[#6F686C]/50'
                     : 'border-[#EAE3E6] bg-white text-[#111111] hover:border-[#111111]/25'
                 }`}
               >
@@ -124,47 +124,34 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
                     hapticSelection();
                     onToggleGoal(goal.id);
                   }}
-                  whileTap={isDisabled ? undefined : { scale: 0.985 }}
-                  className="flex w-full items-center justify-between gap-3 text-left disabled:cursor-not-allowed"
+                  whileTap={isDisabled ? undefined : { scale: 0.98 }}
+                  className="flex flex-1 flex-col justify-between gap-2 text-left disabled:cursor-not-allowed"
                   aria-pressed={isSelected}
                 >
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <span className="block text-xs font-extrabold leading-snug sm:text-sm">
-                      {goal.label}
-                    </span>
+                  <span className="block text-[12px] font-extrabold leading-snug">
+                    {goal.label}
+                  </span>
+
+                  <div className="flex min-h-[20px] items-center">
                     {isSelected && orderNumber !== null && (
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <StickerPill variant={isPrimary ? 'hot' : 'pink'} size="xs">
-                          {isPrimary ? `${orderNumber} · ОСНОВНАЯ` : `${orderNumber}`}
-                        </StickerPill>
-                      </div>
+                      <StickerPill variant={isPrimary ? 'hot' : 'pink'} size="xs">
+                        {isPrimary ? `${orderNumber} · ОСНОВНАЯ` : `${orderNumber}`}
+                      </StickerPill>
                     )}
                   </div>
-
-                  <span
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                      isSelected
-                        ? 'border-[#E91E78] bg-[#E91E78] text-white'
-                        : 'border-[#111111]/25 bg-white text-transparent'
-                    }`}
-                  >
-                    <Check className="h-3.5 w-3.5" strokeWidth={3} />
-                  </span>
                 </motion.button>
 
                 {isSelected && goal.isRoutable && !isPrimary && (
-                  <div className="mt-2 flex justify-end border-t border-[#111111]/10 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        hapticSelection();
-                        onMakePrimaryGoal(goal.id);
-                      }}
-                      className="rounded-full bg-white/90 px-3 py-1 text-[11px] font-extrabold text-[#111111] transition-colors hover:bg-[#111111] hover:text-white"
-                    >
-                      Сделать основной
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      hapticSelection();
+                      onMakePrimaryGoal(goal.id);
+                    }}
+                    className="mt-1.5 w-full rounded-full bg-white/90 px-2.5 py-1 text-[10.5px] font-extrabold text-[#111111] transition-colors hover:bg-[#111111] hover:text-white"
+                  >
+                    Сделать основной
+                  </button>
                 )}
               </div>
             );

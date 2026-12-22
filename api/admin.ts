@@ -2,7 +2,9 @@ import {
   addCurator,
   assertCuratorMemberAccess,
   assertRole,
+  assignMemberChatLinks,
   assignMemberToCurator,
+  autoDistributeMemberChats,
   deleteLesson,
   getCuratorWorkload,
   listMembersForActor,
@@ -10,6 +12,7 @@ import {
   resolveStaffActor,
   saveAdminStore,
   setStaffRole,
+  updateChatSettings,
   upsertLesson,
   upsertMemberProfile,
 } from './_adminStore.mjs';
@@ -77,6 +80,27 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       if (resource === 'lessons' && !actor) {
         const published = adminStore.lessons.filter((l) => l.publishStatus === 'published');
         res.status(200).json({ ok: true, lessons: published });
+        return;
+      }
+
+      // Публичный эндпоинт 2 актуальных ссылок чатов для конкретной участницы
+      if (resource === 'member_chats') {
+        const tgId = readQuery(req.query, 'telegramId');
+        const member = tgId ? adminStore.members.find((m) => m.telegramId === tgId) : undefined;
+        const defaultCurator = adminStore.curators[0];
+        const clubChannelLink =
+          member?.clubChannelLink ||
+          adminStore.chatSettings?.clubChannelLink ||
+          'https://t.me/highheelsclub_cohort1';
+        res.status(200).json({
+          ok: true,
+          curatorName: member?.assignedCuratorName || defaultCurator?.name || 'Куратор клуба',
+          curatorChatLink:
+            member?.curatorChatLink ||
+            defaultCurator?.telegramChatLink ||
+            'https://t.me/highheelsclub_support',
+          clubChannelLink,
+        });
         return;
       }
 
@@ -167,6 +191,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         lessons: isAdminOrOwner
           ? adminStore.lessons
           : adminStore.lessons.filter((l) => l.publishStatus === 'published'),
+        chatSettings: isAdminOrOwner ? adminStore.chatSettings : undefined,
         unmatchedPayments: isAdminOrOwner ? listUnmatchedPayments(subStore) : [],
       });
       return;
@@ -265,6 +290,45 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         });
         await saveAdminStore(resAssign.store);
         res.status(200).json({ ok: true, member: resAssign.member });
+        return;
+      }
+
+      if (action === 'update_chat_settings') {
+        const resSettings = updateChatSettings(adminStore, actor, {
+          clubChannelLink:
+            typeof body.clubChannelLink === 'string' ? body.clubChannelLink : undefined,
+          curatorChatPool: Array.isArray(body.curatorChatPool)
+            ? (body.curatorChatPool as Array<{ id: string; title: string; link: string; curatorId?: string }>)
+            : undefined,
+          autoDistributeEnabled:
+            typeof body.autoDistributeEnabled === 'boolean'
+              ? body.autoDistributeEnabled
+              : undefined,
+        });
+        await saveAdminStore(resSettings.store);
+        res.status(200).json({ ok: true, chatSettings: resSettings.chatSettings });
+        return;
+      }
+
+      if (action === 'assign_member_chats') {
+        const resChats = assignMemberChatLinks(adminStore, actor, {
+          memberTelegramId: String(body.memberTelegramId ?? ''),
+          curatorChatLink:
+            typeof body.curatorChatLink === 'string' ? body.curatorChatLink : undefined,
+          clubChannelLink:
+            typeof body.clubChannelLink === 'string' ? body.clubChannelLink : undefined,
+        });
+        await saveAdminStore(resChats.store);
+        res.status(200).json({ ok: true, member: resChats.member });
+        return;
+      }
+
+      if (action === 'auto_distribute_chats') {
+        const resDist = autoDistributeMemberChats(adminStore, actor, {
+          onlyUnassigned: Boolean(body.onlyUnassigned),
+        });
+        await saveAdminStore(resDist.store);
+        res.status(200).json({ ok: true, updatedCount: resDist.updatedCount });
         return;
       }
 

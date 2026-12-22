@@ -1,6 +1,7 @@
 import type {
   AdminLessonEntry,
   AdminMemberRecord,
+  ChatSettings,
   CuratorEntry,
   CuratorWorkloadRow,
   StaffActor,
@@ -43,6 +44,7 @@ export interface AdminOverviewResponse {
   workload: CuratorWorkloadRow[];
   staff: StaffRosterEntry[];
   lessons: AdminLessonEntry[];
+  chatSettings?: ChatSettings;
   unmatchedPayments: UnmatchedPaymentRecord[];
   error?: string;
 }
@@ -290,6 +292,87 @@ export async function publishDiagnosticApi(
     return res.ok && data.ok
       ? { ok: true }
       : { ok: false, error: data.error || 'Не удалось опубликовать результат.' };
+  } catch {
+    return { ok: false, error: 'Сервер недоступен.' };
+  }
+}
+
+export async function fetchMemberChatLinksApi(telegramId: string): Promise<{
+  ok: boolean;
+  curatorName?: string;
+  curatorChatLink?: string;
+  clubChannelLink?: string;
+}> {
+  if (typeof fetch === 'undefined' || !telegramId) return { ok: false };
+  try {
+    const res = await fetch(
+      `/api/admin?resource=member_chats&telegramId=${encodeURIComponent(telegramId)}`
+    );
+    if (!res.ok) return { ok: false };
+    const data = (await res.json()) as {
+      ok?: boolean;
+      curatorName?: string;
+      curatorChatLink?: string;
+      clubChannelLink?: string;
+    };
+    return data.ok ? { ok: true, ...data } : { ok: false };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export async function updateChatSettingsApi(
+  passcode: string,
+  payload: Partial<ChatSettings>
+): Promise<{ ok: boolean; chatSettings?: ChatSettings; error?: string }> {
+  try {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: authHeaders(passcode),
+      body: JSON.stringify({ action: 'update_chat_settings', ...payload }),
+    });
+    const data = (await res.json()) as { ok?: boolean; chatSettings?: ChatSettings; error?: string };
+    return res.ok && data.ok
+      ? { ok: true, chatSettings: data.chatSettings }
+      : { ok: false, error: data.error || 'Не удалось сохранить настройки чатов.' };
+  } catch {
+    return { ok: false, error: 'Сервер недоступен.' };
+  }
+}
+
+export async function assignMemberChatLinksApi(
+  passcode: string,
+  params: { memberTelegramId: string; curatorChatLink?: string; clubChannelLink?: string }
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: authHeaders(passcode),
+      body: JSON.stringify({ action: 'assign_member_chats', ...params }),
+    });
+    const data = (await res.json()) as { ok?: boolean; error?: string };
+    return res.ok && data.ok
+      ? { ok: true }
+      : { ok: false, error: data.error || 'Не удалось сохранить ссылки участницы.' };
+  } catch {
+    return { ok: false, error: 'Сервер недоступен.' };
+  }
+}
+
+export async function autoDistributeChatsApi(
+  passcode: string,
+  onlyUnassigned = false
+): Promise<{ ok: boolean; updatedCount?: number; error?: string }> {
+  try {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: authHeaders(passcode),
+      body: JSON.stringify({ action: 'auto_distribute_chats', onlyUnassigned }),
+    });
+    const data = (await res.json()) as { ok?: boolean; updatedCount?: number; error?: string };
+    return res.ok && data.ok
+      ? { ok: true, updatedCount: data.updatedCount }
+      : { ok: false, error: data.error || 'Не удалось распределить участниц.' };
   } catch {
     return { ok: false, error: 'Сервер недоступен.' };
   }

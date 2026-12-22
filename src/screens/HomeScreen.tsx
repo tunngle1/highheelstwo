@@ -10,7 +10,6 @@ import {
   Users,
 } from 'lucide-react';
 import { PrintStar, StickerPill, StickerVariant } from '../components/EditorialAccents';
-import { CLUB_EVENTS } from '../data/clubContent';
 import { DIRECTIONS, LESSON_MAP, SKILL_MAP } from '../data/lessons';
 import { Lesson, MemberState, TabId } from '../types/club';
 
@@ -135,7 +134,51 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     ? 'Сверка прогресса на контрольной неделе 4'
     : 'Куратор проверит видео и подтвердит доступ к урокам';
 
-  const nextEvents = CLUB_EVENTS.slice(0, 2);
+  const pointBSub = submissions.find((s) => s.type === 'point_b');
+  const nextMilestone = !hasRoute
+    ? {
+        title: hasDraft ? 'Заверши анкету' : 'Старт онбординга',
+        subtitle: hasDraft
+          ? 'Продолжи с сохранённого шага анкеты'
+          : 'Расскажи о своих целях в танце и оцени навыки',
+        badge: 'Старт',
+        onClick: () => (onOpenOnboarding ? onOpenOnboarding() : onNavigate('route')),
+      }
+    : !diagnosticSub
+    ? {
+        title: 'Загрузка точки А',
+        subtitle: 'Отправь 2 коротких видео, чтобы куратор определил маршрут',
+        badge: 'Точка А',
+        onClick: () => onNavigate('route'),
+      }
+    : isPreLaunch || !isRouteConfirmed
+    ? {
+        title: 'Старт маршрута',
+        subtitle: isPreLaunch
+          ? `${lessonsStartLabel} · открытие уроков и старт месяца`
+          : 'После проверки точки А куратор подтвердит твой маршрут',
+        badge: isPreLaunch ? lessonsStartLabel : 'Ожидание',
+        onClick: () => onNavigate('route'),
+      }
+    : currentWeekNum >= 4 && pointBSub?.status !== 'approved'
+    ? {
+        title: 'Загрузка точки Б',
+        subtitle: 'Контрольная неделя 4 · сравни свой прогресс с точкой А',
+        badge: 'Точка Б',
+        onClick: () => onNavigate('route'),
+      }
+    : {
+        title:
+          currentWeekNum < 3
+            ? `Старт недели ${currentWeekNum + 1}`
+            : 'Загрузка точки Б · Неделя 4',
+        subtitle:
+          currentWeekNum < 3
+            ? 'Понедельник · откроются 2 новых урока по твоему маршруту'
+            : 'Контрольная неделя · зафиксируй прогресс с точкой А',
+        badge: currentWeekNum < 3 ? `Неделя ${currentWeekNum + 1}` : 'Точка Б',
+        onClick: () => onNavigate('route'),
+      };
 
   const clubSections: {
     title: string;
@@ -487,51 +530,45 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         </section>
 
-        {/* 5. БЛИЖАЙШИЕ СОБЫТИЯ */}
-        {nextEvents.length > 0 && (
-          <section>
+        {/* 5. БЛИЖАЙШЕЕ СОБЫТИЕ (динамическое для участницы) */}
+        <section>
+          <button
+            type="button"
+            onClick={nextMilestone.onClick}
+            className="hhc-tape flex w-full rotate-[0.8deg] items-center justify-between px-4 py-2 text-left transition-transform duration-100 ease-out active:scale-[0.98]"
+          >
+            <span className="font-display pb-0.5 text-[22px] leading-none uppercase text-[#111111]">
+              Ближайшее событие
+            </span>
+            <ArrowRight className="h-5 w-5 text-[#111111]" />
+          </button>
+
+          <div className="mt-3 overflow-hidden rounded-[16px] border border-[#EAE3E6] bg-white">
             <button
               type="button"
-              onClick={() => onNavigate('club', 'events')}
-              className="hhc-tape flex w-full rotate-[0.8deg] items-center justify-between px-4 py-2 text-left transition-transform duration-100 ease-out active:scale-[0.98]"
+              onClick={nextMilestone.onClick}
+              className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors active:bg-[#FAF8F6]"
             >
-              <span className="font-display pb-0.5 text-[22px] leading-none uppercase text-[#111111]">
-                Ближайшие события
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#FCD6E7]/85 text-[#E91E78]">
+                <Calendar className="h-[18px] w-[18px]" strokeWidth={1.85} />
               </span>
-              <ArrowRight className="h-5 w-5 text-[#111111]" />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2">
+                  <span className="truncate text-[14px] font-extrabold text-[#111111]">
+                    {nextMilestone.title}
+                  </span>
+                  <StickerPill variant="pink" size="xs">
+                    {nextMilestone.badge}
+                  </StickerPill>
+                </span>
+                <span className="mt-0.5 block text-[12px] leading-snug text-[#6F686C]">
+                  {nextMilestone.subtitle}
+                </span>
+              </span>
+              <ArrowRight className="h-4 w-4 shrink-0 text-[#111111]" />
             </button>
-
-            <div className="mt-3 divide-y divide-[#EAE3E6] overflow-hidden rounded-[16px] border border-[#EAE3E6] bg-white">
-              {nextEvents.map((event, idx) => (
-                <button
-                  key={event.id}
-                  type="button"
-                  onClick={() => onNavigate('club', 'events')}
-                  className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-[#FAF8F6]"
-                >
-                  <span
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] ${
-                      idx % 2 === 0
-                        ? 'bg-[#FCD6E7]/85 text-[#E91E78]'
-                        : 'bg-[#EDE4FA] text-[#7C3AED]'
-                    }`}
-                  >
-                    <Calendar className="h-[17px] w-[17px]" strokeWidth={1.85} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14px] font-bold text-[#111111]">
-                      {event.title}
-                    </span>
-                    <span className="block truncate text-[12px] text-[#6F686C]">
-                      {event.dayNumber} {event.monthShort?.toLowerCase()}, {event.time} · запись в клубе
-                    </span>
-                  </span>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-[#111111]" />
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
+          </div>
+        </section>
       </div>
     </div>
   );

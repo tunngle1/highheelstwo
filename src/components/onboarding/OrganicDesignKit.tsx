@@ -108,25 +108,8 @@ export const OrganicStepHeader: React.FC<OrganicStepHeaderProps> = ({
         </div>
       </div>
 
-      {/* Полноэкранный режим Telegram: логотип и счётчик по центру между кнопками TG */}
-      <div className="tg-fullscreen-only flex h-[38px] items-center justify-center px-[104px]">
-        <div
-          className={`pointer-events-auto inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 ${
-            isLightLogo
-              ? 'bg-white/15 text-white'
-              : 'border border-[#EAE3E6] bg-white/95 text-[#111111]'
-          }`}
-        >
-          <span className="font-display text-[13px] leading-none uppercase whitespace-nowrap">
-            HIGH HEELS CLUB
-          </span>
-          {stepIndexLabel && (
-            <span className="text-[11px] font-extrabold text-[#E91E78] tabular-nums">
-              {stepIndexLabel}
-            </span>
-          )}
-        </div>
-      </div>
+      {/* Полноэкранный режим Telegram: оставляем только чистый отступ под кнопки Telegram */}
+      <div className="tg-fullscreen-only h-[38px]" aria-hidden="true" />
 
       {/* Сегментированный розовый прогресс-бар */}
       {(parsedStep > 0 || typeof progressPercent === 'number') && (

@@ -103,8 +103,102 @@ function createDefaultLessonCatalog() {
   return lessons;
 }
 
+function createDefaultChatSettings(curators = []) {
+  const pool = (curators || []).map((c, idx) => ({
+    id: `chat_${c.id || idx + 1}`,
+    title: `Чат куратора · ${c.name}`,
+    link: c.telegramChatLink || 'https://t.me/highheelsclub_support',
+    curatorId: c.id,
+  }));
+  return {
+    clubChannelLink: 'https://t.me/highheelsclub_cohort1',
+    curatorChatPool: pool,
+    autoDistributeEnabled: true,
+  };
+}
+
+function resolveChatSettings(store) {
+  const fallback = createDefaultChatSettings(store?.curators || []);
+  const current = store?.chatSettings;
+  if (!current || typeof current !== 'object') return fallback;
+  return {
+    clubChannelLink: String(current.clubChannelLink || fallback.clubChannelLink).trim(),
+    curatorChatPool: Array.isArray(current.curatorChatPool)
+      ? current.curatorChatPool
+          .filter((item) => item && typeof item.link === 'string' && item.link.trim())
+          .map((item, idx) => ({
+            id: String(item.id || `chat_${idx + 1}`).trim(),
+            title: String(item.title || `Чат #${idx + 1}`).trim(),
+            link: String(item.link).trim(),
+            curatorId: item.curatorId ? String(item.curatorId).trim() : undefined,
+          }))
+      : fallback.curatorChatPool,
+    autoDistributeEnabled:
+      typeof current.autoDistributeEnabled === 'boolean'
+        ? current.autoDistributeEnabled
+        : fallback.autoDistributeEnabled,
+  };
+}
+
+function pickLeastLoadedChat(store, membersList) {
+  const settings = resolveChatSettings(store);
+  const curators = Array.isArray(store?.curators) ? store.curators : [];
+  const pool =
+    settings.curatorChatPool.length > 0
+      ? settings.curatorChatPool
+      : curators.map((c) => ({
+          id: `chat_${c.id}`,
+          title: c.name,
+          link: c.telegramChatLink,
+          curatorId: c.id,
+        }));
+  if (pool.length === 0) return null;
+
+  const counts = new Map();
+  for (const item of pool) counts.set(item.link, 0);
+  for (const m of membersList || []) {
+    if (m.curatorChatLink && counts.has(m.curatorChatLink)) {
+      counts.set(m.curatorChatLink, counts.get(m.curatorChatLink) + 1);
+    }
+  }
+  let chosen = pool[0];
+  let minCount = counts.get(chosen.link) ?? 0;
+  for (const item of pool) {
+    const c = counts.get(item.link) ?? 0;
+    if (c < minCount) {
+      minCount = c;
+      chosen = item;
+    }
+  }
+  const matchedCurator = chosen.curatorId
+    ? curators.find((c) => c.id === chosen.curatorId)
+    : curators.find((c) => c.telegramChatLink === chosen.link);
+  return {
+    link: chosen.link,
+    curatorId: matchedCurator?.id ?? chosen.curatorId,
+    curatorName: matchedCurator?.name ?? chosen.title,
+    clubChannelLink: settings.clubChannelLink,
+  };
+}
+
 /** @returns {import('./_adminStore.d.ts').AdminStoreData} */
 export function createEmptyAdminStore() {
+  const curators = [
+    {
+      id: 'cur_alina',
+      name: 'Алина Соколова',
+      telegramId: 'curator_alina',
+      telegramChatLink: 'https://t.me/alina_hhc',
+      createdAtIso: '2026-12-20T00:00:00.000Z',
+    },
+    {
+      id: 'cur_kate',
+      name: 'Катя Волкова',
+      telegramId: 'curator_kate',
+      telegramChatLink: 'https://t.me/kate_hhc',
+      createdAtIso: '2026-12-20T00:00:00.000Z',
+    },
+  ];
   return {
     staff: [
       {
@@ -126,24 +220,10 @@ export function createEmptyAdminStore() {
         updatedAtIso: '2026-12-20T00:00:00.000Z',
       },
     ],
-    curators: [
-      {
-        id: 'cur_alina',
-        name: 'Алина Соколова',
-        telegramId: 'curator_alina',
-        telegramChatLink: 'https://t.me/alina_hhc',
-        createdAtIso: '2026-12-20T00:00:00.000Z',
-      },
-      {
-        id: 'cur_kate',
-        name: 'Катя Волкова',
-        telegramId: 'curator_kate',
-        telegramChatLink: 'https://t.me/kate_hhc',
-        createdAtIso: '2026-12-20T00:00:00.000Z',
-      },
-    ],
+    curators,
     members: [],
     lessons: createDefaultLessonCatalog(),
+    chatSettings: createDefaultChatSettings(curators),
   };
 }
 
@@ -397,6 +477,11 @@ export function upsertMemberProfile(store, payload, now = new Date()) {
   const idx = nextMembers.findIndex((m) => m.telegramId === tgId);
   const defaultCurator = (store.curators || [])[0];
   const existing = idx >= 0 ? nextMembers[idx] : null;
+  const chatSettings = resolveChatSettings(store);
+  const autoSlot =
+    !existing?.curatorChatLink && !payload.curatorChatLink && chatSettings.autoDistributeEnabled
+      ? pickLeastLoadedChat(store, nextMembers)
+      : null;
 
   const member = {
     telegramId: tgId,
@@ -406,11 +491,20 @@ export function upsertMemberProfile(store, payload, now = new Date()) {
     goalLabel: payload.goalLabel ?? existing?.goalLabel,
     directionId: payload.directionId ?? existing?.directionId,
     supportPreference: payload.supportPreference ?? existing?.supportPreference,
-    assignedCuratorId: existing?.assignedCuratorId ?? payload.assignedCuratorId ?? defaultCurator?.id,
+    assignedCuratorId:
+      existing?.assignedCuratorId ?? payload.assignedCuratorId ?? autoSlot?.curatorId ?? defaultCurator?.id,
     assignedCuratorName:
-      existing?.assignedCuratorName ?? payload.assignedCuratorName ?? defaultCurator?.name,
+      existing?.assignedCuratorName ??
+      payload.assignedCuratorName ??
+      autoSlot?.curatorName ??
+      defaultCurator?.name,
     curatorChatLink:
-      existing?.curatorChatLink ?? payload.curatorChatLink ?? defaultCurator?.telegramChatLink,
+      existing?.curatorChatLink ??
+      payload.curatorChatLink ??
+      autoSlot?.link ??
+      defaultCurator?.telegramChatLink,
+    clubChannelLink:
+      existing?.clubChannelLink ?? payload.clubChannelLink ?? chatSettings.clubChannelLink,
     pointAStatus: payload.pointAStatus ?? existing?.pointAStatus ?? 'not_submitted',
     pointBStatus: payload.pointBStatus ?? existing?.pointBStatus ?? 'not_submitted',
     routeStatus: payload.routeStatus ?? existing?.routeStatus ?? 'preliminary_demo',
@@ -592,6 +686,167 @@ export function getCuratorWorkload(store, submissions = []) {
   });
 }
 
+/**
+ * Обновление общих настроек ссылок на чаты (администратор и владелец).
+ *
+ * @param {import('./_adminStore.d.ts').AdminStoreData} store
+ * @param {import('./_adminStore.d.ts').StaffActor} actor
+ * @param {Partial<import('./_adminStore.d.ts').ChatSettings>} payload
+ */
+export function updateChatSettings(store, actor, payload) {
+  assertRole(actor, ['admin', 'owner']);
+  const current = resolveChatSettings(store);
+  const nextSettings = {
+    clubChannelLink:
+      typeof payload.clubChannelLink === 'string' && payload.clubChannelLink.trim()
+        ? payload.clubChannelLink.trim()
+        : current.clubChannelLink,
+    curatorChatPool: Array.isArray(payload.curatorChatPool)
+      ? payload.curatorChatPool
+          .filter((item) => item && typeof item.link === 'string' && item.link.trim())
+          .map((item, idx) => ({
+            id: String(item.id || `chat_${Date.now()}_${idx}`).trim(),
+            title: String(item.title || `Чат #${idx + 1}`).trim(),
+            link: String(item.link).trim(),
+            curatorId: item.curatorId ? String(item.curatorId).trim() : undefined,
+          }))
+      : current.curatorChatPool,
+    autoDistributeEnabled:
+      typeof payload.autoDistributeEnabled === 'boolean'
+        ? payload.autoDistributeEnabled
+        : current.autoDistributeEnabled,
+  };
+  return {
+    store: { ...store, chatSettings: nextSettings },
+    chatSettings: nextSettings,
+  };
+}
+
+/**
+ * Ручное назначение ссылок на чаты конкретной участнице (администратор и владелец).
+ *
+ * @param {import('./_adminStore.d.ts').AdminStoreData} store
+ * @param {import('./_adminStore.d.ts').StaffActor} actor
+ * @param {{ memberTelegramId: string; curatorChatLink?: string; clubChannelLink?: string }} payload
+ * @param {Date} [now]
+ */
+export function assignMemberChatLinks(store, actor, payload, now = new Date()) {
+  assertRole(actor, ['admin', 'owner']);
+  const tgId = String(payload.memberTelegramId || '').trim();
+  if (!tgId) {
+    const err = /** @type {Error & { statusCode?: number }} */ (new Error('Не указан telegramId участницы.'));
+    err.statusCode = 400;
+    throw err;
+  }
+  const nextMembers = [...(store.members || [])];
+  const idx = nextMembers.findIndex((m) => m.telegramId === tgId);
+  const nowIso = now.toISOString();
+  const chatSettings = resolveChatSettings(store);
+
+  if (idx >= 0) {
+    nextMembers[idx] = {
+      ...nextMembers[idx],
+      curatorChatLink:
+        payload.curatorChatLink !== undefined
+          ? payload.curatorChatLink.trim() || nextMembers[idx].curatorChatLink
+          : nextMembers[idx].curatorChatLink,
+      clubChannelLink:
+        payload.clubChannelLink !== undefined
+          ? payload.clubChannelLink.trim() || chatSettings.clubChannelLink
+          : nextMembers[idx].clubChannelLink,
+      updatedAtIso: nowIso,
+    };
+  } else {
+    nextMembers.unshift({
+      telegramId: tgId,
+      name: 'Участница',
+      curatorChatLink: payload.curatorChatLink?.trim() || undefined,
+      clubChannelLink: payload.clubChannelLink?.trim() || chatSettings.clubChannelLink,
+      pointAStatus: 'not_submitted',
+      pointBStatus: 'not_submitted',
+      updatedAtIso: nowIso,
+    });
+  }
+
+  return {
+    store: { ...store, members: nextMembers },
+    member: nextMembers[idx >= 0 ? idx : 0],
+  };
+}
+
+/**
+ * Автоматическое равномерное распределение участниц по чатам кураторов.
+ *
+ * @param {import('./_adminStore.d.ts').AdminStoreData} store
+ * @param {import('./_adminStore.d.ts').StaffActor} actor
+ * @param {{ onlyUnassigned?: boolean }} [payload]
+ * @param {Date} [now]
+ */
+export function autoDistributeMemberChats(store, actor, payload = {}, now = new Date()) {
+  assertRole(actor, ['admin', 'owner']);
+  const onlyUnassigned = Boolean(payload?.onlyUnassigned);
+  const chatSettings = resolveChatSettings(store);
+  const nextMembers = (store.members || []).map((m) => ({ ...m }));
+  const nowIso = now.toISOString();
+  let updatedCount = 0;
+
+  if (onlyUnassigned) {
+    for (let i = 0; i < nextMembers.length; i += 1) {
+      if (!nextMembers[i].curatorChatLink) {
+        const slot = pickLeastLoadedChat(store, nextMembers);
+        if (slot) {
+          nextMembers[i] = {
+            ...nextMembers[i],
+            assignedCuratorId: slot.curatorId ?? nextMembers[i].assignedCuratorId,
+            assignedCuratorName: slot.curatorName ?? nextMembers[i].assignedCuratorName,
+            curatorChatLink: slot.link,
+            clubChannelLink: nextMembers[i].clubChannelLink || slot.clubChannelLink,
+            updatedAtIso: nowIso,
+          };
+          updatedCount += 1;
+        }
+      } else if (!nextMembers[i].clubChannelLink) {
+        nextMembers[i].clubChannelLink = chatSettings.clubChannelLink;
+        nextMembers[i].updatedAtIso = nowIso;
+        updatedCount += 1;
+      }
+    }
+  } else {
+    // Полное равномерное перераспределение по пулу
+    const pool =
+      chatSettings.curatorChatPool.length > 0
+        ? chatSettings.curatorChatPool
+        : (store.curators || []).map((c) => ({
+            id: `chat_${c.id}`,
+            title: c.name,
+            link: c.telegramChatLink,
+            curatorId: c.id,
+          }));
+    if (pool.length > 0) {
+      for (let i = 0; i < nextMembers.length; i += 1) {
+        const slot = pool[i % pool.length];
+        const matchedCurator = slot.curatorId
+          ? (store.curators || []).find((c) => c.id === slot.curatorId)
+          : (store.curators || []).find((c) => c.telegramChatLink === slot.link);
+        nextMembers[i] = {
+          ...nextMembers[i],
+          assignedCuratorId: matchedCurator?.id ?? slot.curatorId ?? nextMembers[i].assignedCuratorId,
+          assignedCuratorName: matchedCurator?.name ?? slot.title ?? nextMembers[i].assignedCuratorName,
+          curatorChatLink: slot.link,
+          clubChannelLink: chatSettings.clubChannelLink,
+          updatedAtIso: nowIso,
+        };
+        updatedCount += 1;
+      }
+    }
+  }
+
+  return {
+    store: { ...store, members: nextMembers, chatSettings },
+    updatedCount,
+  };
+}
+
 function hasUpstashConfig() {
   return Boolean(
     process.env.UPSTASH_REDIS_REST_URL?.trim() && process.env.UPSTASH_REDIS_REST_TOKEN?.trim()
@@ -615,6 +870,7 @@ export async function loadAdminStore() {
             curators: Array.isArray(parsed?.curators) ? parsed.curators : createEmptyAdminStore().curators,
             members: Array.isArray(parsed?.members) ? parsed.members : [],
             lessons: Array.isArray(parsed?.lessons) && parsed.lessons.length > 0 ? parsed.lessons : createDefaultLessonCatalog(),
+            chatSettings: resolveChatSettings(parsed),
           };
         } catch {
           return createEmptyAdminStore();
@@ -631,6 +887,7 @@ export async function loadAdminStore() {
       curators: Array.isArray(parsed?.curators) ? parsed.curators : createEmptyAdminStore().curators,
       members: Array.isArray(parsed?.members) ? parsed.members : [],
       lessons: Array.isArray(parsed?.lessons) && parsed.lessons.length > 0 ? parsed.lessons : createDefaultLessonCatalog(),
+      chatSettings: resolveChatSettings(parsed),
     };
   } catch {
     return createEmptyAdminStore();

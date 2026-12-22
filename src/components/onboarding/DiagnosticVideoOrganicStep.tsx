@@ -1,26 +1,33 @@
 import React, { useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, Check, CheckCircle2, ChevronDown, Upload, Video } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, Upload, Video } from 'lucide-react';
 import { PrintStar } from '../EditorialAccents';
 import { OrganicScreenShell, OrganicStepHeader } from './OrganicDesignKit';
 
+export interface PointAClipState {
+  fileName: string;
+  durationLabel?: string;
+  error?: string | null;
+  previewUrl?: string;
+  link: string;
+}
+
 interface DiagnosticVideoOrganicStepProps {
   curatorName: string;
-  videoFileName: string;
-  videoDurationLabel?: string;
-  videoError?: string | null;
+  choreoClip: PointAClipState;
+  improvClip: PointAClipState;
   videoUploadError?: string | null;
   uploading?: boolean;
   uploadProgress?: number;
   uploadStage?: string;
-  videoPreviewUrl?: string;
-  videoLink: string;
   videoComment: string;
   submitted: boolean;
   stepIndexLabel: string;
   canCancel?: boolean;
-  onFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  onChangeVideoLink: (value: string) => void;
+  onChoreoFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onImprovFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onChangeChoreoLink: (value: string) => void;
+  onChangeImprovLink: (value: string) => void;
   onChangeVideoComment: (value: string) => void;
   onSubmitVideo: () => void;
   onFallbackLocalSubmit?: () => void;
@@ -31,25 +38,24 @@ interface DiagnosticVideoOrganicStepProps {
 }
 
 /**
- * ЭКРАН 9 (9/9): «ДАВАЙ ЗАФИКСИРУЕМ ТВОЮ ТОЧКУ А» (ONB-11, ONB-12, DIAG-01)
- * Актуальная запись танца без единого обязательного упражнения.
+ * ЭКРАН 9 (9/9): «ДАВАЙ ЗАФИКСИРУЕМ ТВОЮ ТОЧКУ А»
+ * Две отдельные карточки загрузки: видео с хореографией и видео с импровизацией (до 1 минуты каждое).
  */
 export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProps> = ({
-  videoFileName,
-  videoDurationLabel,
-  videoError,
+  choreoClip,
+  improvClip,
   videoUploadError,
   uploading = false,
   uploadProgress = 0,
   uploadStage = '',
-  videoPreviewUrl,
-  videoLink,
   videoComment,
   submitted,
   stepIndexLabel,
   canCancel,
-  onFileChange,
-  onChangeVideoLink,
+  onChoreoFileChange,
+  onImprovFileChange,
+  onChangeChoreoLink,
+  onChangeImprovLink,
   onChangeVideoComment,
   onSubmitVideo,
   onFallbackLocalSubmit,
@@ -58,21 +64,109 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
   onBack,
   onCancel,
 }) => {
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const choreoInputRef = useRef<HTMLInputElement>(null);
+  const improvInputRef = useRef<HTMLInputElement>(null);
   const [missingError, setMissingError] = useState(false);
-  const [requirementsOpen, setRequirementsOpen] = useState(false);
 
-  const hasAttachment = Boolean(videoFileName || videoLink.trim());
+  const hasChoreo = Boolean(choreoClip.fileName || choreoClip.link.trim());
+  const hasImprov = Boolean(improvClip.fileName || improvClip.link.trim());
 
   const handleSubmitClick = () => {
-    if (!hasAttachment) {
+    if (!hasChoreo || !hasImprov) {
       setMissingError(true);
-      fileInputRef.current?.click();
+      if (!hasChoreo) {
+        choreoInputRef.current?.click();
+      } else {
+        improvInputRef.current?.click();
+      }
       return;
     }
     setMissingError(false);
     onSubmitVideo();
   };
+
+  const renderClipCard = (opts: {
+    index: number;
+    title: string;
+    subtitle: string;
+    clip: PointAClipState;
+    hasClip: boolean;
+    inputRef: React.RefObject<HTMLInputElement | null>;
+    onFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    onLinkChange: (val: string) => void;
+  }) => (
+    <div
+      className={`hhc-card shrink-0 p-4 shadow-club-card transition-colors ${
+        opts.hasClip ? 'border-[#E91E78]' : ''
+      }`}
+    >
+      <div className="flex items-center gap-3">
+        <span
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+            opts.hasClip ? 'bg-[#E91E78] text-white' : 'bg-[#111111] text-white'
+          }`}
+        >
+          {opts.hasClip ? <Check className="h-5 w-5" /> : <Video className="h-5 w-5" />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-extrabold leading-tight text-[#111111]">
+            {opts.index}. {opts.title}
+          </p>
+          <p className="mt-0.5 truncate text-xs text-[#6F686C]">
+            {opts.clip.fileName
+              ? `${opts.clip.fileName}${opts.clip.durationLabel ? ` (${opts.clip.durationLabel})` : ''}`
+              : opts.clip.link.trim()
+              ? 'Ссылка добавлена'
+              : opts.subtitle}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-3 space-y-2 border-t border-[#EAE3E6] pt-3">
+        <label className="flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#E91E78] bg-[#FCD6E7]/30 px-3 py-2 text-xs font-extrabold text-[#111111] transition-colors hover:bg-[#FCD6E7]/55">
+          <Upload className="h-4 w-4 text-[#E91E78]" />
+          <span className="truncate">
+            {opts.clip.fileName ? 'Выбрать другое видео' : 'Загрузить видео'}
+          </span>
+          <input
+            ref={opts.inputRef}
+            type="file"
+            accept="video/*"
+            onChange={(e) => {
+              setMissingError(false);
+              opts.onFileChange(e);
+            }}
+            className="hidden"
+          />
+        </label>
+
+        {opts.clip.previewUrl && (
+          <video
+            src={opts.clip.previewUrl}
+            controls
+            className="max-h-36 w-full rounded-2xl bg-[#111111] object-contain"
+          />
+        )}
+
+        {opts.clip.error && (
+          <p className="rounded-xl bg-[#D94343]/10 px-3 py-2 text-xs font-bold text-[#D94343]">
+            {opts.clip.error}
+          </p>
+        )}
+
+        <input
+          type="url"
+          value={opts.clip.link}
+          onChange={(e) => {
+            setMissingError(false);
+            opts.onLinkChange(e.target.value);
+          }}
+          placeholder="Или вставь ссылку на видео (Telegram / облако)"
+          className="min-h-[42px] w-full rounded-2xl border border-[#EAE3E6] bg-[#FAF8F6] px-3.5 text-xs text-[#111111] focus:border-[#E91E78] focus:bg-white focus:outline-none"
+        />
+      </div>
+    </div>
+  );
 
   return (
     <OrganicScreenShell tone="light">
@@ -105,10 +199,10 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
                   <CheckCircle2 className="h-6 w-6" />
                 </div>
                 <h1 className="font-display mt-4 text-[34px] leading-[0.92] uppercase text-white">
-                  ВИДЕО ОТПРАВЛЕНО!
+                  ВИДЕО ОТПРАВЛЕНЫ!
                 </h1>
                 <p className="mt-2.5 text-sm leading-relaxed text-white/85">
-                  Куратор посмотрит твой танец, проверит маршрут и даст обратную связь.
+                  Куратор посмотрит обе записи, определит твой маршрут и даст обратную связь.
                 </p>
               </div>
             </div>
@@ -121,169 +215,95 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
                 className="pointer-events-none absolute -right-7 -bottom-7 z-0 h-32 w-32 -rotate-[18deg] opacity-[0.38]"
               />
               <div className="relative z-10">
-                <span className="inline-flex items-center gap-2 rounded-full bg-[#E91E78] px-3 py-1 text-[11px] font-bold text-white uppercase">
-                  Точка А · Стартовое видео
-                </span>
-
-                <h1 className="font-display mt-3 text-[30px] leading-[0.94] uppercase text-white sm:text-[34px]">
+                <h1 className="font-display text-[30px] leading-[0.94] uppercase text-white sm:text-[34px]">
                   ДАВАЙ ЗАФИКСИРУЕМ{' '}
                   <span className="text-[#FCD6E7]">ТВОЮ ТОЧКУ А</span>
                 </h1>
                 <div className="mt-2.5 space-y-2 text-xs leading-relaxed text-white/90">
-                  <p>Поделись видео, которое отражает твой танец сейчас.</p>
                   <p>
-                    Это может быть исполнение своего или чужого хорео с недавней тренировки. Если
-                    есть кусочек импровизации — супер!
+                    Поделись двумя видео, которые отражают твой танец сейчас: с хореографией и с
+                    импровизацией.
                   </p>
                   <p>
-                    Не нужно искать самое идеальное видео. Нам важно увидеть твою актуальную
-                    танцевальную форму, чтобы понимать, над чем работать и отслеживать твой рост.
+                    Для хореографии подойдёт исполнение своего или чужого хорео с недавней
+                    тренировки. А в импровизации просто потанцуй так, как чувствуешь.
+                  </p>
+                  <p>
+                    Не нужно искать идеальные видео. Нам важно увидеть твою актуальную танцевальную
+                    форму, чтобы куратор помог определить твой маршрут, а в дальнейшем ты могла
+                    отслеживать свой рост ♡
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* Требования к видео Точки А (ONB-11, DIAG-01): свёрнуто по умолчанию, без чекбокса */}
-            <div className="shrink-0 space-y-1.5">
-              <p className="px-1 text-[11.5px] font-semibold text-[#6F686C]">
-                Пожалуйста, ознакомься с требованиями к видео перед загрузкой
+            {renderClipCard({
+              index: 1,
+              title: 'Видео с хореографией',
+              subtitle: 'Не более 1 минуты.',
+              clip: choreoClip,
+              hasClip: hasChoreo,
+              inputRef: choreoInputRef,
+              onFileChange: onChoreoFileChange,
+              onLinkChange: onChangeChoreoLink,
+            })}
+
+            {renderClipCard({
+              index: 2,
+              title: 'Видео с импровизацией',
+              subtitle: 'Не более 1 минуты.',
+              clip: improvClip,
+              hasClip: hasImprov,
+              inputRef: improvInputRef,
+              onFileChange: onImprovFileChange,
+              onLinkChange: onChangeImprovLink,
+            })}
+
+            <div className="hhc-card shrink-0 p-3.5 shadow-club-card">
+              <input
+                type="text"
+                value={videoComment}
+                onChange={(e) => onChangeVideoComment(e.target.value)}
+                placeholder="Комментарий куратору (необязательно)..."
+                className="min-h-[42px] w-full rounded-2xl border border-[#EAE3E6] bg-[#FAF8F6] px-3.5 text-xs text-[#111111] focus:border-[#E91E78] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            {uploading && (
+              <div className="shrink-0 space-y-1.5 rounded-xl border border-[#E91E78]/30 bg-[#FCD6E7]/40 p-3">
+                <div className="flex items-center justify-between text-[11px] font-bold text-[#111111]">
+                  <span>{uploadStage || 'Загружаем в Kinescope...'}</span>
+                  <span className="tabular-nums text-[#E91E78]">{uploadProgress}%</span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-white">
+                  <div
+                    className="h-full rounded-full bg-[#E91E78] transition-all duration-200"
+                    style={{ width: `${uploadProgress}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {videoUploadError && (
+              <div className="shrink-0 space-y-2 rounded-xl bg-[#D94343]/10 px-3 py-2.5 text-xs text-[#D94343]">
+                <p className="font-bold">{videoUploadError}</p>
+                {onFallbackLocalSubmit && (
+                  <button
+                    type="button"
+                    onClick={onFallbackLocalSubmit}
+                    className="text-[11px] font-extrabold text-[#111111] underline underline-offset-2"
+                  >
+                    Отправить локально без Kinescope →
+                  </button>
+                )}
+              </div>
+            )}
+
+            {missingError && (!hasChoreo || !hasImprov) && (
+              <p className="shrink-0 rounded-xl bg-[#D94343]/10 px-3 py-2 text-xs font-bold text-[#D94343]">
+                Добавь оба видео (хореографию и импровизацию) или ссылки на них, чтобы отправить куратору.
               </p>
-              <div className="overflow-hidden rounded-[20px] border border-[#EAE3E6] bg-white shadow-club-card">
-                <button
-                  type="button"
-                  onClick={() => setRequirementsOpen((open) => !open)}
-                  aria-expanded={requirementsOpen}
-                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-xs font-extrabold text-[#111111]"
-                >
-                  <span>Требования к видео</span>
-                  <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-[#E91E78] transition-transform duration-200 ${
-                      requirementsOpen ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-                {requirementsOpen && (
-                  <div className="border-t border-[#EAE3E6] px-4 py-3 text-xs leading-relaxed text-[#3E393C]">
-                    Пришли видео до 1,5 минут, в котором ты покажешь себя и в хореографии, и в
-                    импровизации. Так мы сможем лучше понять, где ты сейчас в танце и над чем нам
-                    предстоит поработать вместе.
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div
-              className={`hhc-card shrink-0 p-4 shadow-club-card transition-colors ${
-                hasAttachment ? 'border-[#E91E78]' : ''
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <span
-                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
-                    hasAttachment ? 'bg-[#E91E78] text-white' : 'bg-[#111111] text-white'
-                  }`}
-                >
-                  {hasAttachment ? <Check className="h-5 w-5" /> : <Video className="h-5 w-5" />}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-extrabold text-[#111111]">Стартовое видео танца</p>
-                  <p className="mt-0.5 truncate text-xs text-[#6F686C]">
-                    {videoFileName
-                      ? `${videoFileName}${videoDurationLabel ? ` (${videoDurationLabel})` : ''}`
-                      : videoLink
-                      ? 'Ссылка добавлена'
-                      : 'Файл до 1,5 мин (90 сек) или ссылка на ролик'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-3.5 space-y-2.5 border-t border-[#EAE3E6] pt-3.5">
-                <label className="flex min-h-[46px] cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#E91E78] bg-[#FCD6E7]/30 px-3 py-2.5 text-xs font-extrabold text-[#111111] transition-colors hover:bg-[#FCD6E7]/55">
-                  <Upload className="h-4 w-4 text-[#E91E78]" />
-                  <span className="truncate">
-                    {videoFileName ? 'Выбрать другое видео' : 'Добавить видео'}
-                  </span>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="video/*"
-                    onChange={(e) => {
-                      setMissingError(false);
-                      onFileChange(e);
-                    }}
-                    className="hidden"
-                  />
-                </label>
-
-                {videoPreviewUrl && (
-                  <video
-                    src={videoPreviewUrl}
-                    controls
-                    className="max-h-36 w-full rounded-2xl bg-[#111111] object-contain"
-                  />
-                )}
-
-                {videoError && (
-                  <p className="rounded-xl bg-[#D94343]/10 px-3 py-2 text-xs font-bold text-[#D94343]">
-                    {videoError}
-                  </p>
-                )}
-
-                {uploading && (
-                  <div className="space-y-1.5 rounded-xl border border-[#E91E78]/30 bg-[#FCD6E7]/40 p-3">
-                    <div className="flex items-center justify-between text-[11px] font-bold text-[#111111]">
-                      <span>{uploadStage || 'Загружаем в Kinescope...'}</span>
-                      <span className="tabular-nums text-[#E91E78]">{uploadProgress}%</span>
-                    </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-white">
-                      <div
-                        className="h-full rounded-full bg-[#E91E78] transition-all duration-200"
-                        style={{ width: `${uploadProgress}%` }}
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {videoUploadError && (
-                  <div className="space-y-2 rounded-xl bg-[#D94343]/10 px-3 py-2.5 text-xs text-[#D94343]">
-                    <p className="font-bold">{videoUploadError}</p>
-                    {onFallbackLocalSubmit && (
-                      <button
-                        type="button"
-                        onClick={onFallbackLocalSubmit}
-                        className="text-[11px] font-extrabold text-[#111111] underline underline-offset-2"
-                      >
-                        Отправить локально без Kinescope →
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {missingError && !hasAttachment && (
-                  <p className="rounded-xl bg-[#D94343]/10 px-3 py-2 text-xs font-bold text-[#D94343]">
-                    Сначала добавь видео или вставь ссылку, чтобы отправить куратору.
-                  </p>
-                )}
-
-                <input
-                  type="url"
-                  value={videoLink}
-                  onChange={(e) => {
-                    setMissingError(false);
-                    onChangeVideoLink(e.target.value);
-                  }}
-                  placeholder="Или вставь ссылку на видео (Telegram / облако)"
-                  className="min-h-[42px] w-full rounded-2xl border border-[#EAE3E6] bg-[#FAF8F6] px-3.5 text-xs text-[#111111] focus:border-[#E91E78] focus:bg-white focus:outline-none"
-                />
-                <input
-                  type="text"
-                  value={videoComment}
-                  onChange={(e) => onChangeVideoComment(e.target.value)}
-                  placeholder="Комментарий куратору (необязательно)..."
-                  className="min-h-[42px] w-full rounded-2xl border border-[#EAE3E6] bg-[#FAF8F6] px-3.5 text-xs text-[#111111] focus:border-[#E91E78] focus:bg-white focus:outline-none"
-                />
-              </div>
-            </div>
+            )}
           </>
         )}
       </div>
@@ -296,7 +316,7 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
             onClick={onFinishToRoute}
             className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#111111] px-6 text-sm font-extrabold text-white transition-colors hover:bg-[#E91E78]"
           >
-            <span>Перейти к маршруту</span>
+            <span>Перейти в клуб</span>
             <ArrowRight className="h-4 w-4" />
           </motion.button>
         ) : (
@@ -308,14 +328,14 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
               onClick={handleSubmitClick}
               className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#E91E78] px-6 text-sm font-extrabold text-white transition-colors hover:bg-[#c91666] disabled:opacity-50"
             >
-              <span>{uploading ? `Загрузка в Kinescope (${uploadProgress}%)` : 'Отправить куратору'}</span>
+              <span>{uploading ? `Загрузка (${uploadProgress}%)` : 'Отправить куратору'}</span>
               <ArrowRight className="h-4 w-4" />
             </motion.button>
             <button
               type="button"
               disabled={uploading}
               onClick={onSkipToRoute}
-              className="flex min-h-[38px] w-full items-center justify-center text-xs font-bold text-[#6F686C] underline underline-offset-4 hover:text-[#111111] disabled:opacity-50"
+              className="flex min-h-[36px] w-full items-center justify-center text-xs font-bold text-[#6F686C] underline underline-offset-4 hover:text-[#111111] disabled:opacity-40"
             >
               Отправить позже и перейти в клуб
             </button>

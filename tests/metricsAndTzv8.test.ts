@@ -2,12 +2,15 @@ import assert from 'node:assert/strict';
 import {
   addCurator,
   assertCuratorMemberAccess,
+  assignMemberChatLinks,
   assignMemberToCurator,
+  autoDistributeMemberChats,
   createEmptyAdminStore,
   deleteLesson,
   listMembersForActor,
   resolveStaffActor,
   setStaffRole,
+  updateChatSettings,
   upsertLesson,
   upsertMemberProfile,
 } from '../api/_adminStore.mjs';
@@ -411,6 +414,55 @@ test('Notification deduplication & early Jan 11 non-invitation rule', () => {
     text: earlyText,
   });
   assert.equal(second.deduplicated, true);
+});
+
+test('Admin chat link settings, manual member override & balanced auto-distribution', () => {
+  let store = createEmptyAdminStore();
+  const admin = resolveStaffActor(store, { passcode: '222222' });
+  const curator = resolveStaffActor(store, { passcode: '111111' });
+  assert.ok(admin && curator);
+
+  // Куратор не может менять общие ссылки чатов
+  assert.throws(
+    () => updateChatSettings(store, curator!, { clubChannelLink: 'https://t.me/blocked' }),
+    /Недостаточно прав/
+  );
+
+  // Админ обновляет канал клуба и пул чатов
+  const updated = updateChatSettings(store, admin!, {
+    clubChannelLink: 'https://t.me/hhc_official_channel',
+    autoDistributeEnabled: true,
+    curatorChatPool: [
+      { id: 'c1', title: 'Группа 1', link: 'https://t.me/hhc_chat_1', curatorId: 'cur_alina' },
+      { id: 'c2', title: 'Группа 2', link: 'https://t.me/hhc_chat_2', curatorId: 'cur_kate' },
+    ],
+  });
+  store = updated.store;
+  assert.equal(store.chatSettings?.clubChannelLink, 'https://t.me/hhc_official_channel');
+
+  // Автораспределение новых участниц по наименее загруженному чату
+  store = upsertMemberProfile(store, { telegramId: 'tg_u1', name: 'Анна' }).store;
+  store = upsertMemberProfile(store, { telegramId: 'tg_u2', name: 'Оля' }).store;
+  store = upsertMemberProfile(store, { telegramId: 'tg_u3', name: 'Лиза' }).store;
+  assert.equal(store.members.find((m) => m.telegramId === 'tg_u1')?.curatorChatLink, 'https://t.me/hhc_chat_1');
+  assert.equal(store.members.find((m) => m.telegramId === 'tg_u2')?.curatorChatLink, 'https://t.me/hhc_chat_2');
+  assert.equal(store.members.find((m) => m.telegramId === 'tg_u3')?.curatorChatLink, 'https://t.me/hhc_chat_1');
+  assert.equal(store.members.find((m) => m.telegramId === 'tg_u1')?.clubChannelLink, 'https://t.me/hhc_official_channel');
+
+  // Ручное переназначение ссылки для одной участницы
+  store = assignMemberChatLinks(store, admin!, {
+    memberTelegramId: 'tg_u1',
+    curatorChatLink: 'https://t.me/hhc_vip_chat',
+    clubChannelLink: 'https://t.me/hhc_custom_channel',
+  }).store;
+  assert.equal(store.members.find((m) => m.telegramId === 'tg_u1')?.curatorChatLink, 'https://t.me/hhc_vip_chat');
+  assert.equal(store.members.find((m) => m.telegramId === 'tg_u1')?.clubChannelLink, 'https://t.me/hhc_custom_channel');
+
+  // Массовое перераспределение всех участниц по пулу
+  const distRes = autoDistributeMemberChats(store, admin!, { onlyUnassigned: false });
+  assert.equal(distRes.updatedCount, 3);
+  assert.equal(distRes.store.members.filter((m) => m.curatorChatLink === 'https://t.me/hhc_chat_1').length >= 1, true);
+  assert.equal(distRes.store.members.filter((m) => m.curatorChatLink === 'https://t.me/hhc_chat_2').length >= 1, true);
 });
 
 console.log('ALL TZ v7 ADDENDUM & 22-METRIC TESTS PASSED');

@@ -32,12 +32,15 @@ import type { ProductMetricsReport } from '../../api/_metricsStore.d.ts';
 import {
   addCuratorApi,
   assignCuratorApi,
+  assignMemberChatLinksApi,
+  autoDistributeChatsApi,
   deleteLessonApi,
   fetchAdminOverviewApi,
   grantOrRevokeManualAccessApi,
   publishDiagnosticApi,
   setStaffRoleApi,
   staffLoginApi,
+  updateChatSettingsApi,
   upsertLessonApi,
   type AdminOverviewResponse,
   type StaffMemberWithSub,
@@ -284,11 +287,16 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   const [expandedMemberId, setExpandedMemberId] = useState<string | null>(null);
   const [memberManualDates, setMemberManualDates] = useState<Record<string, string>>({});
   const [memberChatEdits, setMemberChatEdits] = useState<Record<string, string>>({});
+  const [memberClubChannelEdits, setMemberClubChannelEdits] = useState<Record<string, string>>({});
 
-  // Кураторы
+  // Кураторы и чаты
   const [newCuratorName, setNewCuratorName] = useState('');
   const [newCuratorLink, setNewCuratorLink] = useState('https://t.me/');
   const [curatorChatEdits, setCuratorChatEdits] = useState<Record<string, string>>({});
+  const [clubChannelDraft, setClubChannelDraft] = useState('');
+  const [autoDistributeDraft, setAutoDistributeDraft] = useState(true);
+  const [newPoolTitle, setNewPoolTitle] = useState('');
+  const [newPoolLink, setNewPoolLink] = useState('https://t.me/');
 
   // Роли команды (owner)
   const [roleTgId, setRoleTgId] = useState('');
@@ -343,6 +351,13 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
       setTab('reviews');
     }
   }, [open, initialMode, staffRole]);
+
+  useEffect(() => {
+    if (overview?.chatSettings) {
+      setClubChannelDraft(overview.chatSettings.clubChannelLink || '');
+      setAutoDistributeDraft(Boolean(overview.chatSettings.autoDistributeEnabled));
+    }
+  }, [overview?.chatSettings]);
 
   const filteredLessons = useMemo(() => {
     const list = overview?.lessons ?? [];
@@ -593,7 +608,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
       ? [
           { id: 'lessons', label: 'Уроки', count: totalLessons || undefined, icon: Video },
           { id: 'members', label: 'Участницы', count: totalMembers || undefined, icon: Users },
-          { id: 'curators', label: 'Кураторы', count: overview?.curators?.length || undefined, icon: UserCheck },
+          { id: 'curators', label: 'Кураторы и чаты', count: overview?.curators?.length || undefined, icon: UserCheck },
           { id: 'reviews', label: 'Проверка видео', count: pendingSubs.length || undefined, icon: Film },
           { id: 'metrics', label: 'Метрики', icon: BarChart3 },
           ...(isOwner ? [{ id: 'roles' as const, label: 'Команда', icon: Shield }] : []),
@@ -1468,6 +1483,11 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                         const pointAChip = formatCheckpointStatusRu(m.pointAStatus);
                         const pointBChip = formatCheckpointStatusRu(m.pointBStatus);
                         const chatLinkVal = memberChatEdits[m.telegramId] ?? m.curatorChatLink ?? '';
+                        const clubLinkVal =
+                          memberClubChannelEdits[m.telegramId] ??
+                          m.clubChannelLink ??
+                          overview?.chatSettings?.clubChannelLink ??
+                          '';
                         return (
                           <div
                             key={m.telegramId}
@@ -1597,37 +1617,61 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                         </option>
                                       ))}
                                     </select>
-                                    <div className="flex gap-1.5">
-                                      <input
-                                        type="url"
-                                        value={chatLinkVal}
-                                        onChange={(e) =>
-                                          setMemberChatEdits((prev) => ({
-                                            ...prev,
-                                            [m.telegramId]: e.target.value,
-                                          }))
-                                        }
-                                        placeholder="https://t.me/..."
-                                        className="min-h-[36px] flex-1 rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-2.5 text-[11px]"
-                                      />
-                                      <button
-                                        type="button"
-                                        onClick={async () => {
-                                          if (!authedCode || !m.assignedCuratorId) return;
-                                          const res = await assignCuratorApi(authedCode, {
-                                            memberTelegramId: m.telegramId,
-                                            curatorId: m.assignedCuratorId,
-                                            curatorChatLink: chatLinkVal.trim(),
-                                          });
-                                          if (res.ok) {
-                                            await loadStaffData(authedCode, staffRole!, memberSearch);
-                                            showToast('Ссылка на Telegram-чат сохранена.');
+                                    <div className="space-y-1.5">
+                                      <p className="text-[11px] font-semibold text-[#6F686C]">
+                                        Чат с куратором (вручную)
+                                      </p>
+                                      <div className="flex gap-1.5">
+                                        <input
+                                          type="url"
+                                          value={chatLinkVal}
+                                          onChange={(e) =>
+                                            setMemberChatEdits((prev) => ({
+                                              ...prev,
+                                              [m.telegramId]: e.target.value,
+                                            }))
                                           }
-                                        }}
-                                        className="min-h-[36px] rounded-xl bg-[#111111] px-3 text-[11px] font-bold text-white"
-                                      >
-                                        Сохранить
-                                      </button>
+                                          placeholder="https://t.me/..."
+                                          className="min-h-[36px] flex-1 rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-2.5 text-[11px]"
+                                        />
+                                      </div>
+                                      <p className="pt-1 text-[11px] font-semibold text-[#6F686C]">
+                                        Канал клуба (вручную)
+                                      </p>
+                                      <div className="flex gap-1.5">
+                                        <input
+                                          type="url"
+                                          value={clubLinkVal}
+                                          onChange={(e) =>
+                                            setMemberClubChannelEdits((prev) => ({
+                                              ...prev,
+                                              [m.telegramId]: e.target.value,
+                                            }))
+                                          }
+                                          placeholder="https://t.me/..."
+                                          className="min-h-[36px] flex-1 rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-2.5 text-[11px]"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={async () => {
+                                            if (!authedCode) return;
+                                            const res = await assignMemberChatLinksApi(authedCode, {
+                                              memberTelegramId: m.telegramId,
+                                              curatorChatLink: chatLinkVal.trim() || undefined,
+                                              clubChannelLink: clubLinkVal.trim() || undefined,
+                                            });
+                                            if (res.ok) {
+                                              await loadStaffData(authedCode, staffRole!, memberSearch);
+                                              showToast('Ссылки на чаты участницы сохранены.');
+                                            } else {
+                                              showToast(res.error || 'Не удалось сохранить ссылки.', 'error');
+                                            }
+                                          }}
+                                          className="min-h-[36px] rounded-xl bg-[#111111] px-3 text-[11px] font-bold text-white"
+                                        >
+                                          Сохранить
+                                        </button>
+                                      </div>
                                     </div>
                                   </div>
 
@@ -1699,9 +1743,189 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                 </div>
               )}
 
-              {/* ============ TAB: КУРАТОРЫ ============ */}
+              {/* ============ TAB: КУРАТОРЫ И ЧАТЫ ============ */}
               {tab === 'curators' && isAdminOrOwner && (
                 <div className="space-y-4">
+                  {/* Управление ссылками на чаты и автораспределение */}
+                  <div className="rounded-[22px] border border-[#E5DEE2] bg-white p-4 space-y-3 sm:p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <h3 className="text-sm font-extrabold text-[#111111]">
+                          Управление ссылками на чаты
+                        </h3>
+                        <p className="mt-0.5 text-xs text-[#6F686C]">
+                          В профиле участницы отображаются 2 ссылки: чат с куратором и канал клуба.
+                        </p>
+                      </div>
+                      <label className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#FAF8F6] px-3 py-1.5 text-[11px] font-bold text-[#111111]">
+                        <input
+                          type="checkbox"
+                          checked={autoDistributeDraft}
+                          onChange={async (e) => {
+                            const checked = e.target.checked;
+                            setAutoDistributeDraft(checked);
+                            if (!authedCode) return;
+                            const res = await updateChatSettingsApi(authedCode, {
+                              autoDistributeEnabled: checked,
+                            });
+                            if (res.ok) {
+                              await loadStaffData(authedCode, staffRole!, memberSearch);
+                              showToast(
+                                checked
+                                  ? 'Автораспределение новых участниц включено.'
+                                  : 'Автораспределение выключено.'
+                              );
+                            }
+                          }}
+                          className="accent-[#E91E78]"
+                        />
+                        <span>Автораспределение</span>
+                      </label>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-bold text-[#6F686C]">
+                        Ссылка на канал клуба (для всех по умолчанию)
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        <input
+                          type="url"
+                          value={clubChannelDraft}
+                          onChange={(e) => setClubChannelDraft(e.target.value)}
+                          placeholder="https://t.me/..."
+                          className="min-h-[40px] flex-1 rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3 text-xs focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!authedCode || !clubChannelDraft.trim()) return;
+                            const res = await updateChatSettingsApi(authedCode, {
+                              clubChannelLink: clubChannelDraft.trim(),
+                              autoDistributeEnabled: autoDistributeDraft,
+                            });
+                            if (res.ok) {
+                              await loadStaffData(authedCode, staffRole!, memberSearch);
+                              showToast('Ссылка на канал клуба обновлена.');
+                            } else {
+                              showToast(res.error || 'Не удалось сохранить ссылку.', 'error');
+                            }
+                          }}
+                          className="min-h-[40px] rounded-full bg-[#111111] px-4 text-xs font-bold text-white hover:bg-[#E91E78]"
+                        >
+                          Сохранить канал
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2 border-t border-[#F0EAED] pt-3">
+                      <p className="text-[11px] font-bold text-[#6F686C]">
+                        Пул чатов для автоматического распределения ({overview?.chatSettings?.curatorChatPool?.length ?? 0})
+                      </p>
+                      <div className="space-y-1.5">
+                        {(overview?.chatSettings?.curatorChatPool ?? []).map((item) => (
+                          <div
+                            key={item.id}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] px-3 py-2 text-xs"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate font-bold text-[#111111]">{item.title}</p>
+                              <p className="truncate text-[11px] text-[#6F686C]">{item.link}</p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!authedCode) return;
+                                const nextPool = (overview?.chatSettings?.curatorChatPool ?? []).filter(
+                                  (p) => p.id !== item.id
+                                );
+                                const res = await updateChatSettingsApi(authedCode, {
+                                  curatorChatPool: nextPool,
+                                });
+                                if (res.ok) {
+                                  await loadStaffData(authedCode, staffRole!, memberSearch);
+                                  showToast('Чат удалён из пула.');
+                                }
+                              }}
+                              className="rounded-full p-1.5 text-[#6F686C] hover:bg-white hover:text-[#B91C1C]"
+                              aria-label="Удалить чат из пула"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="grid gap-2 sm:grid-cols-[1fr_1.4fr_auto]">
+                        <input
+                          type="text"
+                          value={newPoolTitle}
+                          onChange={(e) => setNewPoolTitle(e.target.value)}
+                          placeholder="Название чата"
+                          className="min-h-[38px] rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3 text-xs"
+                        />
+                        <input
+                          type="url"
+                          value={newPoolLink}
+                          onChange={(e) => setNewPoolLink(e.target.value)}
+                          placeholder="https://t.me/..."
+                          className="min-h-[38px] rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!authedCode || !newPoolTitle.trim() || !newPoolLink.trim()) {
+                              showToast('Заполните название и ссылку чата.', 'error');
+                              return;
+                            }
+                            const nextPool = [
+                              ...(overview?.chatSettings?.curatorChatPool ?? []),
+                              {
+                                id: `chat_${Date.now()}`,
+                                title: newPoolTitle.trim(),
+                                link: newPoolLink.trim(),
+                              },
+                            ];
+                            const res = await updateChatSettingsApi(authedCode, {
+                              curatorChatPool: nextPool,
+                            });
+                            if (res.ok) {
+                              setNewPoolTitle('');
+                              setNewPoolLink('https://t.me/');
+                              await loadStaffData(authedCode, staffRole!, memberSearch);
+                              showToast('Чат добавлен в пул распределения.');
+                            }
+                          }}
+                          className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-full bg-[#FCD6E7] px-4 text-xs font-bold text-[#111111] hover:bg-[#E91E78] hover:text-white"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>В пул</span>
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!authedCode) return;
+                            const res = await autoDistributeChatsApi(authedCode, false);
+                            if (res.ok) {
+                              await loadStaffData(authedCode, staffRole!, memberSearch);
+                              showToast(
+                                `Распределено участниц по чатам: ${res.updatedCount ?? 0}.`
+                              );
+                            } else {
+                              showToast(res.error || 'Не удалось распределить участниц.', 'error');
+                            }
+                          }}
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#E91E78] px-4 text-xs font-bold text-white hover:bg-[#c91666]"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" />
+                          <span>Распределить всех по чатам автоматически</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
                   <div className="rounded-[22px] border border-[#E5DEE2] bg-white p-4 space-y-3 sm:p-5">
                     <h3 className="text-sm font-extrabold text-[#111111]">Добавить куратора</h3>
                     <div className="grid gap-2.5 sm:grid-cols-2">

@@ -25,6 +25,19 @@ export interface CuratorEntry {
   createdAtIso: string;
 }
 
+export interface ChatLinkPoolItem {
+  id: string;
+  title: string;
+  link: string;
+  curatorId?: string;
+}
+
+export interface ChatSettings {
+  clubChannelLink: string;
+  curatorChatPool: ChatLinkPoolItem[];
+  autoDistributeEnabled: boolean;
+}
+
 export interface AdminMemberRecord {
   telegramId: string;
   name: string;
@@ -36,6 +49,7 @@ export interface AdminMemberRecord {
   assignedCuratorId?: string;
   assignedCuratorName?: string;
   curatorChatLink?: string;
+  clubChannelLink?: string;
   pointAStatus: string;
   pointBStatus: string;
   routeStatus?: string;
@@ -69,6 +83,7 @@ export interface AdminStoreData {
   curators: CuratorEntry[];
   members: AdminMemberRecord[];
   lessons: AdminLessonEntry[];
+  chatSettings?: ChatSettings;
 }
 
 export interface CuratorWorkloadRow {
@@ -147,5 +162,22 @@ export function getCuratorWorkload(
   store: AdminStoreData,
   submissions?: Array<{ memberTelegramId: string; type: string; status: string }>
 ): CuratorWorkloadRow[];
+export function updateChatSettings(
+  store: AdminStoreData,
+  actor: StaffActor,
+  payload: Partial<ChatSettings>
+): { store: AdminStoreData; chatSettings: ChatSettings };
+export function assignMemberChatLinks(
+  store: AdminStoreData,
+  actor: StaffActor,
+  payload: { memberTelegramId: string; curatorChatLink?: string; clubChannelLink?: string },
+  now?: Date
+): { store: AdminStoreData; member: AdminMemberRecord };
+export function autoDistributeMemberChats(
+  store: AdminStoreData,
+  actor: StaffActor,
+  payload?: { onlyUnassigned?: boolean },
+  now?: Date
+): { store: AdminStoreData; updatedCount: number };
 export function loadAdminStore(): Promise<AdminStoreData>;
 export function saveAdminStore(store: AdminStoreData): Promise<void>;

@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AdminLessonEntry } from '../../api/_adminStore.d.ts';
-import { fetchPublishedLessonsApi, syncMemberProfileApi } from '../api/adminApi';
+import {
+  fetchMemberChatLinksApi,
+  fetchPublishedLessonsApi,
+  syncMemberProfileApi,
+} from '../api/adminApi';
 import { ensureMemberSession, fetchMemberAssessment } from '../api/levelApi';
 import { trackMetricEvent } from '../api/metricsApi';
 import {
@@ -1849,6 +1853,41 @@ export function useClubStore() {
   useEffect(() => {
     void refreshCatalogLessons();
   }, [refreshCatalogLessons]);
+
+  // Синхронизация актуальных ссылок чата куратора и канала клуба из админки
+  const activeUserTgId = state.user?.telegramId;
+  useEffect(() => {
+    if (!activeUserTgId) return;
+    let cancelled = false;
+    void fetchMemberChatLinksApi(activeUserTgId).then((res) => {
+      if (cancelled || !res.ok) return;
+      setState((prev) => {
+        if (!prev.user || prev.user.telegramId !== activeUserTgId) return prev;
+        const nextCuratorLink = res.curatorChatLink || prev.user.curatorChatLink;
+        const nextClubLink = res.clubChannelLink || prev.user.communityChatLink;
+        const nextCuratorName = res.curatorName || prev.user.curatorName;
+        if (
+          nextCuratorLink === prev.user.curatorChatLink &&
+          nextClubLink === prev.user.communityChatLink &&
+          nextCuratorName === prev.user.curatorName
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          user: {
+            ...prev.user,
+            curatorName: nextCuratorName,
+            curatorChatLink: nextCuratorLink,
+            communityChatLink: nextClubLink,
+          },
+        };
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeUserTgId]);
 
   const catalogLessons: Lesson[] = (() => {
     if (serverLessons.length === 0) return KRISTINA_LESSONS;

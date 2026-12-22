@@ -6,7 +6,6 @@ import {
   Home,
   Menu,
   MessageCircle,
-  Play,
   PlayCircle,
   RotateCcw,
   SlidersHorizontal,
@@ -46,8 +45,6 @@ const NAV_ITEMS: {
 }[] = [
   { id: 'home', label: 'Главная', icon: Home },
   { id: 'route', label: 'Мой путь', shortLabel: 'Путь', icon: Compass },
-  { id: 'lessons', label: 'Уроки', icon: PlayCircle },
-  { id: 'club', label: 'Клуб', icon: Users },
   { id: 'profile', label: 'Профиль', icon: User },
 ];
 
@@ -455,110 +452,107 @@ export default function App() {
         )}
       </main>
 
-      {/* Sculptural Wave Bottom Dock: 3D Rose-Glass Lessons Sphere + Expanding Active Pills */}
+      {/* Sculptural Wave Bottom Dock: 3 Primary Tabs (Главная · Мой путь · Профиль) */}
       <nav
-        className="pointer-events-none fixed right-0 bottom-0 left-0 z-40 bg-gradient-to-t from-[#FAF8F6] via-[#FAF8F6]/85 to-transparent px-3 pt-4 md:hidden"
+        className="pointer-events-none fixed right-0 bottom-0 left-0 z-40 bg-gradient-to-t from-[#FAF8F6] via-[#FAF8F6]/85 to-transparent px-4 pt-4 md:hidden"
         style={{
           paddingBottom: 'max(10px, var(--hhc-bottom-inset, env(safe-area-inset-bottom, 0px)))',
         }}
         aria-label="Мобильная навигация"
       >
-        <div className="pointer-events-auto relative mx-auto h-[76px] w-full max-w-[390px]">
+        <div className="pointer-events-auto relative mx-auto h-[76px] w-full max-w-[340px]">
           {/* Curved wave frosted white dock surface with central cradle */}
           <svg
-            viewBox="0 0 366 64"
+            viewBox="0 0 340 64"
             fill="none"
             preserveAspectRatio="none"
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 bottom-0 h-[64px] w-full drop-shadow-[0_10px_22px_rgba(17,17,17,0.09)]"
           >
             <path
-              d="M28 0 H128 C144 0 148 26 183 26 C218 26 222 0 238 0 H338 C353.5 0 366 12.5 366 28 V36 C366 51.5 353.5 64 338 64 H28 C12.5 64 0 51.5 0 36 V28 C0 12.5 12.5 0 28 0 Z"
+              d="M28 0 H116 C132 0 136 26 170 26 C204 26 208 0 224 0 H312 C327.5 0 340 12.5 340 28 V36 C340 51.5 327.5 64 312 64 H28 C12.5 64 0 51.5 0 36 V28 C0 12.5 12.5 0 28 0 Z"
               fill="rgba(255,255,255,0.95)"
               stroke="rgba(230,220,224,0.9)"
               strokeWidth="1"
             />
           </svg>
 
-          {/* Center glossy 3D rose-glass sphere for «Уроки» */}
+          {/* Center glossy 3D rose-glass sphere for «Мой путь» */}
           <motion.button
             type="button"
-            aria-label="Уроки"
-            aria-current={activeTab === 'lessons' ? 'page' : undefined}
-            onClick={() => handleNavigate('lessons')}
+            aria-label="Мой путь"
+            aria-current={activeTab === 'route' ? 'page' : undefined}
+            onClick={() => handleNavigate('route')}
             animate={{
-              scale: activeTab === 'lessons' ? 1.07 : 1,
-              y: activeTab === 'lessons' ? -3 : 0,
+              scale: activeTab === 'route' ? 1.07 : 1,
+              y: activeTab === 'route' ? -3 : 0,
             }}
             whileTap={{ scale: 0.93 }}
             transition={{ type: 'spring', stiffness: 460, damping: 26 }}
             className={`absolute top-0 left-1/2 z-20 flex h-[54px] w-[54px] -translate-x-1/2 items-center justify-center rounded-full text-white select-none ${
-              activeTab === 'lessons' ? 'ring-2 ring-white/80' : ''
+              activeTab === 'route' ? 'ring-2 ring-white/80' : ''
             }`}
             style={{
               background: 'linear-gradient(145deg, #FF79BA 0%, #E91E78 52%, #B8105C 100%)',
               boxShadow:
-                activeTab === 'lessons'
+                activeTab === 'route'
                   ? '0 12px 26px rgba(233,30,120,0.44), 0 3px 8px rgba(233,30,120,0.28), inset 0 2px 4px rgba(255,255,255,0.6), inset 0 -3px 6px rgba(130,10,62,0.35)'
                   : '0 9px 20px rgba(233,30,120,0.34), 0 2px 6px rgba(233,30,120,0.2), inset 0 2px 4px rgba(255,255,255,0.52), inset 0 -3px 6px rgba(130,10,62,0.3)',
             }}
           >
-            <Play className="ml-0.5 h-[21px] w-[21px] fill-current" strokeWidth={1.6} />
+            <Compass className="h-[22px] w-[22px]" strokeWidth={2.1} />
           </motion.button>
 
-          {/* Side wings with expanding blush pills + center «Уроки» label */}
-          <div className="absolute inset-x-1.5 bottom-0 z-10 flex h-[64px] items-center justify-between">
-            {[NAV_ITEMS.slice(0, 2), NAV_ITEMS.slice(3, 5)].map((wing, wingIdx) => (
-              <React.Fragment key={wingIdx}>
-                <div className="flex flex-1 items-center gap-0.5 px-0.5">
-                  {wing.map((item) => {
-                    const Icon = item.icon;
-                    const active = activeTab === item.id;
-                    return (
-                      <motion.button
-                        key={item.id}
-                        type="button"
-                        layout
-                        aria-label={item.label}
-                        aria-current={active ? 'page' : undefined}
-                        onClick={() => handleNavigate(item.id)}
-                        transition={{ type: 'spring', stiffness: 440, damping: 32 }}
-                        whileTap={{ scale: 0.94 }}
-                        className={`flex h-[42px] items-center justify-center gap-1 rounded-full select-none transition-colors ${
-                          active
-                            ? 'flex-[2.2] bg-gradient-to-br from-[#FFE8F2] to-[#FCD6E7] px-2 text-[#E91E78] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_3px_10px_rgba(233,30,120,0.14)]'
-                            : 'flex-1 text-[#7A7276] hover:text-[#111111]'
-                        }`}
-                      >
-                        <Icon
-                          className={active ? 'h-[16px] w-[16px] shrink-0' : 'h-[19px] w-[19px] shrink-0'}
-                          strokeWidth={active ? 2.2 : 1.85}
-                        />
-                        {active && (
-                          <span className="truncate text-[10.5px] font-extrabold leading-none text-[#111111] whitespace-nowrap">
-                            {item.shortLabel ?? item.label}
-                          </span>
-                        )}
-                      </motion.button>
-                    );
-                  })}
-                </div>
-
-                {wingIdx === 0 && (
-                  <div className="flex w-[64px] shrink-0 flex-col items-center justify-end self-stretch pb-[9px]">
-                    <span
-                      className={`text-[9.5px] leading-none whitespace-nowrap ${
-                        activeTab === 'lessons'
-                          ? 'font-extrabold text-[#E91E78]'
-                          : 'font-semibold text-[#8A8085]'
+          {/* Side wings: Главная (left) · Мой путь (center label) · Профиль (right) */}
+          <div className="absolute inset-x-2 bottom-0 z-10 flex h-[64px] items-center justify-between">
+            {[NAV_ITEMS[0], NAV_ITEMS[2]].map((item, idx) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <React.Fragment key={item.id}>
+                  <div className="flex flex-1 items-center justify-center px-1">
+                    <motion.button
+                      type="button"
+                      layout
+                      aria-label={item.label}
+                      aria-current={active ? 'page' : undefined}
+                      onClick={() => handleNavigate(item.id)}
+                      transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+                      whileTap={{ scale: 0.94 }}
+                      className={`flex h-[42px] items-center justify-center gap-1.5 rounded-full select-none transition-colors ${
+                        active
+                          ? 'w-full max-w-[116px] bg-gradient-to-br from-[#FFE8F2] to-[#FCD6E7] px-3 text-[#E91E78] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_3px_10px_rgba(233,30,120,0.14)]'
+                          : 'w-[52px] text-[#7A7276] hover:text-[#111111]'
                       }`}
                     >
-                      Уроки
-                    </span>
+                      <Icon
+                        className={active ? 'h-[17px] w-[17px] shrink-0' : 'h-[20px] w-[20px] shrink-0'}
+                        strokeWidth={active ? 2.2 : 1.85}
+                      />
+                      {active && (
+                        <span className="truncate text-[11px] font-extrabold leading-none text-[#111111] whitespace-nowrap">
+                          {item.label}
+                        </span>
+                      )}
+                    </motion.button>
                   </div>
-                )}
-              </React.Fragment>
-            ))}
+
+                  {idx === 0 && (
+                    <div className="flex w-[72px] shrink-0 flex-col items-center justify-end self-stretch pb-[9px]">
+                      <span
+                        className={`text-[9.5px] leading-none whitespace-nowrap ${
+                          activeTab === 'route'
+                            ? 'font-extrabold text-[#E91E78]'
+                            : 'font-semibold text-[#8A8085]'
+                        }`}
+                      >
+                        Мой путь
+                      </span>
+                    </div>
+                  )}
+                </React.Fragment>
+              );
+            })}
           </div>
         </div>
       </nav>

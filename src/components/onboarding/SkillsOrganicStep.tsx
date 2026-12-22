@@ -12,7 +12,7 @@ function getSkillScoreDescriptor(val: number | null): string {
   if (val === 0) return 'Совсем без опыта';
   if (val <= 3) return 'Первые шаги';
   if (val <= 6) return 'Ещё нужна практика';
-  if (val <= 9) return 'Уверенно двигаюсь';
+  if (val <= 8) return 'Уверенно двигаюсь';
   return 'Моя суперсила';
 }
 
@@ -81,7 +81,9 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
         <div className="flex items-start justify-between gap-2.5">
           <div className="min-w-0 flex-1">
             <h1 className="font-display text-[28px] leading-[0.94] uppercase text-[#111111] sm:text-[32px]">
-              ОПРЕДЕЛИМ ТВОЮ <span className="text-[#E91E78]">ТЕКУЩУЮ ТОЧКУ</span>
+              ОПРЕДЕЛИМ ТВОЮ
+              <br />
+              <span className="text-[#E91E78]">ТЕКУЩУЮ ТОЧКУ</span>
             </h1>
           </div>
           <span
@@ -178,15 +180,25 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
                 )}
               </div>
 
-              <div className="mt-2 px-0.5">
-                <div className="relative flex min-h-[28px] w-full items-center">
+              <div className="mt-2 px-0.5 pb-0.5">
+                <div className="relative flex min-h-[30px] w-full items-center">
                   {showSpringDemo && (
                     <div className="pointer-events-none absolute inset-0 flex items-center">
                       <div className="h-[6px] w-full overflow-hidden rounded-full bg-[#EAE3E6]">
                         <div className="hhc-spring-fill h-full rounded-full bg-[#E91E78]" />
                       </div>
-                      <div className="pointer-events-none absolute inset-y-0 right-[13px] left-[13px]">
-                        <span className="hhc-spring-thumb absolute top-1/2 h-[26px] w-[26px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-[#E91E78] bg-[#111111] shadow-[0_0_0_4px_rgba(233,30,120,0.2)]" />
+                      <div className="pointer-events-none absolute inset-y-0 right-[15px] left-[15px]">
+                        <span className="hhc-spring-thumb absolute top-1/2 flex h-[30px] w-[30px] -translate-x-1/2 -translate-y-1/2 items-center justify-center drop-shadow-[0_2px_5px_rgba(233,30,120,0.34)]">
+                          <svg viewBox="0 0 32 32" className="h-full w-full" aria-hidden="true">
+                            <path
+                              d="M16 2.5l3.9 8.1 8.9 1.2-6.5 6.2 1.6 8.9L16 22.6 8.1 26.9l1.6-8.9-6.5-6.2 8.9-1.2L16 2.5z"
+                              fill="#E91E78"
+                              stroke="#FFFFFF"
+                              strokeWidth="2"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        </span>
                       </div>
                     </div>
                   )}
@@ -219,38 +231,6 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
                     }`}
                     aria-label={`Оценка навыка ${skill.name} от 0 до 10`}
                   />
-                </div>
-                <div className="mt-0.5 flex items-center justify-between px-0.5 text-[10.5px] font-bold text-[#8E8589] tabular-nums">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (idx === 0) setInteractedFirst(true);
-                      onRateSkill(skill.id, 0);
-                    }}
-                    className="px-1 py-0.5 hover:text-[#E91E78]"
-                  >
-                    0
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (idx === 0) setInteractedFirst(true);
-                      onRateSkill(skill.id, 5);
-                    }}
-                    className="px-1 py-0.5 hover:text-[#E91E78]"
-                  >
-                    5
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (idx === 0) setInteractedFirst(true);
-                      onRateSkill(skill.id, 10);
-                    }}
-                    className="px-1 py-0.5 hover:text-[#E91E78]"
-                  >
-                    10
-                  </button>
                 </div>
               </div>
             </div>

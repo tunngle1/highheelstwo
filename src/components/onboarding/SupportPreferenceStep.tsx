@@ -66,7 +66,8 @@ export function SupportPreferenceStep({
       <div className="relative z-10 flex flex-1 flex-col justify-center overflow-y-auto overscroll-y-contain px-5 py-4 space-y-5">
         <div className="space-y-2 text-left">
           <h2 className="font-display text-[30px] leading-[0.94] uppercase text-[#111111] sm:text-[34px]">
-            КАК ТЕБЕ КОМФОРТНЕЕ{' '}
+            КАК ТЕБЕ КОМФОРТНЕЕ
+            <br />
             <span className="text-[#E91E78]">ДВИГАТЬСЯ К ЦЕЛИ?</span>
           </h2>
           <p className="text-[13px] font-medium leading-relaxed text-[#6F686C]">
