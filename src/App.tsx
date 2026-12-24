@@ -4,6 +4,7 @@ import {
   BarChart3,
   Compass,
   Home,
+  LifeBuoy,
   Menu,
   MessageCircle,
   PlayCircle,
@@ -653,6 +654,23 @@ export default function App() {
                   <MessageCircle className="h-4 w-4 shrink-0 text-[#E91E78]" />
                   <span>Чат с куратором ({state.user.curatorName})</span>
                 </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = state.user!.supportUrl || 'https://t.me/highheelsclub_support';
+                    setMenuOpen(false);
+                    const tgOpen = window.Telegram?.WebApp?.openLink;
+                    if (typeof tgOpen === 'function') {
+                      tgOpen(url);
+                    } else {
+                      window.open(url, '_blank', 'noopener,noreferrer');
+                    }
+                  }}
+                  className="flex min-h-[46px] w-full items-center gap-3 rounded-xl px-3.5 py-2 text-left text-sm font-bold leading-snug text-[#111111] hover:bg-white"
+                >
+                  <LifeBuoy className="h-4 w-4 shrink-0 text-[#E91E78]" />
+                  <span>Служба поддержки</span>
+                </button>
 
                 {isStaffMode && (
                   <div className="mt-3 space-y-1 border-t border-[#EAE3E6] pt-3">
