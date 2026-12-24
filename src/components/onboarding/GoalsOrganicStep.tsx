@@ -109,7 +109,7 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
             return (
               <div
                 key={goal.id}
-                className={`flex min-h-[126px] flex-col justify-between rounded-[18px] border p-3.5 transition-colors ${
+                className={`flex aspect-square min-h-[152px] flex-col justify-between rounded-[18px] border p-3.5 transition-colors ${
                   isSelected
                     ? 'border-[#E91E78]/50 bg-[#FCD6E7] text-[#111111] shadow-club-card'
                     : isDisabled
@@ -125,34 +125,36 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
                     onToggleGoal(goal.id);
                   }}
                   whileTap={isDisabled ? undefined : { scale: 0.98 }}
-                  className="flex flex-1 flex-col justify-between gap-2 text-left disabled:cursor-not-allowed"
+                  className="flex flex-1 flex-col justify-start text-left disabled:cursor-not-allowed"
                   aria-pressed={isSelected}
                 >
                   <span className="block text-[12px] font-extrabold leading-snug">
                     {goal.label}
                   </span>
-
-                  <div className="flex min-h-[20px] items-center">
-                    {isSelected && orderNumber !== null && (
-                      <StickerPill variant={isPrimary ? 'hot' : 'pink'} size="xs">
-                        {isPrimary ? `${orderNumber} · ОСНОВНАЯ` : `${orderNumber}`}
-                      </StickerPill>
-                    )}
-                  </div>
                 </motion.button>
 
-                {isSelected && goal.isRoutable && !isPrimary && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      hapticSelection();
-                      onMakePrimaryGoal(goal.id);
-                    }}
-                    className="mt-1.5 w-full rounded-full bg-white/90 px-2.5 py-1 text-[10.5px] font-extrabold text-[#111111] transition-colors hover:bg-[#111111] hover:text-white"
-                  >
-                    Сделать основной
-                  </button>
-                )}
+                <div className="mt-2 flex h-[28px] shrink-0 items-center justify-between gap-1.5">
+                  {isSelected && orderNumber !== null ? (
+                    <StickerPill variant={isPrimary ? 'hot' : 'pink'} size="xs">
+                      {isPrimary ? `${orderNumber} · ОСНОВНАЯ` : `${orderNumber}`}
+                    </StickerPill>
+                  ) : (
+                    <span />
+                  )}
+
+                  {isSelected && goal.isRoutable && !isPrimary && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        hapticSelection();
+                        onMakePrimaryGoal(goal.id);
+                      }}
+                      className="rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-extrabold text-[#111111] transition-colors hover:bg-[#111111] hover:text-white whitespace-nowrap"
+                    >
+                      Основная
+                    </button>
+                  )}
+                </div>
               </div>
             );
           })}

@@ -17,8 +17,8 @@ import { LESSON_MAP, SKILL_MAP } from '../data/lessons';
 import { getBaseStarterLessons } from '../engine/routeEngine';
 import { Lesson, MemberState, SkillId } from '../types/club';
 import {
-  MAX_DIAGNOSTIC_VIDEO_SECONDS,
   MAX_HOMEWORK_VIDEO_SECONDS,
+  MAX_POINT_A_CLIP_SECONDS,
   validateVideoFileDuration,
 } from '../utils/videoValidation';
 
@@ -83,7 +83,18 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   const [diagExpanded, setDiagExpanded] = useState<boolean>(
     () => submissions.some((s) => s.type === 'diagnostic' && s.status === 'more_video_needed')
   );
-  const [diagReqOpen, setDiagReqOpen] = useState(false);
+  const [choreoFile, setChoreoFile] = useState<File | null>(null);
+  const [choreoFileName, setChoreoFileName] = useState('');
+  const [choreoDurationLabel, setChoreoDurationLabel] = useState<string | undefined>(undefined);
+  const [choreoError, setChoreoError] = useState<string | null>(null);
+  const [choreoPreviewUrl, setChoreoPreviewUrl] = useState<string | undefined>(undefined);
+  const [choreoLink, setChoreoLink] = useState('');
+  const [improvFile, setImprovFile] = useState<File | null>(null);
+  const [improvFileName, setImprovFileName] = useState('');
+  const [improvDurationLabel, setImprovDurationLabel] = useState<string | undefined>(undefined);
+  const [improvError, setImprovError] = useState<string | null>(null);
+  const [improvPreviewUrl, setImprovPreviewUrl] = useState<string | undefined>(undefined);
+  const [improvLink, setImprovLink] = useState('');
 
   const baseStarterLessons = getBaseStarterLessons();
 
@@ -225,10 +236,150 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
     setDiagComment('');
   };
 
+  const finalizePointADualSubmission = (
+    choreoMeta?: {
+      videoId?: string;
+      embedUrl?: string;
+      playUrl?: string;
+      status?: string;
+      posterUrl?: string;
+    },
+    improvMeta?: {
+      videoId?: string;
+      embedUrl?: string;
+      playUrl?: string;
+      status?: string;
+      posterUrl?: string;
+    }
+  ) => {
+    const noteText =
+      diagComment.trim() ||
+      'Стартовые видео Точки А для проверки маршрута куратором.';
+
+    if (choreoFileName || choreoLink.trim()) {
+      onSubmitDiagnostic({
+        type: 'diagnostic',
+        videoTitle: `Точка А · Хореография${choreoFileName ? ` (${choreoFileName})` : ''}`,
+        videoSourceType: choreoFileName ? 'file' : 'link',
+        videoUrl:
+          choreoMeta?.playUrl ||
+          choreoMeta?.embedUrl ||
+          choreoPreviewUrl ||
+          choreoLink.trim() ||
+          undefined,
+        kinescopeVideoId: choreoMeta?.videoId,
+        kinescopeEmbedUrl: choreoMeta?.embedUrl,
+        kinescopePlayUrl: choreoMeta?.playUrl,
+        kinescopeStatus: choreoMeta?.status,
+        posterUrl: choreoMeta?.posterUrl,
+        durationLabel: choreoDurationLabel || '01:00',
+        memberComment: noteText,
+      });
+    }
+    if (improvFileName || improvLink.trim()) {
+      onSubmitDiagnostic({
+        type: 'diagnostic',
+        videoTitle: `Точка А · Импровизация${improvFileName ? ` (${improvFileName})` : ''}`,
+        videoSourceType: improvFileName ? 'file' : 'link',
+        videoUrl:
+          improvMeta?.playUrl ||
+          improvMeta?.embedUrl ||
+          improvPreviewUrl ||
+          improvLink.trim() ||
+          undefined,
+        kinescopeVideoId: improvMeta?.videoId,
+        kinescopeEmbedUrl: improvMeta?.embedUrl,
+        kinescopePlayUrl: improvMeta?.playUrl,
+        kinescopeStatus: improvMeta?.status,
+        posterUrl: improvMeta?.posterUrl,
+        durationLabel: improvDurationLabel || '01:00',
+        memberComment: noteText,
+      });
+    }
+
+    setShowDiagForm(false);
+    setChoreoFile(null);
+    setChoreoFileName('');
+    setChoreoDurationLabel(undefined);
+    setChoreoError(null);
+    setChoreoPreviewUrl(undefined);
+    setChoreoLink('');
+    setImprovFile(null);
+    setImprovFileName('');
+    setImprovDurationLabel(undefined);
+    setImprovError(null);
+    setImprovPreviewUrl(undefined);
+    setImprovLink('');
+    setDiagUploadError(null);
+    setDiagUploadProgress(0);
+    setDiagUploadStage('');
+    setDiagComment('');
+  };
+
   const handleDiagSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (diagUploading) return;
     setDiagUploadError(null);
+
+    if (diagMode === 'diagnostic') {
+      const hasChoreo = Boolean(choreoFileName || choreoLink.trim());
+      const hasImprov = Boolean(improvFileName || improvLink.trim());
+      if (!hasChoreo || !hasImprov) {
+        setDiagUploadError('Добавь оба видео (хореографию и импровизацию) или ссылки на них.');
+        return;
+      }
+
+      const filesToUpload = [
+        ...(choreoFile ? [{ kind: 'choreo' as const, file: choreoFile, label: 'Хореография' }] : []),
+        ...(improvFile ? [{ kind: 'improv' as const, file: improvFile, label: 'Импровизация' }] : []),
+      ];
+
+      if (filesToUpload.length > 0) {
+        setDiagUploading(true);
+        setDiagUploadProgress(2);
+        const metas: Partial<
+          Record<
+            'choreo' | 'improv',
+            { videoId?: string; embedUrl?: string; playUrl?: string; status?: string; posterUrl?: string }
+          >
+        > = {};
+
+        for (let i = 0; i < filesToUpload.length; i += 1) {
+          const item = filesToUpload[i];
+          const basePct = Math.round((i / filesToUpload.length) * 100);
+          const spanPct = 100 / filesToUpload.length;
+          setDiagUploadStage(`Загружаем «${item.label}» (${i + 1}/${filesToUpload.length})...`);
+          const uploadRes = await uploadVideoToKinescope({
+            file: item.file,
+            title: `${user?.firstName || 'Участница'} · Точка А · ${item.label} · ${item.file.name}`,
+            description: diagComment.trim(),
+            onProgress: (pct, stage) => {
+              setDiagUploadProgress(Math.min(100, Math.round(basePct + (pct / 100) * spanPct)));
+              if (stage) setDiagUploadStage(`${item.label}: ${stage}`);
+            },
+          });
+          if (!uploadRes.ok) {
+            setDiagUploading(false);
+            setDiagUploadError(uploadRes.error || `Не удалось загрузить видео «${item.label}».`);
+            return;
+          }
+          metas[item.kind] = {
+            videoId: uploadRes.videoId,
+            embedUrl: uploadRes.embedUrl,
+            playUrl: uploadRes.playUrl,
+            status: uploadRes.status,
+            posterUrl: uploadRes.posterUrl,
+          };
+        }
+
+        setDiagUploading(false);
+        finalizePointADualSubmission(metas.choreo, metas.improv);
+        return;
+      }
+
+      finalizePointADualSubmission();
+      return;
+    }
 
     if (diagFile) {
       setDiagUploading(true);
@@ -642,92 +793,179 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                           : 'Стартовая диагностика · Точка А'}
                       </p>
                       <span className="text-[11px] font-bold text-[#E91E78]">
-                        {diagMode === 'diagnostic' ? 'До 1,5 мин (90 сек)' : 'До 120 сек'}
+                        {diagMode === 'diagnostic' ? '2 видео по 1 мин' : 'До 120 сек'}
                       </span>
                     </div>
 
-                    {diagMode === 'diagnostic' && (
-                      <div className="space-y-1.5">
-                        <p className="text-[11px] font-semibold text-[#6F686C]">
-                          Пожалуйста, ознакомься с требованиями к видео перед загрузкой
-                        </p>
-                        <div className="overflow-hidden rounded-xl border border-[#EAE3E6] bg-white">
-                          <button
-                            type="button"
-                            onClick={() => setDiagReqOpen((open) => !open)}
-                            aria-expanded={diagReqOpen}
-                            className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-extrabold text-[#111111]"
-                          >
-                            <span>Требования к видео</span>
-                            <ChevronDown
-                              className={`h-3.5 w-3.5 text-[#E91E78] transition-transform ${
-                                diagReqOpen ? 'rotate-180' : ''
-                              }`}
+                    {diagMode === 'diagnostic' ? (
+                      <div className="space-y-3">
+                        <div className="space-y-2 rounded-xl border border-[#EAE3E6] bg-white p-3">
+                          <div>
+                            <p className="text-xs font-extrabold text-[#111111]">
+                              1. Видео с хореографией
+                            </p>
+                            <p className="text-[11px] text-[#6F686C]">Не более 1 минуты.</p>
+                          </div>
+                          <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#E91E78]/60 bg-[#FCD6E7]/20 px-3 py-2.5 text-center transition-colors hover:bg-[#FCD6E7]/35">
+                            <Upload className="h-4 w-4 text-[#E91E78]" />
+                            <span className="mt-1 truncate text-xs font-bold text-[#111111]">
+                              {choreoFileName
+                                ? `${choreoFileName}${choreoDurationLabel ? ` (${choreoDurationLabel})` : ''}`
+                                : 'Загрузить видео'}
+                            </span>
+                            <input
+                              type="file"
+                              accept="video/*"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                setChoreoError(null);
+                                setDiagUploadError(null);
+                                const check = await validateVideoFileDuration(file, MAX_POINT_A_CLIP_SECONDS);
+                                if (!check.valid) {
+                                  setChoreoError(check.error || 'Видео длиннее 1 минуты.');
+                                  setChoreoFile(null);
+                                  setChoreoFileName('');
+                                  setChoreoDurationLabel(undefined);
+                                  setChoreoPreviewUrl(undefined);
+                                  return;
+                                }
+                                setChoreoFile(file);
+                                setChoreoFileName(file.name);
+                                setChoreoDurationLabel(check.durationLabel);
+                                setChoreoPreviewUrl(URL.createObjectURL(file));
+                              }}
+                              className="hidden"
                             />
-                          </button>
-                          {diagReqOpen && (
-                            <p className="border-t border-[#EAE3E6] px-3 py-2.5 text-xs leading-relaxed text-[#3E393C]">
-                              Пришли видео до 1,5 минут, в котором ты покажешь себя и в хореографии,
-                              и в импровизации. Так мы сможем лучше понять, где ты сейчас в танце и
-                              над чем нам предстоит поработать вместе.
+                          </label>
+                          {choreoError && (
+                            <p className="rounded-lg bg-[#D94343]/10 px-2.5 py-1.5 text-[11px] font-bold text-[#D94343]">
+                              {choreoError}
                             </p>
                           )}
+                          <input
+                            type="url"
+                            value={choreoLink}
+                            onChange={(e) => {
+                              setChoreoLink(e.target.value);
+                              setDiagUploadError(null);
+                            }}
+                            placeholder="Или ссылка на видео (Telegram / облако)"
+                            className="min-h-[38px] w-full rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] px-3 text-xs text-[#111111]"
+                          />
+                        </div>
+
+                        <div className="space-y-2 rounded-xl border border-[#EAE3E6] bg-white p-3">
+                          <div>
+                            <p className="text-xs font-extrabold text-[#111111]">
+                              2. Видео с импровизацией
+                            </p>
+                            <p className="text-[11px] text-[#6F686C]">Не более 1 минуты.</p>
+                          </div>
+                          <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#E91E78]/60 bg-[#FCD6E7]/20 px-3 py-2.5 text-center transition-colors hover:bg-[#FCD6E7]/35">
+                            <Upload className="h-4 w-4 text-[#E91E78]" />
+                            <span className="mt-1 truncate text-xs font-bold text-[#111111]">
+                              {improvFileName
+                                ? `${improvFileName}${improvDurationLabel ? ` (${improvDurationLabel})` : ''}`
+                                : 'Загрузить видео'}
+                            </span>
+                            <input
+                              type="file"
+                              accept="video/*"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                setImprovError(null);
+                                setDiagUploadError(null);
+                                const check = await validateVideoFileDuration(file, MAX_POINT_A_CLIP_SECONDS);
+                                if (!check.valid) {
+                                  setImprovError(check.error || 'Видео длиннее 1 минуты.');
+                                  setImprovFile(null);
+                                  setImprovFileName('');
+                                  setImprovDurationLabel(undefined);
+                                  setImprovPreviewUrl(undefined);
+                                  return;
+                                }
+                                setImprovFile(file);
+                                setImprovFileName(file.name);
+                                setImprovDurationLabel(check.durationLabel);
+                                setImprovPreviewUrl(URL.createObjectURL(file));
+                              }}
+                              className="hidden"
+                            />
+                          </label>
+                          {improvError && (
+                            <p className="rounded-lg bg-[#D94343]/10 px-2.5 py-1.5 text-[11px] font-bold text-[#D94343]">
+                              {improvError}
+                            </p>
+                          )}
+                          <input
+                            type="url"
+                            value={improvLink}
+                            onChange={(e) => {
+                              setImprovLink(e.target.value);
+                              setDiagUploadError(null);
+                            }}
+                            placeholder="Или ссылка на видео (Telegram / облако)"
+                            className="min-h-[38px] w-full rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] px-3 text-xs text-[#111111]"
+                          />
                         </div>
                       </div>
+                    ) : (
+                      <>
+                        <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#111111]/30 bg-white px-4 py-3.5 text-center transition-colors hover:border-[#E91E78]">
+                          <Upload className="h-4 w-4 text-[#E91E78]" />
+                          <span className="mt-1 text-xs font-bold text-[#111111]">
+                            {diagFileName
+                              ? `${diagFileName}${diagDurationLabel ? ` (${diagDurationLabel})` : ''}`
+                              : 'Выбрать видеофайл (до 90–120 сек)'}
+                          </span>
+                          <input
+                            type="file"
+                            accept="video/*"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              setDiagVideoError(null);
+                              setDiagUploadError(null);
+                              const check = await validateVideoFileDuration(
+                                file,
+                                MAX_HOMEWORK_VIDEO_SECONDS
+                              );
+                              if (!check.valid) {
+                                setDiagVideoError(
+                                  check.error || `Видео длиннее ${MAX_HOMEWORK_VIDEO_SECONDS} секунд.`
+                                );
+                                setDiagFile(null);
+                                setDiagFileName('');
+                                setDiagDurationLabel(undefined);
+                                setDiagPreviewUrl(undefined);
+                                return;
+                              }
+                              setDiagFile(file);
+                              setDiagFileName(file.name);
+                              setDiagDurationLabel(check.durationLabel);
+                              setDiagPreviewUrl(URL.createObjectURL(file));
+                            }}
+                            className="hidden"
+                          />
+                        </label>
+
+                        {diagVideoError && (
+                          <p className="rounded-xl bg-[#D94343]/10 px-3 py-2 text-xs font-bold text-[#D94343]">
+                            {diagVideoError}
+                          </p>
+                        )}
+
+                        <input
+                          type="url"
+                          value={diagLink}
+                          onChange={(e) => setDiagLink(e.target.value)}
+                          placeholder="Или ссылка на видео (Telegram / облако)"
+                          className="min-h-[42px] w-full rounded-xl border border-[#EAE3E6] bg-white px-3.5 text-xs text-[#111111]"
+                        />
+                      </>
                     )}
-
-                    <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#111111]/30 bg-white px-4 py-3.5 text-center transition-colors hover:border-[#E91E78]">
-                      <Upload className="h-4 w-4 text-[#E91E78]" />
-                      <span className="mt-1 text-xs font-bold text-[#111111]">
-                        {diagFileName
-                          ? `${diagFileName}${diagDurationLabel ? ` (${diagDurationLabel})` : ''}`
-                          : diagMode === 'diagnostic'
-                          ? 'Выбрать видеофайл (до 1,5 мин / 90 сек)'
-                          : 'Выбрать видеофайл (до 90–120 сек)'}
-                      </span>
-                      <input
-                        type="file"
-                        accept="video/*"
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          setDiagVideoError(null);
-                          setDiagUploadError(null);
-                          const maxSec =
-                            diagMode === 'diagnostic'
-                              ? MAX_DIAGNOSTIC_VIDEO_SECONDS
-                              : MAX_HOMEWORK_VIDEO_SECONDS;
-                          const check = await validateVideoFileDuration(file, maxSec);
-                          if (!check.valid) {
-                            setDiagVideoError(check.error || `Видео длиннее ${maxSec} секунд.`);
-                            setDiagFile(null);
-                            setDiagFileName('');
-                            setDiagDurationLabel(undefined);
-                            setDiagPreviewUrl(undefined);
-                            return;
-                          }
-                          setDiagFile(file);
-                          setDiagFileName(file.name);
-                          setDiagDurationLabel(check.durationLabel);
-                          setDiagPreviewUrl(URL.createObjectURL(file));
-                        }}
-                        className="hidden"
-                      />
-                    </label>
-
-                    {diagVideoError && (
-                      <p className="rounded-xl bg-[#D94343]/10 px-3 py-2 text-xs font-bold text-[#D94343]">
-                        {diagVideoError}
-                      </p>
-                    )}
-
-                    <input
-                      type="url"
-                      value={diagLink}
-                      onChange={(e) => setDiagLink(e.target.value)}
-                      placeholder="Или ссылка на видео (Telegram / облако)"
-                      className="min-h-[42px] w-full rounded-xl border border-[#EAE3E6] bg-white px-3.5 text-xs text-[#111111]"
-                    />
                     <textarea
                       rows={2}
                       value={diagComment}
@@ -755,7 +993,11 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                         <p className="font-bold">{diagUploadError}</p>
                         <button
                           type="button"
-                          onClick={() => finalizeDiagSubmission()}
+                          onClick={() =>
+                            diagMode === 'diagnostic'
+                              ? finalizePointADualSubmission()
+                              : finalizeDiagSubmission()
+                          }
                           className="text-[11px] font-extrabold text-[#111111] underline underline-offset-2"
                         >
                           Отправить локально без Kinescope →

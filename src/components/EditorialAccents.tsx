@@ -330,12 +330,14 @@ export const OrbitStar: React.FC<OrbitStarProps> = ({
 }) => {
   const uid = React.useId().replace(/:/g, '');
   const ribbonGradId = `orbit-ribbon-${uid}`;
+  const hasPositionClass = /\b(absolute|fixed|sticky)\b/.test(className);
+  const posClass = hasPositionClass ? '' : 'relative';
 
   if (orbitStyle === 'ribbon') {
     return (
       <div
         aria-hidden="true"
-        className={`pointer-events-none relative inline-flex items-center justify-center select-none ${className}`}
+        className={`pointer-events-none ${posClass} inline-flex items-center justify-center select-none ${className}`}
       >
         <svg
           viewBox="0 0 180 120"
@@ -377,7 +379,7 @@ export const OrbitStar: React.FC<OrbitStarProps> = ({
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none relative inline-flex items-center justify-center px-3 py-1 select-none ${className}`}
+      className={`pointer-events-none ${posClass} inline-flex items-center justify-center px-3 py-1 select-none ${className}`}
     >
       {/* Back orbit arc */}
       <svg

@@ -181,27 +181,34 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
               </div>
 
               <div className="mt-2 px-0.5 pb-0.5">
-                <div className="relative flex min-h-[30px] w-full items-center">
-                  {showSpringDemo && (
-                    <div className="pointer-events-none absolute inset-0 flex items-center">
-                      <div className="h-[6px] w-full overflow-hidden rounded-full bg-[#EAE3E6]">
-                        <div className="hhc-spring-fill h-full rounded-full bg-[#E91E78]" />
-                      </div>
-                      <div className="pointer-events-none absolute inset-y-0 right-[15px] left-[15px]">
-                        <span className="hhc-spring-thumb absolute top-1/2 flex h-[30px] w-[30px] -translate-x-1/2 -translate-y-1/2 items-center justify-center drop-shadow-[0_2px_5px_rgba(233,30,120,0.34)]">
-                          <svg viewBox="0 0 32 32" className="h-full w-full" aria-hidden="true">
-                            <path
-                              d="M16 2.5l3.9 8.1 8.9 1.2-6.5 6.2 1.6 8.9L16 22.6 8.1 26.9l1.6-8.9-6.5-6.2 8.9-1.2L16 2.5z"
-                              fill="#E91E78"
-                              stroke="#FFFFFF"
-                              strokeWidth="2"
-                              strokeLinejoin="round"
-                            />
-                          </svg>
-                        </span>
-                      </div>
+                <div className="relative flex min-h-[32px] w-full items-center">
+                  {/* Track & crisp SVG 5-point star indicator (bulletproof across iOS/Android/TG WebView) */}
+                  <div className="pointer-events-none absolute inset-0 flex items-center">
+                    <div className="h-[6px] w-full overflow-hidden rounded-full bg-[#EAE3E6]">
+                      <div
+                        className={`h-full rounded-full bg-[#E91E78] ${showSpringDemo ? 'hhc-spring-fill' : ''}`}
+                        style={showSpringDemo ? undefined : { width: `${sliderValue * 10}%` }}
+                      />
                     </div>
-                  )}
+                    <div className="pointer-events-none absolute inset-y-0 right-[14px] left-[14px]">
+                      <span
+                        className={`absolute top-1/2 flex h-[28px] w-[28px] -translate-x-1/2 -translate-y-1/2 items-center justify-center drop-shadow-[0_2px_6px_rgba(233,30,120,0.3)] ${
+                          showSpringDemo ? 'hhc-spring-thumb' : ''
+                        }`}
+                        style={showSpringDemo ? undefined : { left: `${sliderValue * 10}%` }}
+                      >
+                        <svg viewBox="0 0 32 32" className="h-full w-full" aria-hidden="true">
+                          <path
+                            d="M16 2.5l3.9 8.1 8.9 1.2-6.5 6.2 1.6 8.9L16 22.6 8.1 26.9l1.6-8.9-6.5-6.2 8.9-1.2L16 2.5z"
+                            fill={isRated ? '#FFF0F7' : '#F4F1F3'}
+                            stroke="#E91E78"
+                            strokeWidth={isRated ? '2.2' : '1.9'}
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                      </span>
+                    </div>
+                  </div>
                   <input
                     type="range"
                     min={0}
@@ -221,14 +228,7 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
                     onPointerUp={(e) =>
                       onRateSkill(skill.id, Number((e.target as HTMLInputElement).value))
                     }
-                    style={{
-                      background: isRated
-                        ? `linear-gradient(to right, #E91E78 0%, #E91E78 ${sliderValue * 10}%, #EAE3E6 ${sliderValue * 10}%, #EAE3E6 100%)`
-                        : '#EAE3E6',
-                    }}
-                    className={`club-slider relative z-10 w-full ${
-                      showSpringDemo ? 'opacity-0' : ''
-                    }`}
+                    className="club-slider relative z-10 w-full opacity-0"
                     aria-label={`Оценка навыка ${skill.name} от 0 до 10`}
                   />
                 </div>

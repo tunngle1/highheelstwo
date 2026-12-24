@@ -131,7 +131,7 @@ export const RouteResultStep: React.FC<RouteResultStepProps> = ({
         {/* Подводка к Точке А */}
         <p className="px-1 text-xs font-medium leading-relaxed text-[#3E393C]">
           Теперь покажи нам свой танец: загрузи два видео точки А. Куратор посмотрит их вместе с
-          твоими ответами и поможет определить твой маршрут ♡
+          твоими ответами и поможет определить твой маршрут 💗
         </p>
       </div>
 

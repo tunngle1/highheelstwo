@@ -109,14 +109,14 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
     return (
       <div className="space-y-4 pb-8">
         <section className="relative overflow-hidden rounded-[20px] border border-[#E2DADD] bg-white p-4">
-          <div className="pointer-events-none absolute top-1.5 right-2 z-0 sm:top-2 sm:right-3">
+          <div className="pointer-events-none absolute top-3 right-3 z-0">
             <OrbitStar
               variant="steel-six"
               orbitStyle="ribbon"
-              starClassName="h-16 w-16 rotate-[6deg] sm:h-20 sm:w-20"
+              starClassName="h-14 w-14 rotate-[6deg] sm:h-16 sm:w-16"
             />
           </div>
-          <div className="relative z-10 flex items-center gap-3.5 pr-20 sm:pr-24">
+          <div className="relative z-10 flex items-center gap-3.5 pr-16 sm:pr-20">
             <UserAvatar
               photoUrl={user.photoUrl}
               firstName={user.firstName}
@@ -230,14 +230,14 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
     <div className="space-y-4 pb-8">
       {/* 1. COMPACT HORIZONTAL PROFILE HERO */}
       <section className="relative overflow-hidden rounded-[20px] border border-[#E2DADD] bg-white p-4">
-        <div className="pointer-events-none absolute top-1.5 right-2 z-0 sm:top-2 sm:right-3">
+        <div className="pointer-events-none absolute top-3 right-3 z-0">
           <OrbitStar
             variant="steel-six"
             orbitStyle="ribbon"
-            starClassName="h-16 w-16 rotate-[6deg] sm:h-20 sm:w-20"
+            starClassName="h-14 w-14 rotate-[6deg] sm:h-16 sm:w-16"
           />
         </div>
-        <div className="relative z-10 flex items-center gap-3.5 pr-20 sm:pr-24">
+        <div className="relative z-10 flex items-center gap-3.5 pr-16 sm:pr-20">
           <div className="relative h-16 w-16 shrink-0">
             <UserAvatar
               photoUrl={user.photoUrl}
