@@ -99,7 +99,7 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
           </p>
         </div>
 
-        <div className="mt-3.5 grid grid-cols-2 auto-rows-fr gap-2.5 pb-2">
+        <div className="mt-3.5 grid grid-cols-2 auto-rows-fr gap-2 pb-2">
           {orderedGoals.map((goal) => {
             const isSelected = selectedGoalIds.includes(goal.id);
             const isPrimary = isSelected && primaryGoalId === goal.id && goal.isRoutable;
@@ -109,7 +109,7 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
             return (
               <div
                 key={goal.id}
-                className={`flex h-full min-h-[104px] flex-col justify-between rounded-[18px] border p-3.5 transition-colors ${
+                className={`flex h-full flex-col rounded-[16px] border px-3 py-2.5 transition-colors ${
                   isSelected
                     ? 'border-[#E91E78]/50 bg-[#FCD6E7] text-[#111111] shadow-club-card'
                     : isDisabled
@@ -125,7 +125,9 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
                     onToggleGoal(goal.id);
                   }}
                   whileTap={isDisabled ? undefined : { scale: 0.98 }}
-                  className="flex flex-1 flex-col justify-start text-left disabled:cursor-not-allowed"
+                  className={`flex flex-1 flex-col text-left disabled:cursor-not-allowed ${
+                    isSelected ? 'justify-start' : 'justify-center'
+                  }`}
                   aria-pressed={isSelected}
                 >
                   <span className="block text-[12px] font-extrabold leading-snug">
@@ -133,28 +135,30 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
                   </span>
                 </motion.button>
 
-                <div className="mt-2 flex h-[28px] shrink-0 items-center justify-between gap-1.5">
-                  {isSelected && orderNumber !== null ? (
-                    <StickerPill variant={isPrimary ? 'hot' : 'pink'} size="xs">
-                      {isPrimary ? `${orderNumber} · ОСНОВНАЯ` : `${orderNumber}`}
-                    </StickerPill>
-                  ) : (
-                    <span />
-                  )}
+                {isSelected && (
+                  <div className="mt-2 flex shrink-0 items-center justify-between gap-1">
+                    {orderNumber !== null ? (
+                      <StickerPill variant={isPrimary ? 'hot' : 'pink'} size="xs">
+                        {isPrimary ? `${orderNumber} · ОСНОВНАЯ` : `${orderNumber}`}
+                      </StickerPill>
+                    ) : (
+                      <span />
+                    )}
 
-                  {isSelected && goal.isRoutable && !isPrimary && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        hapticSelection();
-                        onMakePrimaryGoal(goal.id);
-                      }}
-                      className="rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-extrabold text-[#111111] transition-colors hover:bg-[#111111] hover:text-white whitespace-nowrap"
-                    >
-                      Основная
-                    </button>
-                  )}
-                </div>
+                    {goal.isRoutable && !isPrimary && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          hapticSelection();
+                          onMakePrimaryGoal(goal.id);
+                        }}
+                        className="rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-extrabold text-[#111111] transition-colors hover:bg-[#111111] hover:text-white whitespace-nowrap"
+                      >
+                        Основная
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}
