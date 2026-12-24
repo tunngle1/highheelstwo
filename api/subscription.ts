@@ -1,4 +1,4 @@
-import { isGetCourseApiConfigured } from './_getcourseApi.mjs';
+import { isGetCourseApiConfigured, resolveGetCourseBaseUrl } from './_getcourseApi.mjs';
 import {
   buildGetCourseCheckoutUrl,
   claimRecordForTelegram,
@@ -56,6 +56,12 @@ function buildSubscriptionResponse(params: {
   const checkoutUrl = buildGetCourseCheckoutUrl(baseCheckout, telegramId);
   const supportUrl =
     process.env.CLUB_SUPPORT_URL?.trim() || 'https://t.me/highheelsclub_support';
+  const gcBaseUrl = resolveGetCourseBaseUrl(process.env.GETCOURSE_ACCOUNT_NAME);
+  const manageSubscriptionUrl =
+    process.env.GETCOURSE_MANAGE_SUBSCRIPTION_URL?.trim() ||
+    (gcBaseUrl
+      ? `${gcBaseUrl}/sales/control/userProduct/my`
+      : 'https://kkulakovaa.online/sales/control/userProduct/my');
 
   const effectiveStatus = record ? resolveEffectiveStatus(record) : 'none';
   const exposedStatus =
@@ -97,6 +103,7 @@ function buildSubscriptionResponse(params: {
     checkoutUrl,
     apiCheckoutEnabled: isGetCourseApiConfigured(),
     supportUrl,
+    manageSubscriptionUrl,
     appOpenDate: cohort.appOpenDate,
     appOpenIso: cohort.appOpenIso,
     appOpenLabel: cohort.appOpenLabel,

@@ -356,6 +356,7 @@ function applyServerSubscriptionToUser(
     checkoutUrl: sub.checkoutUrl || user.checkoutUrl,
     apiCheckoutEnabled: Boolean(sub.apiCheckoutEnabled),
     supportUrl: sub.supportUrl || user.supportUrl,
+    manageSubscriptionUrl: sub.manageSubscriptionUrl || user.manageSubscriptionUrl,
     appOpenDate: sub.appOpenDate || user.appOpenDate || DEFAULT_APP_OPEN_DATE,
     appOpenIso: sub.appOpenIso || user.appOpenIso || DEFAULT_APP_OPEN_ISO,
     appOpenLabel: sub.appOpenLabel || user.appOpenLabel || DEFAULT_APP_OPEN_LABEL,

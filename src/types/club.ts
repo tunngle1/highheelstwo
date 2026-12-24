@@ -446,6 +446,7 @@ export interface TelegramUserProfile {
   checkoutUrl?: string;
   apiCheckoutEnabled?: boolean;
   supportUrl?: string;
+  manageSubscriptionUrl?: string;
   appOpenDate?: string;
   appOpenIso?: string;
   appOpenLabel?: string;

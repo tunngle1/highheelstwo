@@ -691,14 +691,38 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
             </strong>
           </div>
         </div>
-        <a
-          href={user.supportUrl || 'https://t.me/highheelsclub_support'}
-          target="_blank"
-          rel="noreferrer"
+        <button
+          type="button"
+          onClick={() => {
+            const url =
+              user.manageSubscriptionUrl ||
+              'https://kkulakovaa.online/sales/control/userProduct/my';
+            const tgOpen = window.Telegram?.WebApp?.openLink;
+            if (typeof tgOpen === 'function') {
+              tgOpen(url);
+            } else {
+              window.open(url, '_blank', 'noopener,noreferrer');
+            }
+          }}
           className="mt-3 flex min-h-[38px] w-full items-center justify-center rounded-full border border-[#E2DADD] bg-[#FAF8F6] px-4 text-[11px] font-bold text-[#111111] transition-colors hover:border-[#E91E78]"
         >
           Управление автопродлением в GetCourse ↗
-        </a>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const url = 'https://getcourse.ru/blog/1198702';
+            const tgOpen = window.Telegram?.WebApp?.openLink;
+            if (typeof tgOpen === 'function') {
+              tgOpen(url);
+            } else {
+              window.open(url, '_blank', 'noopener,noreferrer');
+            }
+          }}
+          className="mt-2 flex w-full items-center justify-center text-[10.5px] font-medium text-[#8E8589] underline decoration-[#CFC7CB] underline-offset-2 transition-colors hover:text-[#3E393C]"
+        >
+          Инструкция по отмене автопродления ↗
+        </button>
       </section>
 
       {legalDocsSection}
