@@ -6,8 +6,8 @@ const SKILL_ICON_SRC: Record<SkillId, string> = {
   musicality: '/assets/skills/musicality.png',
   plasticity: '/assets/skills/plasticity.png',
   strength: '/assets/skills/strength.png',
-  expression: '/assets/skills/expression.png',
-  improvisation: '/assets/skills/improvisation.png',
+  expression: '/assets/skills/expression.png?v=2',
+  improvisation: '/assets/skills/improvisation.png?v=2',
 };
 
 interface SkillEmblemProps {

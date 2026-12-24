@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowDown, Check, Loader2 } from 'lucide-react';
+import { ArrowDown, ArrowRight, Check, Loader2 } from 'lucide-react';
 import { SKILLS } from '../../data/lessons';
 import { SkillId } from '../../types/club';
 import { PrintStar } from '../EditorialAccents';
@@ -68,8 +68,8 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
       />
       <OrganicStepHeader
         stepIndexLabel={stepIndexLabel}
-        stepNumber={6}
-        totalSteps={9}
+        stepNumber={7}
+        totalSteps={10}
         logoTone="dark"
         counterTone="dark"
         canCancel={canCancel}
@@ -265,10 +265,13 @@ export const SkillsOrganicStep: React.FC<SkillsOrganicStepProps> = ({
           {evaluatingLevel ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Собираем маршрут...</span>
+              <span>Сохраняем...</span>
             </>
           ) : allSixRated ? (
-            <span>Посмотреть свой маршрут →</span>
+            <>
+              <span>Продолжить</span>
+              <ArrowRight className="h-4 w-4" />
+            </>
           ) : (
             <>
               <span>Оцени ещё {6 - ratedCount} · показать</span>

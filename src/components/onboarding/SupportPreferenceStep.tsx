@@ -38,7 +38,7 @@ const OPTIONS: Array<{
 
 export function SupportPreferenceStep({
   value,
-  stepIndexLabel = '7/9',
+  stepIndexLabel = '8/10',
   canCancel = false,
   onChange,
   onNext,
@@ -49,12 +49,12 @@ export function SupportPreferenceStep({
     <OrganicScreenShell tone="light">
       <PrintStar
         variant="chrome-orbit"
-        className="pointer-events-none absolute -right-10 bottom-24 z-0 h-40 w-40 rotate-[14deg] opacity-[0.2]"
+        className="pointer-events-none absolute top-14 -right-10 z-0 h-36 w-36 rotate-[16deg] opacity-[0.22]"
       />
       <OrganicStepHeader
         stepIndexLabel={stepIndexLabel}
-        stepNumber={7}
-        totalSteps={9}
+        stepNumber={8}
+        totalSteps={10}
         logoTone="dark"
         counterTone="dark"
         showBack
@@ -134,7 +134,7 @@ export function SupportPreferenceStep({
           onClick={onNext}
           className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#111111] px-6 text-sm font-extrabold text-white transition-colors hover:bg-[#E91E78] disabled:opacity-40"
         >
-          <span>Посмотреть маршрут</span>
+          <span>Продолжить</span>
           <ArrowRight className="h-4 w-4" />
         </motion.button>
       </div>

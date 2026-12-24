@@ -172,8 +172,8 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
     <OrganicScreenShell tone="light">
       <OrganicStepHeader
         stepIndexLabel={stepIndexLabel}
-        stepNumber={9}
-        totalSteps={9}
+        stepNumber={10}
+        totalSteps={10}
         logoTone="dark"
         counterTone="dark"
         showBack={!submitted}
@@ -216,7 +216,8 @@ export const DiagnosticVideoOrganicStep: React.FC<DiagnosticVideoOrganicStepProp
               />
               <div className="relative z-10">
                 <h1 className="font-display text-[30px] leading-[0.94] uppercase text-white sm:text-[34px]">
-                  ДАВАЙ ЗАФИКСИРУЕМ{' '}
+                  ДАВАЙ ЗАФИКСИРУЕМ
+                  <br />
                   <span className="text-[#FCD6E7]">ТВОЮ ТОЧКУ А</span>
                 </h1>
                 <div className="mt-2.5 space-y-2 text-xs leading-relaxed text-white/90">

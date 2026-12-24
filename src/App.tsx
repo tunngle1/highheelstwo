@@ -24,8 +24,10 @@ import {
 } from './components/AuthAndOnboarding';
 import { CuratorDrawer } from './components/CuratorDrawer';
 import { BrandStarSticker } from './components/EditorialAccents';
+import { LegalDocumentModal } from './components/LegalDocumentModal';
 import { LessonDetailModal } from './components/LessonDetailModal';
 import { UserAvatar } from './components/UserAvatar';
+import type { LegalDocId } from './data/legalDocs';
 import { LESSON_MAP } from './data/lessons';
 import { getAssignedLessonWeekMap } from './engine/routeEngine';
 import { ClubScreen } from './screens/ClubScreen';
@@ -94,6 +96,7 @@ export default function App() {
   const [curatorMode, setCuratorMode] = useState<'chat' | 'studio' | 'stats'>('chat');
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [activeLegalDoc, setActiveLegalDoc] = useState<LegalDocId | null>(null);
   const [showOnboardingPreview, setShowOnboardingPreview] = useState(false);
   const [bypassCountdownPreview, setBypassCountdownPreview] = useState(false);
   const [secretAppBypass, setSecretAppBypass] = useState(false);
@@ -117,14 +120,16 @@ export default function App() {
     const backBtn = window.Telegram?.WebApp?.BackButton;
     if (!backBtn) return;
 
-    const hasModal = Boolean(selectedLessonId || curatorOpen || menuOpen);
+    const hasModal = Boolean(activeLegalDoc || selectedLessonId || curatorOpen || menuOpen);
     if (!hasModal) {
       backBtn.hide();
       return;
     }
 
     const handleBack = () => {
-      if (selectedLessonId) {
+      if (activeLegalDoc) {
+        setActiveLegalDoc(null);
+      } else if (selectedLessonId) {
         setSelectedLessonId(null);
       } else if (curatorOpen) {
         setCuratorOpen(false);
@@ -140,7 +145,7 @@ export default function App() {
       backBtn.offClick(handleBack);
       backBtn.hide();
     };
-  }, [showOnboardingPreview, selectedLessonId, curatorOpen, menuOpen]);
+  }, [showOnboardingPreview, activeLegalDoc, selectedLessonId, curatorOpen, menuOpen]);
 
   // 1. Вход через Telegram
   if (!state.isAuthenticated || !state.user) {
@@ -456,6 +461,7 @@ export default function App() {
             onResetOnboardingPreview={() => {
               setActiveTab('home');
             }}
+            onOpenLegalDoc={setActiveLegalDoc}
             onLogout={logout}
           />
         )}
@@ -713,6 +719,34 @@ export default function App() {
                 </div>
               )}
 
+              <div className="space-y-1 px-2 text-[11px] text-[#8E8589]">
+                <p className="text-[10px] font-bold tracking-wide text-[#9A9195] uppercase">
+                  Документы
+                </p>
+                <div className="flex flex-col items-start gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setActiveLegalDoc('offer');
+                    }}
+                    className="text-left font-medium text-[#8E8589] underline decoration-[#CFC7CB] underline-offset-2 transition-colors hover:text-[#3E393C]"
+                  >
+                    Публичная оферта
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setActiveLegalDoc('privacy');
+                    }}
+                    className="text-left font-medium text-[#8E8589] underline decoration-[#CFC7CB] underline-offset-2 transition-colors hover:text-[#3E393C]"
+                  >
+                    Политика обработки персональных данных
+                  </button>
+                </div>
+              </div>
+
               <div className="px-2 text-xs text-[#6F686C]">
                 <p className="font-bold text-[#111111]">
                   {state.user.firstName} ({state.user.username})
@@ -774,6 +808,11 @@ export default function App() {
         onPublishExpertDiagnostic={curatorPublishExpertDiagnostic}
         onUpdateRoute={curatorUpdateRoute}
         onChangeMemberLevel={changeMemberLevel}
+      />
+
+      <LegalDocumentModal
+        docId={activeLegalDoc}
+        onClose={() => setActiveLegalDoc(null)}
       />
     </div>
   );

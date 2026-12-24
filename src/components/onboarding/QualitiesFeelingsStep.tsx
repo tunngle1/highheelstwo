@@ -34,10 +34,18 @@ export const QualitiesFeelingsStep: React.FC<QualitiesFeelingsStepProps> = ({
 
   return (
     <OrganicScreenShell tone="light">
+      <PrintStar
+        variant="steel-six"
+        className="pointer-events-none absolute -right-14 top-14 z-0 h-56 w-56 rotate-[18deg] opacity-[0.22]"
+      />
+      <PrintStar
+        variant="leopard-starburst-pink"
+        className="pointer-events-none absolute -left-14 bottom-20 z-0 h-48 w-48 -rotate-[16deg] opacity-[0.14]"
+      />
       <OrganicStepHeader
         stepIndexLabel={stepIndexLabel}
-        stepNumber={5}
-        totalSteps={9}
+        stepNumber={6}
+        totalSteps={10}
         logoTone="dark"
         counterTone="dark"
         canCancel={canCancel}
@@ -53,14 +61,10 @@ export const QualitiesFeelingsStep: React.FC<QualitiesFeelingsStepProps> = ({
               <br />
               <span className="text-[#E91E78]">В СВОЁМ ТАНЦЕ?</span>
             </h1>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2 pt-1">
               <span className="text-xs font-extrabold text-[#E91E78] tabular-nums">
                 {selectedWishes.length}/3
               </span>
-              <PrintStar
-                variant="steel-six"
-                className="pointer-events-none h-11 w-11 shrink-0 rotate-[22deg] drop-shadow-[0_2px_6px_rgba(17,17,17,0.18)]"
-              />
             </div>
           </div>
           <p className="mt-1.5 text-xs font-medium leading-relaxed text-[#6F686C]">

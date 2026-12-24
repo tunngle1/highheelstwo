@@ -153,7 +153,7 @@ export function computeProductMetricsReport(input) {
   const stepReached = new Map();
   /** @type {Map<number, Set<string>>} */
   const stepCompleted = new Map();
-  for (let s = 1; s <= 9; s++) {
+  for (let s = 1; s <= 10; s++) {
     stepReached.set(s, new Set());
     stepCompleted.set(s, new Set());
   }
@@ -214,11 +214,11 @@ export function computeProductMetricsReport(input) {
 
     if (ev.eventType === 'onboarding_step_viewed' && tg) {
       const step = Number(p.step);
-      if (step >= 1 && step <= 9) stepReached.get(step)?.add(tg);
+      if (step >= 1 && step <= 10) stepReached.get(step)?.add(tg);
     }
     if (ev.eventType === 'onboarding_step_completed' && tg) {
       const step = Number(p.step);
-      if (step >= 1 && step <= 9) {
+      if (step >= 1 && step <= 10) {
         stepReached.get(step)?.add(tg);
         stepCompleted.get(step)?.add(tg);
       }
@@ -357,7 +357,7 @@ export function computeProductMetricsReport(input) {
   ).length;
 
   const stepDropoff = [];
-  for (let s = 1; s <= 9; s++) {
+  for (let s = 1; s <= 10; s++) {
     const reached = stepReached.get(s)?.size || 0;
     const completed = stepCompleted.get(s)?.size || 0;
     const dropped = Math.max(0, reached - completed);
@@ -566,7 +566,7 @@ export function formatMetricsReportAsCsv(report) {
     ['Активация', '4', 'Завершение онбординга (ответы сохранены)', `${report.block1Activation.m4OnboardingCompletedPct ?? '—'}%`, `${report.block1Activation.m4Count} чел.`],
     ['Активация', '5', 'Сдача диагностики А', `${report.block1Activation.m5DiagnosticASubmittedPct ?? '—'}%`, `${report.block1Activation.m5Count} чел.`],
     ['Активация', '6', 'Завершение диагностики А', `${report.block1Activation.m6DiagnosticACompletedPct ?? '—'}%`, `Готово: ${report.block1Activation.m6Count}, в ожидании: ${report.block1Activation.m6PendingCount}`],
-    ['Активация', '7', 'Отвал по шагам анкеты 1–9', report.block1Activation.m7OnboardingStepDropoff.map((s) => `Ш${s.step}:${s.dropoffPercent ?? '—'}%`).join('; '), 'Доля не завершивших шаг'],
+    ['Активация', '7', 'Отвал по шагам анкеты 1–10', report.block1Activation.m7OnboardingStepDropoff.map((s) => `Ш${s.step}:${s.dropoffPercent ?? '—'}%`).join('; '), 'Доля не завершивших шаг'],
     ['Активность и контент', '8', 'Последнее действие', `${report.block2ActivityContent.m8LastActions.length} участниц`, 'last_login_at и last_learning_action_at раздельно'],
     ['Активность и контент', '9', 'Начали смотреть урок', `${report.block2ActivityContent.m9StartedLessonRoutePct ?? '—'}%`, `Маршрут: ${report.block2ActivityContent.m9RouteStartersCount}, бонусы: ${report.block2ActivityContent.m9BonusStartersCount}`],
     ['Активность и контент', '10', 'Досматриваемость урока (уникальные сегменты)', `${report.block2ActivityContent.m10AvgWatchCompletionPct ?? '—'}%`, 'Без повторов и перемотки'],

@@ -14,6 +14,7 @@ import { getStatusLabel } from '../components/LessonDetailModal';
 import { SkillEmblem } from '../components/SkillEmblem';
 import { SkillRadar } from '../components/SkillRadar';
 import { UserAvatar } from '../components/UserAvatar';
+import type { LegalDocId } from '../data/legalDocs';
 import {
   DANCE_STATUS_OPTIONS,
   DIRECTIONS,
@@ -47,6 +48,7 @@ interface ProgressProfileScreenProps {
   onFinishCycle: () => void;
   onStartOnboarding?: () => void;
   onResetOnboardingPreview?: () => void;
+  onOpenLegalDoc?: (docId: LegalDocId) => void;
   onLogout: () => void;
 }
 
@@ -76,11 +78,38 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
   state,
   onOpenLesson,
   onStartOnboarding,
+  onOpenLegalDoc,
 }) => {
   const [openPanel, setOpenPanel] = useState<ProfilePanel | null>(null);
 
   const togglePanel = (panel: ProfilePanel) =>
     setOpenPanel((prev) => (prev === panel ? null : panel));
+
+  const legalDocsSection = onOpenLegalDoc ? (
+    <section className="rounded-[18px] border border-[#E8E3E5] bg-[#F5F2F3] px-4 py-3 text-[11.5px] text-[#8E8589]">
+      <p className="text-[10.5px] font-bold tracking-wide text-[#9A9195] uppercase">
+        Документы
+      </p>
+      <div className="mt-2 divide-y divide-[#E5DFE2]">
+        <button
+          type="button"
+          onClick={() => onOpenLegalDoc('offer')}
+          className="flex min-h-[38px] w-full items-center justify-between gap-2 text-left font-medium text-[#7B7276] transition-colors hover:text-[#3E393C]"
+        >
+          <span>Публичная оферта</span>
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#A8A0A4]" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onOpenLegalDoc('privacy')}
+          className="flex min-h-[38px] w-full items-center justify-between gap-2 text-left font-medium text-[#7B7276] transition-colors hover:text-[#3E393C]"
+        >
+          <span>Политика обработки персональных данных</span>
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#A8A0A4]" />
+        </button>
+      </div>
+    </section>
+  ) : null;
 
   const {
     user,
@@ -204,6 +233,8 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
             <ChevronRight className="h-4 w-4 shrink-0 text-[#6F686C]" />
           </a>
         </section>
+
+        {legalDocsSection}
       </div>
     );
   }
@@ -664,6 +695,8 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
           Управление автопродлением в GetCourse ↗
         </a>
       </section>
+
+      {legalDocsSection}
     </div>
   );
 };

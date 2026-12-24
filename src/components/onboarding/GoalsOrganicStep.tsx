@@ -69,8 +69,8 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
       />
       <OrganicStepHeader
         stepIndexLabel={stepIndexLabel}
-        stepNumber={4}
-        totalSteps={9}
+        stepNumber={5}
+        totalSteps={10}
         logoTone="dark"
         counterTone="dark"
         canCancel={canCancel}
@@ -99,7 +99,7 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
           </p>
         </div>
 
-        <div className="mt-3.5 grid grid-cols-2 gap-2.5 pb-2">
+        <div className="mt-3.5 grid grid-cols-2 auto-rows-fr gap-2.5 pb-2">
           {orderedGoals.map((goal) => {
             const isSelected = selectedGoalIds.includes(goal.id);
             const isPrimary = isSelected && primaryGoalId === goal.id && goal.isRoutable;
@@ -109,7 +109,7 @@ export const GoalsOrganicStep: React.FC<GoalsOrganicStepProps> = ({
             return (
               <div
                 key={goal.id}
-                className={`flex aspect-square min-h-[152px] flex-col justify-between rounded-[18px] border p-3.5 transition-colors ${
+                className={`flex h-full min-h-[104px] flex-col justify-between rounded-[18px] border p-3.5 transition-colors ${
                   isSelected
                     ? 'border-[#E91E78]/50 bg-[#FCD6E7] text-[#111111] shadow-club-card'
                     : isDisabled

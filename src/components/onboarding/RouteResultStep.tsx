@@ -43,8 +43,8 @@ export const RouteResultStep: React.FC<RouteResultStepProps> = ({
     <OrganicScreenShell tone="light">
       <OrganicStepHeader
         stepIndexLabel={stepIndexLabel}
-        stepNumber={8}
-        totalSteps={9}
+        stepNumber={9}
+        totalSteps={10}
         logoTone="dark"
         counterTone="dark"
         canCancel={canCancel}

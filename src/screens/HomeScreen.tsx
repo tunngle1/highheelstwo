@@ -3,7 +3,6 @@ import {
   ArrowRight,
   Calendar,
   ChevronRight,
-  ListChecks,
   Lock,
   MessageCircle,
   Play,
@@ -81,14 +80,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const weekProgressPercent = route
     ? Math.min(100, Math.max(12, Math.round((currentWeekNum / 4) * 100)))
     : 0;
-
-  const tasksSubtitle = !hasRoute
-    ? 'Практика и рост'
-    : revisionSub
-    ? 'Есть разбор куратора'
-    : pendingCount > 0
-    ? `На проверке: ${pendingCount}`
-    : `Зачтено: ${approvedCount}`;
 
   /* ---------- Следующий шаг (после анкеты) ---------- */
   let stepLabel = 'План недели';
@@ -183,33 +174,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const clubSections: {
     title: string;
     subtitle: string;
-    icon: typeof Play;
+    icon: typeof MessageCircle;
     iconBg: string;
     fillIcon: boolean;
     badge?: { text: string; variant: StickerVariant };
     onClick: () => void;
   }[] = [
-    {
-      title: 'Уроки',
-      subtitle: 'Техника, хореография',
-      icon: Play,
-      iconBg: 'bg-[#FCD6E7] text-[#E91E78]',
-      fillIcon: true,
-      badge: { text: 'NEW', variant: 'lime' },
-      onClick: () => onNavigate('lessons'),
-    },
-    {
-      title: 'Задания',
-      subtitle: tasksSubtitle,
-      icon: ListChecks,
-      iconBg: 'bg-[#E91E78] text-white',
-      fillIcon: false,
-      badge:
-        revisionSub || pendingCount > 0
-          ? { text: revisionSub ? 'РАЗБОР' : `${pendingCount}`, variant: 'pink' }
-          : undefined,
-      onClick: () => onNavigate('route'),
-    },
     {
       title: 'Куратор',
       subtitle: 'Чат в Telegram',
@@ -227,12 +197,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       },
     },
     {
-      title: 'Комьюнити',
-      subtitle: 'Чат, события, записи',
+      title: 'Канал клуба',
+      subtitle: 'Комьюнити в Telegram',
       icon: Users,
       iconBg: 'bg-[#DDF868] text-[#111111]',
       fillIcon: false,
-      onClick: () => onNavigate('club'),
+      onClick: () => {
+        const url = user.communityChatLink || 'https://t.me/highheelsclub_cohort1';
+        const tgOpen = window.Telegram?.WebApp?.openLink;
+        if (typeof tgOpen === 'function') {
+          tgOpen(url);
+        } else {
+          window.open(url, '_blank', 'noopener,noreferrer');
+        }
+      },
     },
   ];
 
