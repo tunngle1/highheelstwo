@@ -1,11 +1,7 @@
 import fs from 'node:fs/promises';
-import path from 'node:path';
+import { resolveDataFilePath, writeJsonAtomic } from './_atomicFile.mjs';
 
-const DEFAULT_METRICS_PATH = process.env.HHC_DATA_DIR
-  ? path.resolve(process.env.HHC_DATA_DIR, 'metrics.json')
-  : process.env.VERCEL
-    ? path.resolve('/tmp', 'high-heels-club-data', 'metrics.json')
-    : path.resolve(process.cwd(), 'data', 'metrics.json');
+const METRICS_FILENAME = 'metrics.json';
 
 /** @returns {import('./_metricsStore.d.ts').MetricsStoreData} */
 export function createEmptyMetricsStore() {
@@ -621,7 +617,7 @@ export async function loadMetricsStore() {
   }
 
   try {
-    const raw = await fs.readFile(DEFAULT_METRICS_PATH, 'utf8');
+    const raw = await fs.readFile(resolveDataFilePath(METRICS_FILENAME), 'utf8');
     const parsed = JSON.parse(raw);
     return {
       events: Array.isArray(parsed?.events) ? parsed.events : [],
@@ -647,6 +643,5 @@ export async function saveMetricsStore(store) {
     return;
   }
 
-  await fs.mkdir(path.dirname(DEFAULT_METRICS_PATH), { recursive: true });
-  await fs.writeFile(DEFAULT_METRICS_PATH, JSON.stringify(store, null, 2), 'utf8');
+  await writeJsonAtomic(resolveDataFilePath(METRICS_FILENAME), store);
 }

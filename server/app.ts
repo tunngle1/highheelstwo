@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import express from 'express';
+import express, { type Request, type Response } from 'express';
 import {
   buildDancerLevelAssessment,
   DANCER_LEVELS,
@@ -14,50 +14,52 @@ import type {
   LevelChangeHistoryEntry,
   LevelChangeSource,
 } from '../src/types/club.ts';
-import { createGetCourseDeal, isGetCourseApiConfigured } from '../api/_getcourseApi.mjs';
-import {
-  fetchKinescopeVideoInfo,
-  initKinescopeTusUpload,
-} from '../api/_kinescopeSubmissions.mjs';
-import {
-  addSubmissionRecord,
-  listSubmissions,
-  loadSubmissionsStore,
-  notifyCuratorTelegram,
-  saveSubmissionsStore,
-  updateSubmissionRecord,
-} from '../api/_submissionsStore.mjs';
 import adminHandler from '../api/admin.ts';
-import { loadAdminStore } from '../api/_adminStore.mjs';
-import type { AdminStoreData } from '../api/_adminStore.d.ts';
-import { loadMetricsStore, saveMetricsStore } from '../api/_metricsStore.mjs';
+import getcourseCheckoutHandler from '../api/getcourse-checkout.ts';
+import getcourseWebhookHandler from '../api/getcourse-webhook.ts';
+import kinescopeUploadHandler from '../api/kinescope-upload.ts';
 import metricsHandler from '../api/metrics.ts';
-import {
-  applyGetCourseEvent,
-  buildGetCourseCheckoutUrl,
-  claimRecordForTelegram,
-  computeCohortAccess,
-  findSubscriptionByTelegramId,
-  formatRuDateLabel,
-  loadSubscriptionStore,
-  normalizeTelegramId,
-  registerPendingCheckout,
-  resolveEffectiveStatus,
-  saveSubscriptionStore,
-  verifyTelegramInitData,
-} from '../api/_subscriptionStore.mjs';
+import playbackHandler from '../api/playback.ts';
+import submissionsHandler from '../api/submissions.ts';
+import subscriptionHandler from '../api/subscription.ts';
 
-const SESSION_SECRET =
-  process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16
-    ? process.env.SESSION_SECRET
-    : crypto.randomBytes(32).toString('hex');
+let ephemeralSessionSecret: string | null = null;
+function getSessionSecret(): string {
+  const configured = process.env.SESSION_SECRET?.trim();
+  if (configured && configured.length >= 16) return configured;
+  if (!ephemeralSessionSecret) {
+    ephemeralSessionSecret = crypto.randomBytes(32).toString('hex');
+  }
+  return ephemeralSessionSecret;
+}
 
-const DATA_DIR = process.env.HHC_DATA_DIR
-  ? path.resolve(process.env.HHC_DATA_DIR)
-  : process.env.VERCEL
-    ? path.resolve('/tmp', 'high-heels-club-data')
-    : path.resolve(process.cwd(), 'data');
-const DB_FILE = path.resolve(DATA_DIR, 'club_assessments.json');
+function getDataDir(): string {
+  if (process.env.HHC_DATA_DIR?.trim()) {
+    return path.resolve(process.env.HHC_DATA_DIR.trim());
+  }
+  if (process.env.VERCEL) {
+    return path.resolve('/tmp', 'high-heels-club-data');
+  }
+  return path.resolve(process.cwd(), 'data');
+}
+
+function getDbFilePath(): string {
+  return path.resolve(getDataDir(), 'club_assessments.json');
+}
+
+function resolveStorageKind(): 'supabase' | 'upstash' | 'ephemeral-tmp' | 'local-file' {
+  if (process.env.SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+    return 'supabase';
+  }
+  if (
+    process.env.UPSTASH_REDIS_REST_URL?.trim() &&
+    process.env.UPSTASH_REDIS_REST_TOKEN?.trim()
+  ) {
+    return 'upstash';
+  }
+  if (process.env.VERCEL) return 'ephemeral-tmp';
+  return 'local-file';
+}
 
 interface MemberDbRecord {
   telegramId: string;
@@ -69,105 +71,6 @@ interface MemberDbRecord {
 interface ClubDatabase {
   curatorPasscodeHash?: string;
   members: Record<string, MemberDbRecord>;
-}
-
-interface KinescopePlaybackPayload {
-  hasVideo: boolean;
-  provider: 'kinescope' | null;
-  source?: 'kinescope_api' | 'fallback_embed';
-  videoId?: string;
-  embedUrl?: string;
-  title?: string;
-  status?: string;
-  durationSeconds?: number;
-  posterUrl?: string;
-}
-
-const DEFAULT_TEST_KINESCOPE_VIDEO = {
-  videoId: '6c188475-761a-48e4-85b4-924de7663986',
-  fallbackEmbedUrl: 'https://kinescope.io/embed/emc6FXqCmf4iy3gay2Uumw',
-  fallbackTitle: '2190',
-  fallbackDuration: 54.48,
-};
-
-const LESSON_KINESCOPE_MAP: Record<string, typeof DEFAULT_TEST_KINESCOPE_VIDEO> = {
-  'tech-1': DEFAULT_TEST_KINESCOPE_VIDEO,
-};
-
-const kinescopeVideoCache = new Map<
-  string,
-  { expiresAt: number; payload: KinescopePlaybackPayload }
->();
-
-async function resolveKinescopeVideo(
-  mapping: typeof DEFAULT_TEST_KINESCOPE_VIDEO
-): Promise<KinescopePlaybackPayload> {
-  const cached = kinescopeVideoCache.get(mapping.videoId);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.payload;
-  }
-
-  const token = process.env.KINESCOPE_API_TOKEN?.trim();
-  if (token) {
-    try {
-      const response = await fetch(
-        `https://api.kinescope.io/v1/videos/${encodeURIComponent(mapping.videoId)}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-
-      if (response.ok) {
-        const body = (await response.json()) as {
-          data?: {
-            id?: string;
-            title?: string;
-            status?: string;
-            duration?: number;
-            embed_link?: string;
-            poster?: { original?: string };
-          };
-        };
-        const data = body?.data;
-        if (data) {
-          const status = data.status || 'done';
-          const payload: KinescopePlaybackPayload = {
-            hasVideo: true,
-            provider: 'kinescope',
-            source: 'kinescope_api',
-            videoId: data.id || mapping.videoId,
-            embedUrl: data.embed_link || mapping.fallbackEmbedUrl,
-            title: data.title || mapping.fallbackTitle,
-            status,
-            durationSeconds:
-              typeof data.duration === 'number' ? data.duration : mapping.fallbackDuration,
-            posterUrl: data.poster?.original || undefined,
-          };
-          const ttlMs = status === 'processing' ? 10_000 : 60_000;
-          kinescopeVideoCache.set(mapping.videoId, {
-            expiresAt: Date.now() + ttlMs,
-            payload,
-          });
-          return payload;
-        }
-      }
-    } catch {
-      // Fall back to embed metadata below without exposing any token details.
-    }
-  }
-
-  return {
-    hasVideo: true,
-    provider: 'kinescope',
-    source: 'fallback_embed',
-    videoId: mapping.videoId,
-    embedUrl: mapping.fallbackEmbedUrl,
-    title: mapping.fallbackTitle,
-    status: 'done',
-    durationSeconds: mapping.fallbackDuration,
-  };
 }
 
 const DEFAULT_DEMO_ASSESSMENT: DancerLevelAssessment = {
@@ -185,8 +88,9 @@ const DEFAULT_DEMO_ASSESSMENT: DancerLevelAssessment = {
 };
 
 function readDb(): ClubDatabase {
+  const dbFile = getDbFilePath();
   try {
-    if (!fs.existsSync(DB_FILE)) {
+    if (!fs.existsSync(dbFile)) {
       const initial: ClubDatabase = {
         members: {
           tg_8492014: {
@@ -200,7 +104,7 @@ function readDb(): ClubDatabase {
       writeDb(initial);
       return initial;
     }
-    const raw = fs.readFileSync(DB_FILE, 'utf8');
+    const raw = fs.readFileSync(dbFile, 'utf8');
     const parsed = JSON.parse(raw) as ClubDatabase;
     return {
       curatorPasscodeHash: parsed.curatorPasscodeHash,
@@ -212,10 +116,12 @@ function readDb(): ClubDatabase {
 }
 
 function writeDb(db: ClubDatabase): void {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const tempPath = `${DB_FILE}.tmp`;
+  const dataDir = getDataDir();
+  const dbFile = getDbFilePath();
+  fs.mkdirSync(dataDir, { recursive: true });
+  const tempPath = `${dbFile}.${process.pid}.${Date.now()}.${crypto.randomBytes(4).toString('hex')}.tmp`;
   fs.writeFileSync(tempPath, JSON.stringify(db, null, 2), 'utf8');
-  fs.renameSync(tempPath, DB_FILE);
+  fs.renameSync(tempPath, dbFile);
 }
 
 interface SessionPayload {
@@ -228,7 +134,7 @@ interface SessionPayload {
 function signSessionToken(payload: SessionPayload): string {
   const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url');
   const sig = crypto
-    .createHmac('sha256', SESSION_SECRET)
+    .createHmac('sha256', getSessionSecret())
     .update(encoded)
     .digest('base64url');
   return `${encoded}.${sig}`;
@@ -241,7 +147,7 @@ function verifySessionToken(authHeader: string | undefined): SessionPayload | nu
   if (parts.length !== 2) return null;
   const [encoded, sig] = parts;
   const expected = crypto
-    .createHmac('sha256', SESSION_SECRET)
+    .createHmac('sha256', getSessionSecret())
     .update(encoded)
     .digest('base64url');
   const sigBuf = Buffer.from(sig);
@@ -291,17 +197,34 @@ const VALID_SOURCES: ReadonlySet<LevelChangeSource> = new Set([
   'admin_manual',
 ]);
 
-export function createApiApp(): express.Express {
+function wrapAsyncHandler(
+  handler: (req: never, res: never) => unknown | Promise<unknown>
+): (req: Request, res: Response) => void {
+  return (req, res) => {
+    Promise.resolve(handler(req as never, res as never)).catch(() => {
+      if (!res.headersSent) {
+        res.status(500).json({ ok: false, error: 'Internal server error' });
+      }
+    });
+  };
+}
+
+export function createApiApp(options?: { mountRootAlias?: boolean }): express.Express {
+  const mountRootAlias = options?.mountRootAlias ?? false;
   const app = express();
   const api = express.Router();
 
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '128kb' }));
+  app.use(express.urlencoded({ extended: true, limit: '128kb' }));
 
   api.get('/health', (_req, res) => {
     res.json({
       ok: true,
       service: 'high-heels-club',
-      storage: process.env.VERCEL ? 'ephemeral-tmp' : 'local-file',
+      storage: resolveStorageKind(),
+      uptimeSec: Math.floor(process.uptime()),
+      timestampIso: new Date().toISOString(),
     });
   });
 
@@ -684,521 +607,38 @@ export function createApiApp(): express.Express {
     }
   });
 
-  api.get('/playback', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    const lessonId = String(req.query.lessonId || '').trim();
-    const isFirstSlot = req.query.slot === 'first';
-    let mapping =
-      LESSON_KINESCOPE_MAP[lessonId] ??
-      (isFirstSlot ? DEFAULT_TEST_KINESCOPE_VIDEO : undefined);
-
-    try {
-      const adminStore: AdminStoreData = await loadAdminStore();
-      const adminLesson = adminStore.lessons.find((l) => l.id === lessonId);
-      if (adminLesson) {
-        const rawId = (adminLesson.kinescopeVideoId || '').trim();
-        const rawEmbed = (adminLesson.kinescopeEmbedUrl || '').trim();
-        const isDirectUrl = rawId.startsWith('http://') || rawId.startsWith('https://');
-        const resolvedEmbed = rawEmbed || (isDirectUrl ? rawId : '');
-        const resolvedVideoId = !isDirectUrl && rawId ? rawId : mapping?.videoId || '';
-        if (resolvedVideoId || resolvedEmbed) {
-          mapping = {
-            videoId: resolvedVideoId || `embed_${lessonId}`,
-            fallbackEmbedUrl:
-              resolvedEmbed || `https://kinescope.io/embed/${encodeURIComponent(resolvedVideoId)}`,
-            fallbackTitle: adminLesson.title || 'Урок High Heels Club',
-            fallbackDuration: (adminLesson.durationMinutes || 8) * 60,
-          };
-        }
+  // Единые обработчики из api/*.ts (общие для Timeweb Express и Vercel Serverless)
+  api.all('/playback', wrapAsyncHandler(playbackHandler));
+  api.get('/lessons/:lessonId/playback', (req, res) => {
+    const proxyReq = {
+      query: {
+        ...(req.query as Record<string, string | string[] | undefined>),
+        lessonId: req.params.lessonId,
+      },
+    };
+    Promise.resolve(playbackHandler(proxyReq, res as never)).catch(() => {
+      if (!res.headersSent) {
+        res.status(500).json({ ok: false, error: 'Internal server error' });
       }
-    } catch {
-      // Fallback safely
-    }
-
-    if (!mapping) {
-      res.json({ hasVideo: false, provider: null } satisfies KinescopePlaybackPayload);
-      return;
-    }
-
-    const payload = await resolveKinescopeVideo(mapping);
-    res.json(payload);
-  });
-
-  api.get('/lessons/:lessonId/playback', async (req, res) => {
-    const lessonId = String(req.params.lessonId || '').trim();
-    const isFirstSlot = req.query.slot === 'first';
-    const mapping =
-      LESSON_KINESCOPE_MAP[lessonId] ??
-      (isFirstSlot ? DEFAULT_TEST_KINESCOPE_VIDEO : undefined);
-
-    if (!mapping) {
-      res.json({ hasVideo: false, provider: null } satisfies KinescopePlaybackPayload);
-      return;
-    }
-
-    const payload = await resolveKinescopeVideo(mapping);
-    res.json(payload);
-  });
-
-  api.all('/getcourse-webhook', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    if (req.method !== 'GET' && req.method !== 'POST') {
-      res.status(405).json({ ok: false, error: 'Method not allowed' });
-      return;
-    }
-    const configuredSecret = process.env.GETCOURSE_WEBHOOK_SECRET?.trim();
-    if (!configuredSecret) {
-      res.status(503).json({ ok: false, error: 'GETCOURSE_WEBHOOK_SECRET не настроен на сервере.' });
-      return;
-    }
-    const bodyObj =
-      typeof req.body === 'object' && req.body !== null
-        ? (req.body as Record<string, unknown>)
-        : {};
-    const queryObj = req.query as Record<string, unknown>;
-    const providedSecret = String(
-      req.headers['x-webhook-secret'] ?? queryObj.secret ?? bodyObj.secret ?? ''
-    ).trim();
-    const bufA = Buffer.from(providedSecret, 'utf8');
-    const bufB = Buffer.from(configuredSecret, 'utf8');
-    if (bufA.length === 0 || bufA.length !== bufB.length || !crypto.timingSafeEqual(bufA, bufB)) {
-      res.status(401).json({ ok: false, error: 'Неверный секретный токен вебхука.' });
-      return;
-    }
-    const store = await loadSubscriptionStore();
-    const { store: nextStore, record, duplicate } = applyGetCourseEvent(store, { ...queryObj, ...bodyObj });
-    if (!duplicate) {
-      await saveSubscriptionStore(nextStore, record);
-      if (record.telegramId && (record.lastEvent === 'subscribed' || record.lastEvent === 'renewed')) {
-        try {
-          const mStore = await loadMetricsStore();
-          mStore.events.unshift({
-            id: `pay_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-            eventType: 'payment_recorded',
-            telegramId: record.telegramId,
-            timestampIso: new Date().toISOString(),
-            payload: { event: record.lastEvent, orderId: record.orderId ?? null },
-          });
-          mStore.events = mStore.events.slice(0, 5000);
-          await saveMetricsStore(mStore);
-        } catch {
-          // Non-fatal telemetry write
-        }
-      }
-    }
-    res.json({
-      ok: true,
-      duplicate,
-      event: record.lastEvent,
-      status: record.status,
-      telegramId: record.telegramId ?? null,
-      gcUserId: record.gcUserId ?? null,
-      email: record.email ?? null,
-      paidPeriodStartIso: record.paidPeriodStartIso ?? null,
-      paidUntilIso: record.paidUntilIso ?? null,
-      accessUntilIso: record.accessUntilIso ?? null,
-      nextBillingIso: record.nextBillingIso ?? null,
-      autoRenewStatus: record.autoRenewStatus ?? 'unknown',
-      linked: Boolean(record.telegramId),
     });
   });
 
-  api.all('/subscription', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim() || '';
-    const enforced = process.env.ENFORCE_SUBSCRIPTION_GATE === 'true';
-    const initData = String(req.headers['x-telegram-init-data'] ?? '').trim();
-    let telegramId = normalizeTelegramId(
-      req.query.telegramId ??
-        (typeof req.body === 'object' && req.body !== null
-          ? (req.body as Record<string, unknown>).telegramId
-          : '')
-    );
-    let startParam = String(req.query.startParam ?? '').trim();
-    let verified = false;
+  api.all('/getcourse-webhook', wrapAsyncHandler(getcourseWebhookHandler));
+  api.all('/subscription', wrapAsyncHandler(subscriptionHandler));
+  api.all('/getcourse-checkout', wrapAsyncHandler(getcourseCheckoutHandler));
+  api.all('/kinescope-upload', wrapAsyncHandler(kinescopeUploadHandler));
+  api.all('/submissions', wrapAsyncHandler(submissionsHandler));
+  api.all('/admin', wrapAsyncHandler(adminHandler));
+  api.all('/metrics', wrapAsyncHandler(metricsHandler));
 
-    if (botToken && initData) {
-      const check = verifyTelegramInitData(initData, botToken);
-      if (!check.valid) {
-        res.status(401).json({ error: 'Не пройдена проверка подписи Telegram initData.' });
-        return;
-      }
-      verified = true;
-      if (check.telegramId) telegramId = check.telegramId;
-      if (check.startParam) startParam = check.startParam;
-    } else if (enforced && botToken) {
-      res.status(401).json({ error: 'Откройте Mini App из Telegram для проверки подписки.' });
-      return;
-    }
-
-    let store = await loadSubscriptionStore();
-    const cohort = computeCohortAccess();
-    const checkoutUrl = buildGetCourseCheckoutUrl(
-      process.env.GETCOURSE_CHECKOUT_URL?.trim(),
-      telegramId
-    );
-    const supportUrl =
-      process.env.CLUB_SUPPORT_URL?.trim() || 'https://t.me/highheelsclub_support';
-
-    if (req.method === 'POST') {
-      const bodyObj =
-        typeof req.body === 'object' && req.body !== null
-          ? (req.body as Record<string, unknown>)
-          : {};
-      const action = String(bodyObj.action || 'claim_by_email').trim();
-      const claimed = claimRecordForTelegram(store, {
-        telegramId,
-        email: action === 'claim_by_email' ? String(bodyObj.email || '') : undefined,
-        claimCode: action === 'claim_by_code' ? String(bodyObj.code || '') : undefined,
-      });
-      if (!claimed.claimed || !claimed.record) {
-        res.status(404).json({
-          error:
-            claimed.reason === 'already_bound_to_other_user'
-              ? 'Эта покупка уже привязана к другому Telegram-аккаунту.'
-              : 'Оплата с этим email не найдена.',
-        });
-        return;
-      }
-      await saveSubscriptionStore(claimed.store, claimed.record);
-      const effectiveStatus = resolveEffectiveStatus(claimed.record);
-      res.json({
-        enforced,
-        verified,
-        subscriptionStatus: !enforced && effectiveStatus === 'none' ? 'active' : effectiveStatus,
-        paidUntilIso: claimed.record.paidUntilIso ?? null,
-        paidUntilLabel: claimed.record.paidUntilIso
-          ? formatRuDateLabel(claimed.record.paidUntilIso)
-          : '11 февраля 2027',
-        graceUntilIso: claimed.record.graceUntilIso ?? null,
-        graceUntilLabel: claimed.record.graceUntilIso
-          ? formatRuDateLabel(claimed.record.graceUntilIso)
-          : null,
-        email: claimed.record.email ?? null,
-        gcUserId: claimed.record.gcUserId ?? null,
-        checkoutUrl,
-        apiCheckoutEnabled: isGetCourseApiConfigured(),
-        supportUrl,
-        ...cohort,
-      });
-      return;
-    }
-
-    if (telegramId && startParam && startParam.startsWith('gc_')) {
-      const claimed = claimRecordForTelegram(store, { telegramId, claimCode: startParam });
-      if (claimed.claimed && claimed.record) {
-        store = claimed.store;
-        await saveSubscriptionStore(store, claimed.record);
-      }
-    }
-    const record = telegramId ? findSubscriptionByTelegramId(store, telegramId) : null;
-    const effectiveStatus = record ? resolveEffectiveStatus(record) : 'none';
-    const exposedStatus = !enforced && effectiveStatus === 'none' ? 'active' : effectiveStatus;
-    const accessUntilIso =
-      record?.accessUntilIso ?? record?.paidUntilIso ?? (enforced ? null : cohort.accessUntilIso);
-    const paidUntilIso = record?.paidUntilIso ?? (enforced ? null : cohort.paidPeriodEndIso);
-    const paidPeriodStartIso = record?.paidPeriodStartIso ?? cohort.paidPeriodStartIso;
-    const nextBillingIso = record?.nextBillingIso ?? (enforced ? null : cohort.nextBillingIso);
-    res.json({
-      ...cohort,
-      enforced,
-      verified,
-      subscriptionStatus: exposedStatus,
-      paidPeriodStartIso,
-      paidUntilIso,
-      paidUntilLabel:
-        exposedStatus === 'expired'
-          ? paidUntilIso
-            ? `Истекла ${formatRuDateLabel(paidUntilIso)}`
-            : 'Подписка не активна'
-          : accessUntilIso
-            ? formatRuDateLabel(accessUntilIso)
-            : !enforced
-              ? '1 марта 2027'
-              : 'Доступ ограничен',
-      accessUntilIso,
-      accessUntilLabel: accessUntilIso ? formatRuDateLabel(accessUntilIso) : null,
-      nextBillingIso,
-      nextBillingLabel: nextBillingIso ? formatRuDateLabel(nextBillingIso) : null,
-      autoRenewStatus: record?.autoRenewStatus ?? 'unknown',
-      manualAccessOverride: record?.manualAccessOverride ?? null,
-      graceUntilIso: record?.graceUntilIso ?? null,
-      graceUntilLabel: record?.graceUntilIso ? formatRuDateLabel(record.graceUntilIso) : null,
-      email: record?.email ?? null,
-      gcUserId: record?.gcUserId ?? null,
-      checkoutUrl,
-      apiCheckoutEnabled: isGetCourseApiConfigured(),
-      supportUrl,
-    });
-  });
-
-  api.post('/getcourse-checkout', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim() || '';
-    const enforced = process.env.ENFORCE_SUBSCRIPTION_GATE === 'true';
-    const initData = String(req.headers['x-telegram-init-data'] ?? '').trim();
-    const bodyObj =
-      typeof req.body === 'object' && req.body !== null
-        ? (req.body as Record<string, unknown>)
-        : {};
-
-    let telegramId = normalizeTelegramId(bodyObj.telegramId);
-    let firstName = typeof bodyObj.firstName === 'string' ? bodyObj.firstName.trim() : '';
-    let lastName = typeof bodyObj.lastName === 'string' ? bodyObj.lastName.trim() : '';
-
-    if (botToken && initData) {
-      const check = verifyTelegramInitData(initData, botToken);
-      if (!check.valid) {
-        res
-          .status(401)
-          .json({ ok: false, error: 'Не пройдена проверка подписи Telegram initData.' });
-        return;
-      }
-      if (check.telegramId) telegramId = check.telegramId;
-      if (!firstName && check.user?.first_name) firstName = String(check.user.first_name).trim();
-      if (!lastName && check.user?.last_name) lastName = String(check.user.last_name).trim();
-    } else if (enforced && botToken) {
-      res
-        .status(401)
-        .json({ ok: false, error: 'Откройте Mini App из Telegram для создания заказа.' });
-      return;
-    }
-
-    const email = typeof bodyObj.email === 'string' ? bodyObj.email.trim() : '';
-    const phone = typeof bodyObj.phone === 'string' ? bodyObj.phone.trim() : '';
-
-    const result = await createGetCourseDeal({
-      email,
-      phone,
-      firstName,
-      lastName,
-      telegramId,
-    });
-
-    if (!result.ok) {
-      res.status(result.statusCode || 400).json({
-        ok: false,
-        error: result.error || 'Не удалось создать заказ в GetCourse.',
-      });
-      return;
-    }
-
-    try {
-      const store = await loadSubscriptionStore();
-      const { store: nextStore, record } = registerPendingCheckout(store, {
-        telegramId,
-        email,
-        gcUserId: result.gcUserId,
-        orderId: result.dealNumber || result.dealId,
-        name: [firstName, lastName].filter(Boolean).join(' '),
-      });
-      await saveSubscriptionStore(nextStore, record);
-    } catch {
-      // Non-fatal storage error
-    }
-
-    res.json({
-      ok: true,
-      paymentLink: result.paymentLink,
-      dealId: result.dealId,
-      dealNumber: result.dealNumber,
-      gcUserId: result.gcUserId,
-    });
-  });
-
-  api.get('/kinescope-upload', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    const videoId = String(req.query.videoId ?? '').trim();
-    const info = await fetchKinescopeVideoInfo({ videoId });
-    res.status(info.statusCode || (info.ok ? 200 : 400)).json(info);
-  });
-
-  api.post('/kinescope-upload', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    const bodyObj =
-      typeof req.body === 'object' && req.body !== null
-        ? (req.body as Record<string, unknown>)
-        : {};
-    const init = await initKinescopeTusUpload({
-      filename: typeof bodyObj.filename === 'string' ? bodyObj.filename : '',
-      filesize: Number(bodyObj.filesize ?? 0),
-      title: typeof bodyObj.title === 'string' ? bodyObj.title : '',
-      description: typeof bodyObj.description === 'string' ? bodyObj.description : '',
-    });
-    res.status(init.statusCode || (init.ok ? 200 : 400)).json(init);
-  });
-
-  api.get('/submissions', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    try {
-      const store = await loadSubmissionsStore();
-      const scope = String(req.query.scope ?? '') === 'curator' ? 'curator' : 'member';
-      const telegramId = normalizeTelegramId(req.query.telegramId ?? '');
-      const submissions = listSubmissions(store, { scope, telegramId });
-      res.json({ ok: true, submissions });
-    } catch (err) {
-      res.status(500).json({
-        ok: false,
-        error: err instanceof Error ? err.message : 'Ошибка загрузки очереди работ.',
-      });
-    }
-  });
-
-  api.post('/submissions', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    try {
-      const store = await loadSubmissionsStore();
-      const bodyObj =
-        typeof req.body === 'object' && req.body !== null
-          ? (req.body as Record<string, unknown>)
-          : {};
-      const { store: nextStore, submission } = addSubmissionRecord(store, {
-        id: typeof bodyObj.id === 'string' ? bodyObj.id : undefined,
-        memberTelegramId:
-          normalizeTelegramId(bodyObj.memberTelegramId) || 'tg_member',
-        memberName: typeof bodyObj.memberName === 'string' ? bodyObj.memberName : 'Участница',
-        memberUsername:
-          typeof bodyObj.memberUsername === 'string' ? bodyObj.memberUsername : undefined,
-        type:
-          bodyObj.type === 'diagnostic' ||
-          bodyObj.type === 'checkpoint' ||
-          bodyObj.type === 'point_b'
-            ? bodyObj.type
-            : 'practice',
-        disciplineId:
-          typeof bodyObj.disciplineId === 'string' ? bodyObj.disciplineId : undefined,
-        lessonId: typeof bodyObj.lessonId === 'string' ? bodyObj.lessonId : undefined,
-        weekNumber: typeof bodyObj.weekNumber === 'number' ? bodyObj.weekNumber : undefined,
-        submittedAt: typeof bodyObj.submittedAt === 'string' ? bodyObj.submittedAt : undefined,
-        videoTitle:
-          typeof bodyObj.videoTitle === 'string' ? bodyObj.videoTitle : 'Видео на проверку',
-        videoSourceType:
-          bodyObj.videoSourceType === 'link' || bodyObj.videoSourceType === 'demo'
-            ? bodyObj.videoSourceType
-            : 'file',
-        videoUrl: typeof bodyObj.videoUrl === 'string' ? bodyObj.videoUrl : undefined,
-        kinescopeVideoId:
-          typeof bodyObj.kinescopeVideoId === 'string' ? bodyObj.kinescopeVideoId : undefined,
-        kinescopeEmbedUrl:
-          typeof bodyObj.kinescopeEmbedUrl === 'string' ? bodyObj.kinescopeEmbedUrl : undefined,
-        kinescopePlayUrl:
-          typeof bodyObj.kinescopePlayUrl === 'string' ? bodyObj.kinescopePlayUrl : undefined,
-        kinescopeStatus:
-          typeof bodyObj.kinescopeStatus === 'string' ? bodyObj.kinescopeStatus : undefined,
-        posterUrl: typeof bodyObj.posterUrl === 'string' ? bodyObj.posterUrl : undefined,
-        durationLabel:
-          typeof bodyObj.durationLabel === 'string' ? bodyObj.durationLabel : '00:45',
-        memberComment:
-          typeof bodyObj.memberComment === 'string' ? bodyObj.memberComment : '',
-      });
-      await saveSubmissionsStore(nextStore, submission);
-      void notifyCuratorTelegram(submission);
-      res.json({ ok: true, submission });
-    } catch (err) {
-      res.status(500).json({
-        ok: false,
-        error: err instanceof Error ? err.message : 'Ошибка сохранения работы.',
-      });
-    }
-  });
-
-  api.patch('/submissions', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    try {
-      const store = await loadSubmissionsStore();
-      const bodyObj =
-        typeof req.body === 'object' && req.body !== null
-          ? (req.body as Record<string, unknown>)
-          : {};
-      const submissionId =
-        typeof bodyObj.submissionId === 'string' ? bodyObj.submissionId.trim() : '';
-      const action =
-        bodyObj.action === 'start_review' ||
-        bodyObj.action === 'refresh_video' ||
-        bodyObj.action === 'review'
-          ? bodyObj.action
-          : 'review';
-
-      if (!submissionId) {
-        res.status(400).json({ ok: false, error: 'Не указан submissionId.' });
-        return;
-      }
-
-      let videoMeta:
-        | { embedUrl?: string; playUrl?: string; status?: string; posterUrl?: string }
-        | undefined;
-      if (action === 'refresh_video') {
-        const existing = store.submissions.find((s) => s.id === submissionId);
-        const videoId =
-          (typeof bodyObj.videoId === 'string' && bodyObj.videoId.trim()) ||
-          existing?.kinescopeVideoId ||
-          '';
-        if (!videoId) {
-          res.status(400).json({ ok: false, error: 'У работы нет videoId в Kinescope.' });
-          return;
-        }
-        const info = await fetchKinescopeVideoInfo({ videoId });
-        if (!info.ok) {
-          res.status(info.statusCode || 502).json({ ok: false, error: info.error });
-          return;
-        }
-        videoMeta = {
-          embedUrl: info.embedUrl,
-          playUrl: info.playUrl,
-          status: info.status,
-          posterUrl: info.posterUrl,
-        };
-      }
-
-      const updated = updateSubmissionRecord(store, {
-        submissionId,
-        action,
-        curatorName: typeof bodyObj.curatorName === 'string' ? bodyObj.curatorName : undefined,
-        decision:
-          bodyObj.decision === 'approved' ||
-          bodyObj.decision === 'revision_needed' ||
-          bodyObj.decision === 'more_video_needed'
-            ? bodyObj.decision
-            : undefined,
-        feedback: typeof bodyObj.feedback === 'string' ? bodyObj.feedback : undefined,
-        structuredFeedback:
-          typeof bodyObj.structuredFeedback === 'object' && bodyObj.structuredFeedback !== null
-            ? (bodyObj.structuredFeedback as {
-                whatWorked: string;
-                whatToImprove: string;
-                nextStep: string;
-              })
-            : undefined,
-        timecodeNote:
-          typeof bodyObj.timecodeNote === 'string' ? bodyObj.timecodeNote : undefined,
-        videoMeta,
-      });
-
-      if (!updated.found || !updated.submission) {
-        res.status(404).json({ ok: false, error: 'Работа не найдена.' });
-        return;
-      }
-
-      await saveSubmissionsStore(updated.store, updated.submission);
-      res.json({ ok: true, submission: updated.submission });
-    } catch (err) {
-      res.status(500).json({
-        ok: false,
-        error: err instanceof Error ? err.message : 'Ошибка обновления работы.',
-      });
-    }
-  });
-
-  api.all('/admin', (req, res) => {
-    void adminHandler(req as never, res as never);
-  });
-
-  api.all('/metrics', (req, res) => {
-    void metricsHandler(req as never, res as never);
+  api.use((_req, res) => {
+    res.status(404).json({ ok: false, error: 'API endpoint not found.' });
   });
 
   app.use('/api', api);
-  app.use(api);
+  if (mountRootAlias) {
+    app.use(api);
+  }
 
   return app;
 }

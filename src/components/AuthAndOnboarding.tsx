@@ -496,15 +496,17 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
             </button>
           )}
 
-          <button
-            type="button"
-            disabled={checking || checkoutLoading}
-            onClick={() => onActivateSubscription('active')}
-            className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-[#E91E78]/45 bg-[#FCD6E7]/35 px-5 text-xs font-extrabold text-[#111111] uppercase transition-colors hover:bg-[#FCD6E7]/60 disabled:opacity-50"
-          >
-            <span>Тест: оплата прошла</span>
-            <ArrowRight className="h-3.5 w-3.5 text-[#E91E78]" />
-          </button>
+          {!user.subscriptionEnforced && (
+            <button
+              type="button"
+              disabled={checking || checkoutLoading}
+              onClick={() => onActivateSubscription('active')}
+              className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-[#E91E78]/45 bg-[#FCD6E7]/35 px-5 text-xs font-extrabold text-[#111111] uppercase transition-colors hover:bg-[#FCD6E7]/60 disabled:opacity-50"
+            >
+              <span>Тест: оплата прошла</span>
+              <ArrowRight className="h-3.5 w-3.5 text-[#E91E78]" />
+            </button>
+          )}
 
           {!showEmailForm && onClaimByEmail && (
             <button

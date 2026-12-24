@@ -1,0 +1,17 @@
+services:
+  high-heels-club:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: high-heels-club
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HHC_DATA_DIR: /app/data
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./data:/app/data

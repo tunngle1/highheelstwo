@@ -1,12 +1,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
-import path from 'node:path';
+import { resolveDataFilePath, writeJsonAtomic } from './_atomicFile.mjs';
 
-const DEFAULT_SUBSCRIPTIONS_PATH = process.env.HHC_DATA_DIR
-  ? path.resolve(process.env.HHC_DATA_DIR, 'subscriptions.json')
-  : process.env.VERCEL
-    ? path.resolve('/tmp', 'high-heels-club-data', 'subscriptions.json')
-    : path.resolve(process.cwd(), 'data', 'subscriptions.json');
+const SUBSCRIPTIONS_FILENAME = 'subscriptions.json';
 
 const MONTHS_RU_GENITIVE = [
   'января',
@@ -845,7 +841,7 @@ export async function loadSubscriptionStore() {
   }
 
   try {
-    const raw = await fs.readFile(DEFAULT_SUBSCRIPTIONS_PATH, 'utf8');
+    const raw = await fs.readFile(resolveDataFilePath(SUBSCRIPTIONS_FILENAME), 'utf8');
     const parsed = JSON.parse(raw);
     return {
       records: Array.isArray(parsed?.records) ? parsed.records : [],
@@ -894,6 +890,5 @@ export async function saveSubscriptionStore(store, changedRecord) {
     return;
   }
 
-  await fs.mkdir(path.dirname(DEFAULT_SUBSCRIPTIONS_PATH), { recursive: true });
-  await fs.writeFile(DEFAULT_SUBSCRIPTIONS_PATH, JSON.stringify(store, null, 2), 'utf8');
+  await writeJsonAtomic(resolveDataFilePath(SUBSCRIPTIONS_FILENAME), store);
 }

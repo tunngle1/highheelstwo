@@ -46,7 +46,11 @@ import {
   type StaffMemberWithSub,
 } from '../api/adminApi';
 import { downloadMetricsCsv, fetchMetricsReport } from '../api/metricsApi';
-import { updateSubmissionOnServer, uploadVideoToKinescope } from '../api/videoUploadApi';
+import {
+  setActiveStaffPasscode,
+  updateSubmissionOnServer,
+  uploadVideoToKinescope,
+} from '../api/videoUploadApi';
 import { DIRECTIONS, SKILLS, SKILL_MAP } from '../data/lessons';
 import type {
   CuratorMessage,
@@ -391,6 +395,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
     setAuthLoading(false);
 
     if (res.ok && res.actor) {
+      setActiveStaffPasscode(code);
       setAuthedCode(code);
       setStaffRole(res.actor.role);
       setPasscode('');
@@ -398,28 +403,11 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
       return;
     }
 
-    if (code === '111111') {
-      setAuthedCode(code);
-      setStaffRole('curator');
-      setPasscode('');
-      return;
-    }
-    if (code === '222222') {
-      setAuthedCode(code);
-      setStaffRole('admin');
-      setPasscode('');
-      return;
-    }
-    if (code === '999999') {
-      setAuthedCode(code);
-      setStaffRole('owner');
-      setPasscode('');
-      return;
-    }
     setAuthError(res.error || 'Неверный код доступа.');
   };
 
   const handleLogoutStaff = () => {
+    setActiveStaffPasscode('');
     setStaffRole(null);
     setAuthedCode('');
     setOverview(null);

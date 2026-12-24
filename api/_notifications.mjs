@@ -1,11 +1,7 @@
 import fs from 'node:fs/promises';
-import path from 'node:path';
+import { resolveDataFilePath, writeJsonAtomic } from './_atomicFile.mjs';
 
-const DEFAULT_NOTIFICATIONS_PATH = process.env.HHC_DATA_DIR
-  ? path.resolve(process.env.HHC_DATA_DIR, 'notifications.json')
-  : process.env.VERCEL
-    ? path.resolve('/tmp', 'high-heels-club-data', 'notifications.json')
-    : path.resolve(process.cwd(), 'data', 'notifications.json');
+const NOTIFICATIONS_FILENAME = 'notifications.json';
 
 /** @returns {import('./_notifications.d.ts').NotificationStoreData} */
 export function createEmptyNotificationStore() {
@@ -163,7 +159,7 @@ export async function loadNotificationStore() {
   }
 
   try {
-    const raw = await fs.readFile(DEFAULT_NOTIFICATIONS_PATH, 'utf8');
+    const raw = await fs.readFile(resolveDataFilePath(NOTIFICATIONS_FILENAME), 'utf8');
     const parsed = JSON.parse(raw);
     return { events: Array.isArray(parsed?.events) ? parsed.events : [] };
   } catch {
@@ -209,8 +205,7 @@ export async function saveNotificationStore(store, changedEntry) {
     return;
   }
 
-  await fs.mkdir(path.dirname(DEFAULT_NOTIFICATIONS_PATH), { recursive: true });
-  await fs.writeFile(DEFAULT_NOTIFICATIONS_PATH, JSON.stringify(store, null, 2), 'utf8');
+  await writeJsonAtomic(resolveDataFilePath(NOTIFICATIONS_FILENAME), store);
 }
 
 /**

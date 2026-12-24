@@ -12,6 +12,12 @@ export interface KinescopeUploadResult {
   error?: string;
 }
 
+let activeStaffPasscode = '';
+
+export function setActiveStaffPasscode(code: string) {
+  activeStaffPasscode = String(code || '').trim();
+}
+
 function getTelegramInitData(): string {
   if (typeof window === 'undefined') return '';
   return window.Telegram?.WebApp?.initData || '';
@@ -241,6 +247,7 @@ export async function fetchSubmissionsFromServer(params: {
     const initData = getTelegramInitData();
     const headers: Record<string, string> = {};
     if (initData) headers['x-telegram-init-data'] = initData;
+    if (activeStaffPasscode) headers['x-staff-code'] = activeStaffPasscode;
 
     const qs = new URLSearchParams({ scope: params.scope });
     if (params.telegramId) qs.set('telegramId', params.telegramId);
@@ -269,6 +276,7 @@ export async function updateSubmissionOnServer(params: {
     const initData = getTelegramInitData();
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (initData) headers['x-telegram-init-data'] = initData;
+    if (activeStaffPasscode) headers['x-staff-code'] = activeStaffPasscode;
 
     const res = await fetch('/api/submissions', {
       method: 'PATCH',

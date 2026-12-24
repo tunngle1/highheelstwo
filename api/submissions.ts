@@ -1,3 +1,4 @@
+import { loadAdminStore, resolveStaffActor } from './_adminStore.mjs';
 import { fetchKinescopeVideoInfo } from './_kinescopeSubmissions.mjs';
 import {
   addSubmissionRecord,
@@ -61,6 +62,22 @@ export default async function handler(req: VercelReq, res: VercelRes) {
 
     if (method === 'GET') {
       const scope = readQuery(req.query, 'scope') === 'curator' ? 'curator' : 'member';
+      if (scope === 'curator') {
+        const staffCode = readHeader(req.headers, 'x-staff-code');
+        const staffId = readHeader(req.headers, 'x-staff-id');
+        const enforced = process.env.ENFORCE_SUBSCRIPTION_GATE === 'true';
+        if (enforced || staffCode) {
+          const adminStore = await loadAdminStore();
+          const actor = resolveStaffActor(adminStore, { passcode: staffCode, telegramId: staffId });
+          if (!actor) {
+            res.status(401).json({
+              ok: false,
+              error: 'Требуется авторизация куратора или администратора.',
+            });
+            return;
+          }
+        }
+      }
       const telegramId = resolveTelegramIdFromRequest(
         req,
         readQuery(req.query, 'telegramId')
@@ -128,6 +145,23 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         body.action === 'review'
           ? body.action
           : 'review';
+
+      if (action === 'start_review' || action === 'review') {
+        const staffCode = readHeader(req.headers, 'x-staff-code');
+        const staffId = readHeader(req.headers, 'x-staff-id');
+        const enforced = process.env.ENFORCE_SUBSCRIPTION_GATE === 'true';
+        if (enforced || staffCode) {
+          const adminStore = await loadAdminStore();
+          const actor = resolveStaffActor(adminStore, { passcode: staffCode, telegramId: staffId });
+          if (!actor) {
+            res.status(401).json({
+              ok: false,
+              error: 'Требуется авторизация куратора или администратора.',
+            });
+            return;
+          }
+        }
+      }
 
       if (!submissionId) {
         res.status(400).json({ ok: false, error: 'Не указан submissionId.' });

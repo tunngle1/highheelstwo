@@ -1,12 +1,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
-import path from 'node:path';
+import { resolveDataFilePath, writeJsonAtomic } from './_atomicFile.mjs';
 
-const DEFAULT_ADMIN_PATH = process.env.HHC_DATA_DIR
-  ? path.resolve(process.env.HHC_DATA_DIR, 'admin-store.json')
-  : process.env.VERCEL
-    ? path.resolve('/tmp', 'high-heels-club-data', 'admin-store.json')
-    : path.resolve(process.cwd(), 'data', 'admin-store.json');
+const ADMIN_FILENAME = 'admin-store.json';
 
 const SKILL_IDS = [
   'technique',
@@ -880,7 +876,7 @@ export async function loadAdminStore() {
   }
 
   try {
-    const raw = await fs.readFile(DEFAULT_ADMIN_PATH, 'utf8');
+    const raw = await fs.readFile(resolveDataFilePath(ADMIN_FILENAME), 'utf8');
     const parsed = JSON.parse(raw);
     return {
       staff: Array.isArray(parsed?.staff) ? parsed.staff : createEmptyAdminStore().staff,
@@ -909,6 +905,5 @@ export async function saveAdminStore(store) {
     return;
   }
 
-  await fs.mkdir(path.dirname(DEFAULT_ADMIN_PATH), { recursive: true });
-  await fs.writeFile(DEFAULT_ADMIN_PATH, JSON.stringify(store, null, 2), 'utf8');
+  await writeJsonAtomic(resolveDataFilePath(ADMIN_FILENAME), store);
 }

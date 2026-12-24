@@ -656,7 +656,7 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
           </div>
         </div>
         <a
-          href={user.supportUrl || 'https://testshop.getcourse.ru'}
+          href={user.supportUrl || 'https://t.me/highheelsclub_support'}
           target="_blank"
           rel="noreferrer"
           className="mt-3 flex min-h-[38px] w-full items-center justify-center rounded-full border border-[#E2DADD] bg-[#FAF8F6] px-4 text-[11px] font-bold text-[#111111] transition-colors hover:border-[#E91E78]"

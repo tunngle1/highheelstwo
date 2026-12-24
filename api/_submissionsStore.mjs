@@ -1,13 +1,9 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
-import path from 'node:path';
+import { resolveDataFilePath, writeJsonAtomic } from './_atomicFile.mjs';
 import { normalizeTelegramId } from './_subscriptionStore.mjs';
 
-const DEFAULT_SUBMISSIONS_PATH = process.env.HHC_DATA_DIR
-  ? path.resolve(process.env.HHC_DATA_DIR, 'submissions.json')
-  : process.env.VERCEL
-    ? path.resolve('/tmp', 'high-heels-club-data', 'submissions.json')
-    : path.resolve(process.cwd(), 'data', 'submissions.json');
+const SUBMISSIONS_FILENAME = 'submissions.json';
 
 function formatRuTimestamp(now = new Date()) {
   const msk = new Date(now.getTime() + 3 * 3_600_000);
@@ -336,7 +332,7 @@ export async function loadSubmissionsStore() {
   }
 
   try {
-    const raw = await fs.readFile(DEFAULT_SUBMISSIONS_PATH, 'utf8');
+    const raw = await fs.readFile(resolveDataFilePath(SUBMISSIONS_FILENAME), 'utf8');
     const parsed = JSON.parse(raw);
     return {
       submissions: Array.isArray(parsed?.submissions) ? parsed.submissions : [],
@@ -384,6 +380,5 @@ export async function saveSubmissionsStore(store, changedSubmission) {
     return;
   }
 
-  await fs.mkdir(path.dirname(DEFAULT_SUBMISSIONS_PATH), { recursive: true });
-  await fs.writeFile(DEFAULT_SUBMISSIONS_PATH, JSON.stringify(store, null, 2), 'utf8');
+  await writeJsonAtomic(resolveDataFilePath(SUBMISSIONS_FILENAME), store);
 }
