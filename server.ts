@@ -2,6 +2,7 @@ import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
+import { closePgPool } from './api/_pgStore.mjs';
 import { createApiApp } from './server/app.ts';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -60,7 +61,9 @@ async function startServer() {
   const shutdown = (signal: string) => {
     console.log(`[HIGH HEELS CLUB] Получен ${signal}, завершаем работу...`);
     server.close(() => {
-      process.exit(0);
+      void closePgPool().finally(() => {
+        process.exit(0);
+      });
     });
     setTimeout(() => process.exit(1), 10_000).unref();
   };

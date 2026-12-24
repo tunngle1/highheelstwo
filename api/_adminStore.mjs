@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import { resolveDataFilePath, writeJsonAtomic } from './_atomicFile.mjs';
+import { hasPostgresConfig, loadPgJson, savePgJson } from './_pgStore.mjs';
 
 const ADMIN_FILENAME = 'admin-store.json';
 
@@ -850,6 +851,18 @@ function hasUpstashConfig() {
 }
 
 export async function loadAdminStore() {
+  if (hasPostgresConfig()) {
+    const parsed = await loadPgJson('admin');
+    if (!parsed) return createEmptyAdminStore();
+    return {
+      staff: Array.isArray(parsed?.staff) ? parsed.staff : createEmptyAdminStore().staff,
+      curators: Array.isArray(parsed?.curators) ? parsed.curators : createEmptyAdminStore().curators,
+      members: Array.isArray(parsed?.members) ? parsed.members : [],
+      lessons: Array.isArray(parsed?.lessons) && parsed.lessons.length > 0 ? parsed.lessons : createDefaultLessonCatalog(),
+      chatSettings: resolveChatSettings(parsed),
+    };
+  }
+
   if (hasUpstashConfig()) {
     const base = process.env.UPSTASH_REDIS_REST_URL.trim().replace(/\/$/, '');
     const token = process.env.UPSTASH_REDIS_REST_TOKEN.trim();
@@ -891,6 +904,11 @@ export async function loadAdminStore() {
 }
 
 export async function saveAdminStore(store) {
+  if (hasPostgresConfig()) {
+    await savePgJson('admin', store);
+    return;
+  }
+
   if (hasUpstashConfig()) {
     const base = process.env.UPSTASH_REDIS_REST_URL.trim().replace(/\/$/, '');
     const token = process.env.UPSTASH_REDIS_REST_TOKEN.trim();

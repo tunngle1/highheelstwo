@@ -14,7 +14,12 @@
      - Build command: `npm run build`
      - Start command: `npm start`
 4. Порт приложения: `3000`.
-5. Подключите **постоянный диск (Volume)** на путь `/app/data` — иначе локальные JSON-хранилища сбросятся при пересборке (либо подключите Supabase / Upstash Redis через переменные окружения).
+5. **База данных PostgreSQL (рекомендуется для Timeweb Cloud):**
+   - Создайте **Базу данных PostgreSQL** в Timeweb Cloud.
+   - Скопируйте строку подключения (`postgresql://gen_user:ПАРОЛЬ@IP:5432/default_db`) в переменную окружения `DATABASE_URL` вашего App.
+   - При первом запуске сервер **сам создаст** таблицу `hhc_kv_store` и сохранит в ней все 6 хранилищ (`subscriptions`, `submissions`, `admin`, `assessments`, `metrics`, `notifications`).
+   - В ответе `GET /api/health` должно появиться `"storage": "postgres", "dbConnected": true`.
+   - *(Если БД не задавать, можно использовать постоянный диск `/app/data`, Supabase или Upstash Redis.)*
 6. В разделе **Переменные окружения** скопируйте нужные ключи из `.env.example`:
    - Обязательно:
      - `NODE_ENV=production`

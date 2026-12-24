@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import { resolveDataFilePath, writeJsonAtomic } from './_atomicFile.mjs';
+import { hasPostgresConfig, loadPgJson, savePgJson } from './_pgStore.mjs';
 import { normalizeTelegramId } from './_subscriptionStore.mjs';
 
 const SUBMISSIONS_FILENAME = 'submissions.json';
@@ -297,6 +298,14 @@ function submissionToRow(sub) {
  * @returns {Promise<import('./_submissionsStore.d.ts').SubmissionsStoreData>}
  */
 export async function loadSubmissionsStore() {
+  if (hasPostgresConfig()) {
+    const parsed = await loadPgJson('submissions');
+    if (!parsed) return createEmptySubmissionsStore();
+    return {
+      submissions: Array.isArray(parsed?.submissions) ? parsed.submissions : [],
+    };
+  }
+
   if (hasSupabaseConfig()) {
     const base = process.env.SUPABASE_URL.trim().replace(/\/$/, '');
     const res = await fetch(
@@ -343,6 +352,11 @@ export async function loadSubmissionsStore() {
 }
 
 export async function saveSubmissionsStore(store, changedSubmission) {
+  if (hasPostgresConfig()) {
+    await savePgJson('submissions', store);
+    return;
+  }
+
   if (hasSupabaseConfig()) {
     const base = process.env.SUPABASE_URL.trim().replace(/\/$/, '');
     const payload = changedSubmission

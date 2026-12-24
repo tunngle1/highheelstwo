@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import { resolveDataFilePath, writeJsonAtomic } from './_atomicFile.mjs';
+import { hasPostgresConfig, loadPgJson, savePgJson } from './_pgStore.mjs';
 
 const SUBSCRIPTIONS_FILENAME = 'subscriptions.json';
 
@@ -803,6 +804,15 @@ function recordToRow(rec) {
 }
 
 export async function loadSubscriptionStore() {
+  if (hasPostgresConfig()) {
+    const parsed = await loadPgJson('subscriptions');
+    if (!parsed) return createEmptyStore();
+    return {
+      records: Array.isArray(parsed?.records) ? parsed.records : [],
+      unmatchedPayments: Array.isArray(parsed?.unmatchedPayments) ? parsed.unmatchedPayments : [],
+    };
+  }
+
   if (hasSupabaseConfig()) {
     const base = process.env.SUPABASE_URL.trim().replace(/\/$/, '');
     const res = await fetch(`${base}/rest/v1/club_subscriptions?select=*`, {
@@ -853,6 +863,11 @@ export async function loadSubscriptionStore() {
 }
 
 export async function saveSubscriptionStore(store, changedRecord) {
+  if (hasPostgresConfig()) {
+    await savePgJson('subscriptions', store);
+    return;
+  }
+
   if (hasSupabaseConfig()) {
     const base = process.env.SUPABASE_URL.trim().replace(/\/$/, '');
     const payload = changedRecord

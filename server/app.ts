@@ -22,6 +22,12 @@ import metricsHandler from '../api/metrics.ts';
 import playbackHandler from '../api/playback.ts';
 import submissionsHandler from '../api/submissions.ts';
 import subscriptionHandler from '../api/subscription.ts';
+import {
+  checkPgConnection,
+  hasPostgresConfig,
+  loadPgJson,
+  savePgJson,
+} from '../api/_pgStore.mjs';
 
 let ephemeralSessionSecret: string | null = null;
 function getSessionSecret(): string {
@@ -47,7 +53,8 @@ function getDbFilePath(): string {
   return path.resolve(getDataDir(), 'club_assessments.json');
 }
 
-function resolveStorageKind(): 'supabase' | 'upstash' | 'ephemeral-tmp' | 'local-file' {
+function resolveStorageKind(): 'postgres' | 'supabase' | 'upstash' | 'ephemeral-tmp' | 'local-file' {
+  if (hasPostgresConfig()) return 'postgres';
   if (process.env.SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
     return 'supabase';
   }
@@ -87,21 +94,40 @@ const DEFAULT_DEMO_ASSESSMENT: DancerLevelAssessment = {
   level_updated_at: '2026-12-20T10:00:00.000Z',
 };
 
-function readDb(): ClubDatabase {
+async function readDb(): Promise<ClubDatabase> {
+  const createInitial = (): ClubDatabase => ({
+    members: {
+      tg_8492014: {
+        telegramId: 'tg_8492014',
+        assessment: DEFAULT_DEMO_ASSESSMENT,
+        level_history: [],
+        updated_at: DEFAULT_DEMO_ASSESSMENT.level_updated_at,
+      },
+    },
+  });
+
+  if (hasPostgresConfig()) {
+    try {
+      const parsed = (await loadPgJson('assessments')) as ClubDatabase | null;
+      if (!parsed) {
+        const initial = createInitial();
+        await savePgJson('assessments', initial);
+        return initial;
+      }
+      return {
+        curatorPasscodeHash: parsed.curatorPasscodeHash,
+        members: parsed.members ?? {},
+      };
+    } catch {
+      return { members: {} };
+    }
+  }
+
   const dbFile = getDbFilePath();
   try {
     if (!fs.existsSync(dbFile)) {
-      const initial: ClubDatabase = {
-        members: {
-          tg_8492014: {
-            telegramId: 'tg_8492014',
-            assessment: DEFAULT_DEMO_ASSESSMENT,
-            level_history: [],
-            updated_at: DEFAULT_DEMO_ASSESSMENT.level_updated_at,
-          },
-        },
-      };
-      writeDb(initial);
+      const initial = createInitial();
+      await writeDb(initial);
       return initial;
     }
     const raw = fs.readFileSync(dbFile, 'utf8');
@@ -115,7 +141,11 @@ function readDb(): ClubDatabase {
   }
 }
 
-function writeDb(db: ClubDatabase): void {
+async function writeDb(db: ClubDatabase): Promise<void> {
+  if (hasPostgresConfig()) {
+    await savePgJson('assessments', db);
+    return;
+  }
   const dataDir = getDataDir();
   const dbFile = getDbFilePath();
   fs.mkdirSync(dataDir, { recursive: true });
@@ -218,14 +248,23 @@ export function createApiApp(options?: { mountRootAlias?: boolean }): express.Ex
   app.use(express.json({ limit: '128kb' }));
   app.use(express.urlencoded({ extended: true, limit: '128kb' }));
 
-  api.get('/health', (_req, res) => {
-    res.json({
+  api.get('/health', async (_req, res) => {
+    const storage = resolveStorageKind();
+    const payload: Record<string, unknown> = {
       ok: true,
       service: 'high-heels-club',
-      storage: resolveStorageKind(),
+      storage,
       uptimeSec: Math.floor(process.uptime()),
       timestampIso: new Date().toISOString(),
-    });
+    };
+    if (storage === 'postgres') {
+      const pgCheck = await checkPgConnection();
+      payload.dbConnected = pgCheck.ok;
+      if (!pgCheck.ok && pgCheck.error) {
+        payload.dbError = pgCheck.error;
+      }
+    }
+    res.json(payload);
   });
 
   api.get('/level/config', (_req, res) => {
@@ -283,286 +322,310 @@ export function createApiApp(options?: { mountRootAlias?: boolean }): express.Ex
   const getEffectiveCuratorCode = (): string =>
     process.env.CURATOR_ACCESS_CODE?.trim() || DEFAULT_CURATOR_ACCESS_CODE;
 
-  api.get('/auth/curator-status', (_req, res) => {
-    const activeCode = getEffectiveCuratorCode();
-    const db = readDb();
-    res.json({
-      configured: Boolean(activeCode) || Boolean(db.curatorPasscodeHash),
-      managedByEnv: Boolean(activeCode),
-    });
+  api.get('/auth/curator-status', async (_req, res) => {
+    try {
+      const activeCode = getEffectiveCuratorCode();
+      const db = await readDb();
+      res.json({
+        configured: Boolean(activeCode) || Boolean(db.curatorPasscodeHash),
+        managedByEnv: Boolean(activeCode),
+      });
+    } catch {
+      res.status(500).json({ error: 'Ошибка чтения состояния доступа.' });
+    }
   });
 
-  api.post('/auth/curator-setup', (req, res) => {
-    const activeCode = getEffectiveCuratorCode();
-    if (activeCode) {
-      res.status(403).json({ error: 'Код доступа куратора уже задан.' });
-      return;
-    }
+  api.post('/auth/curator-setup', async (req, res) => {
+    try {
+      const activeCode = getEffectiveCuratorCode();
+      if (activeCode) {
+        res.status(403).json({ error: 'Код доступа куратора уже задан.' });
+        return;
+      }
 
-    const db = readDb();
-    if (db.curatorPasscodeHash) {
-      res.status(409).json({ error: 'Код доступа куратора уже настроен. Выполните вход.' });
-      return;
-    }
+      const db = await readDb();
+      if (db.curatorPasscodeHash) {
+        res.status(409).json({ error: 'Код доступа куратора уже настроен. Выполните вход.' });
+        return;
+      }
 
-    const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode.trim() : '';
-    const curatorName =
-      typeof req.body?.curatorName === 'string' && req.body.curatorName.trim()
-        ? req.body.curatorName.trim().slice(0, 64)
-        : 'Алина Соколова';
-
-    if (passcode.length < 6 || passcode.length > 64) {
-      res.status(400).json({ error: 'Код доступа должен содержать от 6 до 64 символов.' });
-      return;
-    }
-
-    db.curatorPasscodeHash = hashPasscode(passcode);
-    writeDb(db);
-
-    const token = signSessionToken({
-      telegramId: 'curator_staff',
-      role: 'curator',
-      displayName: curatorName,
-      exp: Date.now() + 1000 * 60 * 60 * 8,
-    });
-
-    res.status(201).json({ token, role: 'curator', displayName: curatorName });
-  });
-
-  api.post('/auth/curator-login', (req, res) => {
-    const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode.trim() : '';
-    const requestedRole = req.body?.role === 'admin' ? 'admin' : 'curator';
-    const displayName =
-      typeof req.body?.curatorName === 'string' && req.body.curatorName.trim()
-        ? req.body.curatorName.trim().slice(0, 64)
-        : requestedRole === 'admin'
-          ? 'Администратор клуба'
+      const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode.trim() : '';
+      const curatorName =
+        typeof req.body?.curatorName === 'string' && req.body.curatorName.trim()
+          ? req.body.curatorName.trim().slice(0, 64)
           : 'Алина Соколова';
 
-    if (!passcode) {
-      res.status(400).json({ error: 'Введите код доступа куратора.' });
-      return;
-    }
+      if (passcode.length < 6 || passcode.length > 64) {
+        res.status(400).json({ error: 'Код доступа должен содержать от 6 до 64 символов.' });
+        return;
+      }
 
-    const activeCode = getEffectiveCuratorCode();
-    const db = readDb();
+      db.curatorPasscodeHash = hashPasscode(passcode);
+      await writeDb(db);
 
-    let authenticated = false;
-    if (activeCode) {
-      const a = Buffer.from(passcode);
-      const b = Buffer.from(activeCode);
-      authenticated = a.length === b.length && crypto.timingSafeEqual(a, b);
-    } else if (db.curatorPasscodeHash) {
-      authenticated = verifyPasscodeHash(passcode, db.curatorPasscodeHash);
-    } else {
-      res.status(409).json({
-        error: 'Код доступа куратора ещё не задан. Сначала выполните первичную настройку.',
-        needsSetup: true,
+      const token = signSessionToken({
+        telegramId: 'curator_staff',
+        role: 'curator',
+        displayName: curatorName,
+        exp: Date.now() + 1000 * 60 * 60 * 8,
       });
-      return;
+
+      res.status(201).json({ token, role: 'curator', displayName: curatorName });
+    } catch {
+      res.status(500).json({ error: 'Ошибка сохранения кода доступа.' });
     }
-
-    if (!authenticated) {
-      res.status(401).json({ error: 'Неверный код доступа куратора.' });
-      return;
-    }
-
-    const token = signSessionToken({
-      telegramId: requestedRole === 'admin' ? 'admin_staff' : 'curator_staff',
-      role: requestedRole,
-      displayName,
-      exp: Date.now() + 1000 * 60 * 60 * 8,
-    });
-
-    res.json({ token, role: requestedRole, displayName });
   });
 
-  api.get('/members/:telegramId/assessment', (req, res) => {
-    const { telegramId } = req.params;
-    if (!isValidTelegramId(telegramId)) {
-      res.status(400).json({ error: 'Некорректный идентификатор участницы.' });
-      return;
-    }
+  api.post('/auth/curator-login', async (req, res) => {
+    try {
+      const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode.trim() : '';
+      const requestedRole = req.body?.role === 'admin' ? 'admin' : 'curator';
+      const displayName =
+        typeof req.body?.curatorName === 'string' && req.body.curatorName.trim()
+          ? req.body.curatorName.trim().slice(0, 64)
+          : requestedRole === 'admin'
+            ? 'Администратор клуба'
+            : 'Алина Соколова';
 
-    const session = verifySessionToken(req.headers.authorization);
-    if (!session) {
-      res.status(401).json({ error: 'Требуется авторизация сессии.' });
-      return;
-    }
-    const isStaff = session.role === 'curator' || session.role === 'admin';
-    if (!isStaff && session.telegramId !== telegramId) {
-      res.status(403).json({ error: 'Недостаточно прав для просмотра данных другой участницы.' });
-      return;
-    }
+      if (!passcode) {
+        res.status(400).json({ error: 'Введите код доступа куратора.' });
+        return;
+      }
 
-    const db = readDb();
-    const record = db.members[telegramId];
-    if (!record) {
-      res.status(404).json({ error: 'Оценка уровня участницы ещё не сохранена.' });
-      return;
-    }
+      const activeCode = getEffectiveCuratorCode();
+      const db = await readDb();
 
-    res.json(record);
+      let authenticated = false;
+      if (activeCode) {
+        const a = Buffer.from(passcode);
+        const b = Buffer.from(activeCode);
+        authenticated = a.length === b.length && crypto.timingSafeEqual(a, b);
+      } else if (db.curatorPasscodeHash) {
+        authenticated = verifyPasscodeHash(passcode, db.curatorPasscodeHash);
+      } else {
+        res.status(409).json({
+          error: 'Код доступа куратора ещё не задан. Сначала выполните первичную настройку.',
+          needsSetup: true,
+        });
+        return;
+      }
+
+      if (!authenticated) {
+        res.status(401).json({ error: 'Неверный код доступа куратора.' });
+        return;
+      }
+
+      const token = signSessionToken({
+        telegramId: requestedRole === 'admin' ? 'admin_staff' : 'curator_staff',
+        role: requestedRole,
+        displayName,
+        exp: Date.now() + 1000 * 60 * 60 * 8,
+      });
+
+      res.json({ token, role: requestedRole, displayName });
+    } catch {
+      res.status(500).json({ error: 'Ошибка авторизации куратора.' });
+    }
   });
 
-  api.post('/members/:telegramId/assessment', (req, res) => {
-    const { telegramId } = req.params;
-    if (!isValidTelegramId(telegramId)) {
-      res.status(400).json({ error: 'Некорректный идентификатор участницы.' });
-      return;
-    }
+  api.get('/members/:telegramId/assessment', async (req, res) => {
+    try {
+      const { telegramId } = req.params;
+      if (!isValidTelegramId(telegramId)) {
+        res.status(400).json({ error: 'Некорректный идентификатор участницы.' });
+        return;
+      }
 
-    const session = verifySessionToken(req.headers.authorization);
-    if (!session) {
-      res.status(401).json({ error: 'Требуется авторизация сессии.' });
-      return;
-    }
-    const isStaff = session.role === 'curator' || session.role === 'admin';
-    if (!isStaff && session.telegramId !== telegramId) {
-      res.status(403).json({ error: 'Недостаточно прав для сохранения чужой анкеты.' });
-      return;
-    }
+      const session = verifySessionToken(req.headers.authorization);
+      if (!session) {
+        res.status(401).json({ error: 'Требуется авторизация сессии.' });
+        return;
+      }
+      const isStaff = session.role === 'curator' || session.role === 'admin';
+      if (!isStaff && session.telegramId !== telegramId) {
+        res.status(403).json({ error: 'Недостаточно прав для просмотра данных другой участницы.' });
+        return;
+      }
 
-    const body = req.body ?? {};
-    const evaluation = evaluateDancerLevel({
-      skill_technique: body.skill_technique,
-      skill_musicality: body.skill_musicality,
-      skill_plasticity: body.skill_plasticity,
-      skill_strength: body.skill_strength,
-      skill_emotions: body.skill_emotions,
-      skill_improvisation: body.skill_improvisation,
-    });
+      const db = await readDb();
+      const record = db.members[telegramId];
+      if (!record) {
+        res.status(404).json({ error: 'Оценка уровня участницы ещё не сохранена.' });
+        return;
+      }
 
-    if (!evaluation.valid) {
-      res.status(400).json({
-        error: evaluation.error,
-        missingFields: evaluation.missingFields,
+      res.json(record);
+    } catch {
+      res.status(500).json({ error: 'Ошибка загрузки оценки уровня.' });
+    }
+  });
+
+  api.post('/members/:telegramId/assessment', async (req, res) => {
+    try {
+      const { telegramId } = req.params;
+      if (!isValidTelegramId(telegramId)) {
+        res.status(400).json({ error: 'Некорректный идентификатор участницы.' });
+        return;
+      }
+
+      const session = verifySessionToken(req.headers.authorization);
+      if (!session) {
+        res.status(401).json({ error: 'Требуется авторизация сессии.' });
+        return;
+      }
+      const isStaff = session.role === 'curator' || session.role === 'admin';
+      if (!isStaff && session.telegramId !== telegramId) {
+        res.status(403).json({ error: 'Недостаточно прав для сохранения чужой анкеты.' });
+        return;
+      }
+
+      const body = req.body ?? {};
+      const evaluation = evaluateDancerLevel({
+        skill_technique: body.skill_technique,
+        skill_musicality: body.skill_musicality,
+        skill_plasticity: body.skill_plasticity,
+        skill_strength: body.skill_strength,
+        skill_emotions: body.skill_emotions,
+        skill_improvisation: body.skill_improvisation,
       });
-      return;
+
+      if (!evaluation.valid) {
+        res.status(400).json({
+          error: evaluation.error,
+          missingFields: evaluation.missingFields,
+        });
+        return;
+      }
+
+      const selectedLevel = parseDifficultyLevel(body.selected_level) ?? evaluation.calculated_level;
+      const nowIso = new Date().toISOString();
+      const assessment = buildDancerLevelAssessment(evaluation, selectedLevel, nowIso);
+
+      const db = await readDb();
+      const existingHistory = db.members[telegramId]?.level_history ?? [];
+      const nextHistory = [...existingHistory];
+
+      if (assessment.level_was_changed) {
+        nextHistory.unshift({
+          id: `lvl-${Date.now()}`,
+          previous_level: assessment.calculated_level,
+          new_level: assessment.selected_level,
+          changed_by: session.displayName,
+          changed_by_role: 'member',
+          changed_at: nowIso,
+          reason: `Участница самостоятельно выбрала уровень «${DANCER_LEVELS[assessment.selected_level].label}» при онбординге (расчётный: «${DANCER_LEVELS[assessment.calculated_level].label}»).`,
+          source: 'onboarding_override',
+        });
+      }
+
+      const record: MemberDbRecord = {
+        telegramId,
+        assessment,
+        level_history: nextHistory,
+        updated_at: nowIso,
+      };
+
+      db.members[telegramId] = record;
+      await writeDb(db);
+
+      res.status(200).json(record);
+    } catch {
+      res.status(500).json({ error: 'Ошибка сохранения оценки уровня.' });
     }
+  });
 
-    const selectedLevel = parseDifficultyLevel(body.selected_level) ?? evaluation.calculated_level;
-    const nowIso = new Date().toISOString();
-    const assessment = buildDancerLevelAssessment(evaluation, selectedLevel, nowIso);
+  api.patch('/members/:telegramId/level', async (req, res) => {
+    try {
+      const { telegramId } = req.params;
+      if (!isValidTelegramId(telegramId)) {
+        res.status(400).json({ error: 'Некорректный идентификатор участницы.' });
+        return;
+      }
 
-    const db = readDb();
-    const existingHistory = db.members[telegramId]?.level_history ?? [];
-    const nextHistory = [...existingHistory];
+      const session = verifySessionToken(req.headers.authorization);
+      if (!session) {
+        res.status(401).json({ error: 'Требуется авторизация сессии.' });
+        return;
+      }
 
-    if (assessment.level_was_changed) {
-      nextHistory.unshift({
+      const newLevel = parseDifficultyLevel(req.body?.new_level);
+      const source = req.body?.source as LevelChangeSource;
+      const reason =
+        typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 300) : '';
+
+      if (!newLevel) {
+        res.status(400).json({ error: 'Новый уровень должен быть 1, 2 или 3.' });
+        return;
+      }
+      if (!VALID_SOURCES.has(source)) {
+        res.status(400).json({ error: 'Указан недопустимый источник изменения уровня.' });
+        return;
+      }
+      if (reason.length < 3) {
+        res.status(400).json({ error: 'Укажите причину изменения уровня.' });
+        return;
+      }
+
+      const isStaff = session.role === 'curator' || session.role === 'admin';
+      const requiresStaff =
+        source === 'video_diagnostic' ||
+        source === 'curator_recommendation' ||
+        source === 'admin_manual';
+
+      if (requiresStaff && !isStaff) {
+        res.status(403).json({
+          error: 'Изменять уровень по диагностике, рекомендации куратора или вручную может только куратор или администратор.',
+        });
+        return;
+      }
+      if (!isStaff && session.telegramId !== telegramId) {
+        res.status(403).json({ error: 'Недостаточно прав для изменения уровня другой участницы.' });
+        return;
+      }
+
+      const db = await readDb();
+      const existing = db.members[telegramId] ?? {
+        telegramId,
+        assessment: { ...DEFAULT_DEMO_ASSESSMENT },
+        level_history: [],
+        updated_at: new Date().toISOString(),
+      };
+
+      const previousLevel = existing.assessment.selected_level;
+      const nowIso = new Date().toISOString();
+
+      const updatedAssessment: DancerLevelAssessment = {
+        ...existing.assessment,
+        selected_level: newLevel,
+        level_was_changed: newLevel !== existing.assessment.calculated_level,
+        level_updated_at: nowIso,
+      };
+
+      const historyEntry: LevelChangeHistoryEntry = {
         id: `lvl-${Date.now()}`,
-        previous_level: assessment.calculated_level,
-        new_level: assessment.selected_level,
+        previous_level: previousLevel,
+        new_level: newLevel,
         changed_by: session.displayName,
-        changed_by_role: 'member',
+        changed_by_role: session.role,
         changed_at: nowIso,
-        reason: `Участница самостоятельно выбрала уровень «${DANCER_LEVELS[assessment.selected_level].label}» при онбординге (расчётный: «${DANCER_LEVELS[assessment.calculated_level].label}»).`,
-        source: 'onboarding_override',
-      });
+        reason,
+        source,
+      };
+
+      const record: MemberDbRecord = {
+        telegramId,
+        assessment: updatedAssessment,
+        level_history: [historyEntry, ...existing.level_history],
+        updated_at: nowIso,
+      };
+
+      db.members[telegramId] = record;
+      await writeDb(db);
+
+      res.json({ record, historyEntry });
+    } catch {
+      res.status(500).json({ error: 'Ошибка обновления уровня участницы.' });
     }
-
-    const record: MemberDbRecord = {
-      telegramId,
-      assessment,
-      level_history: nextHistory,
-      updated_at: nowIso,
-    };
-
-    db.members[telegramId] = record;
-    writeDb(db);
-
-    res.status(200).json(record);
-  });
-
-  api.patch('/members/:telegramId/level', (req, res) => {
-    const { telegramId } = req.params;
-    if (!isValidTelegramId(telegramId)) {
-      res.status(400).json({ error: 'Некорректный идентификатор участницы.' });
-      return;
-    }
-
-    const session = verifySessionToken(req.headers.authorization);
-    if (!session) {
-      res.status(401).json({ error: 'Требуется авторизация сессии.' });
-      return;
-    }
-
-    const newLevel = parseDifficultyLevel(req.body?.new_level);
-    const source = req.body?.source as LevelChangeSource;
-    const reason =
-      typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 300) : '';
-
-    if (!newLevel) {
-      res.status(400).json({ error: 'Новый уровень должен быть 1, 2 или 3.' });
-      return;
-    }
-    if (!VALID_SOURCES.has(source)) {
-      res.status(400).json({ error: 'Указан недопустимый источник изменения уровня.' });
-      return;
-    }
-    if (reason.length < 3) {
-      res.status(400).json({ error: 'Укажите причину изменения уровня.' });
-      return;
-    }
-
-    const isStaff = session.role === 'curator' || session.role === 'admin';
-    const requiresStaff =
-      source === 'video_diagnostic' ||
-      source === 'curator_recommendation' ||
-      source === 'admin_manual';
-
-    if (requiresStaff && !isStaff) {
-      res.status(403).json({
-        error: 'Изменять уровень по диагностике, рекомендации куратора или вручную может только куратор или администратор.',
-      });
-      return;
-    }
-    if (!isStaff && session.telegramId !== telegramId) {
-      res.status(403).json({ error: 'Недостаточно прав для изменения уровня другой участницы.' });
-      return;
-    }
-
-    const db = readDb();
-    const existing = db.members[telegramId] ?? {
-      telegramId,
-      assessment: { ...DEFAULT_DEMO_ASSESSMENT },
-      level_history: [],
-      updated_at: new Date().toISOString(),
-    };
-
-    const previousLevel = existing.assessment.selected_level;
-    const nowIso = new Date().toISOString();
-
-    const updatedAssessment: DancerLevelAssessment = {
-      ...existing.assessment,
-      selected_level: newLevel,
-      level_was_changed: newLevel !== existing.assessment.calculated_level,
-      level_updated_at: nowIso,
-    };
-
-    const historyEntry: LevelChangeHistoryEntry = {
-      id: `lvl-${Date.now()}`,
-      previous_level: previousLevel,
-      new_level: newLevel,
-      changed_by: session.displayName,
-      changed_by_role: session.role,
-      changed_at: nowIso,
-      reason,
-      source,
-    };
-
-    const record: MemberDbRecord = {
-      telegramId,
-      assessment: updatedAssessment,
-      level_history: [historyEntry, ...existing.level_history],
-      updated_at: nowIso,
-    };
-
-    db.members[telegramId] = record;
-    writeDb(db);
-
-    res.json({ record, historyEntry });
   });
 
   api.get('/kinescope/videos', async (_req, res) => {

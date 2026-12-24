@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import { resolveDataFilePath, writeJsonAtomic } from './_atomicFile.mjs';
+import { hasPostgresConfig, loadPgJson, savePgJson } from './_pgStore.mjs';
 
 const NOTIFICATIONS_FILENAME = 'notifications.json';
 
@@ -116,6 +117,14 @@ function supabaseHeaders() {
 }
 
 export async function loadNotificationStore() {
+  if (hasPostgresConfig()) {
+    const parsed = await loadPgJson('notifications');
+    if (!parsed) return createEmptyNotificationStore();
+    return {
+      events: Array.isArray(parsed?.events) ? parsed.events : [],
+    };
+  }
+
   if (hasSupabaseConfig()) {
     const base = process.env.SUPABASE_URL.trim().replace(/\/$/, '');
     const res = await fetch(`${base}/rest/v1/notification_events?select=*&order=created_at_iso.desc&limit=500`, {
@@ -168,6 +177,11 @@ export async function loadNotificationStore() {
 }
 
 export async function saveNotificationStore(store, changedEntry) {
+  if (hasPostgresConfig()) {
+    await savePgJson('notifications', store);
+    return;
+  }
+
   if (hasSupabaseConfig() && changedEntry) {
     const base = process.env.SUPABASE_URL.trim().replace(/\/$/, '');
     const res = await fetch(`${base}/rest/v1/notification_events?on_conflict=event_key`, {

@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import { resolveDataFilePath, writeJsonAtomic } from './_atomicFile.mjs';
+import { hasPostgresConfig, loadPgJson, savePgJson } from './_pgStore.mjs';
 
 const METRICS_FILENAME = 'metrics.json';
 
@@ -594,6 +595,15 @@ function hasUpstashConfig() {
 }
 
 export async function loadMetricsStore() {
+  if (hasPostgresConfig()) {
+    const parsed = await loadPgJson('metrics');
+    if (!parsed) return createEmptyMetricsStore();
+    return {
+      events: Array.isArray(parsed?.events) ? parsed.events : [],
+      surveys: Array.isArray(parsed?.surveys) ? parsed.surveys : [],
+    };
+  }
+
   if (hasUpstashConfig()) {
     const base = process.env.UPSTASH_REDIS_REST_URL.trim().replace(/\/$/, '');
     const token = process.env.UPSTASH_REDIS_REST_TOKEN.trim();
@@ -629,6 +639,11 @@ export async function loadMetricsStore() {
 }
 
 export async function saveMetricsStore(store) {
+  if (hasPostgresConfig()) {
+    await savePgJson('metrics', store);
+    return;
+  }
+
   if (hasUpstashConfig()) {
     const base = process.env.UPSTASH_REDIS_REST_URL.trim().replace(/\/$/, '');
     const token = process.env.UPSTASH_REDIS_REST_TOKEN.trim();
