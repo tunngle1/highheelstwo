@@ -29,75 +29,39 @@ const LEVEL_LABELS = {
   3: 'Профи',
 };
 
-const CORE_LESSON_IDS = new Set([
+const LEGACY_MOCK_LESSON_IDS = new Set([
   'tech-1', 'tech-2', 'tech-3',
   'mus-1', 'mus-2', 'mus-3',
   'plas-1', 'plas-2', 'plas-3',
   'str-1', 'str-2', 'str-3',
   'exp-1', 'exp-2', 'exp-3',
   'imp-1', 'imp-2', 'imp-3',
+  'bonus-warmup',
 ]);
 
-function createDefaultLessonCatalog() {
-  const nowIso = '2026-12-20T00:00:00.000Z';
-  const rows = [
-    ['tech-1', 'technique', 1, 'Ось, стопа и уверенный шаг на каблуках', 28, 'Разбираем постановку стопы, распределение веса на шпильке и уверенный шаг без завала коленей.', 'Уверенная база и стабильный шаг с первой тренировки.', '', ''],
-    ['tech-2', 'technique', 2, 'Повороты, переносы веса и чистые линии', 36, 'Контроль оси во вращениях, точные переносы веса и аккуратные линии ног.', 'Чистые вращения и стабильность на связках средней скорости.', '', ''],
-    ['tech-3', 'technique', 3, 'Скоростная техника, партер и сложные переходы', 44, 'Продвинутая работа на высокой скорости, уверенные переходы в партер и обратно.', 'Контроль сложной коммерческой хореографии на каблуках.', '', ''],
-    ['mus-1', 'musicality', 1, 'Счёт, бит и базовые акценты трека', 25, 'Учимся слышать структуру трека, сильные доли и ставить акценты точно в бит.', 'Движения становятся собранными и ложатся в музыку.', '', ''],
-    ['mus-2', 'musicality', 2, 'Синкопы, замедления и игра со скоростью', 34, 'Работа с контрастом темпа, паузами и неожиданными акцентами в музыке.', 'Появляется выразительный грув и глубина в танце.', '', ''],
-    ['mus-3', 'musicality', 3, 'Многослойная музыкальность и текст вокала', 40, 'Соединяем работу с битом, фоновыми текстурами и смыслом вокала.', 'Авторская музыкальность, которая цепляет зрителя и камеру.', '', ''],
-    ['plas-1', 'plasticity', 1, 'Изоляции корпуса, волны и мягкость рук', 30, 'Базовые изоляции грудного отдела и бёдер, плавные волны и аккуратные кисти.', 'Тело двигается мягче, уходит скованность в плечах.', '', ''],
-    ['plas-2', 'plasticity', 2, 'Амплитуда, прогибы и текучесть переходов', 38, 'Увеличиваем амплитуду корпуса и учимся бесшовно соединять движения.', 'Появляется тягучая, красивая пластика на каблуках.', '', ''],
-    ['plas-3', 'plasticity', 3, 'Сценическая пластика и контроль в партере', 42, 'Глубокие линии, сложные спирали и контролируемая амплитуда в партере.', 'Выразительный и безопасный партер на уровне профи.', '', ''],
-    ['str-1', 'strength', 1, 'Стабилизация кора и укрепление голеностопа', 26, 'Укрепляем стопу, голеностоп и мышцы кора для устойчивости на шпильке.', 'Меньше усталости и риска подворота стопы на классах.', '', ''],
-    ['str-2', 'strength', 2, 'Силовые приседания, удержания и контроль оси', 35, 'Работаем над силой ног и спины, чтобы уверенно удерживать низкие уровни.', 'Чистые линии в глубоких позициях без дрожи в коленях.', '', ''],
-    ['str-3', 'strength', 3, 'Выносливость в связке и силовые элементы', 42, 'Развиваем выносливость для непрерывной работы в полном треке на каблуках.', 'Лёгкость и энергия от первой до последней восьмёрки.', '', ''],
-    ['exp-1', 'expression', 1, 'Взгляд, осанка и работа с камерой', 24, 'Убираем зажим перед камерой, учимся держать взгляд и уверенную осанку.', 'Кадр выглядит дорого и уверенно с первых секунд.', '', ''],
-    ['exp-2', 'expression', 2, 'Контраст образов: дерзость и мягкость', 33, 'Тренируем переключение состояний и подачу через мимику и динамику тела.', 'Танец перестаёт быть однообразным и запоминается.', '', ''],
-    ['exp-3', 'expression', 3, 'Сценический магнетизм и драматургия номера', 40, 'Строим арку выступления и работаем со вниманием зала и камеры.', 'Мощная сценическая подача для съёмок и кастингов.', '', ''],
-    ['imp-1', 'improvisation', 1, 'Снятие зажимов и базовые паттерны фристайла', 27, 'Простые связки-опоры для свободного танца под любой незнакомый трек.', 'Исчезает ступор, когда выключается счёт и идёт фристайл.', '', ''],
-    ['imp-2', 'improvisation', 2, 'Смена уровней и свободная реакция на музыку', 35, 'Учимся переходить между верхом, серединой и партером в импровизации.', 'Живой и разнообразный фристайл без однообразных повторов.', '', ''],
-    ['imp-3', 'improvisation', 3, 'Авторский стиль и непрерывный фристайл 2 минуты', 42, 'Собираем свой узнаваемый словарь движений и держим форму 2 минуты подряд.', 'Уверенность на баттлах и съёмках с одного дубля.', '', ''],
-  ];
+const LEGACY_MOCK_SEED_ISO = '2026-12-20T00:00:00.000Z';
 
-  /** @type {import('./_adminStore.d.ts').AdminLessonEntry[]} */
-  const lessons = rows.map(([id, skillId, level, title, duration, description, benefit, videoId, embedUrl]) => ({
-    id: String(id),
-    skillId: String(skillId),
-    internalLevel: /** @type {1 | 2 | 3} */ (Number(level)),
-    title: String(title),
-    description: String(description),
-    benefit: String(benefit),
-    durationMinutes: Number(duration),
-    instruction: 'Повторяй связку под счёт, затем под музыку. При желании сними короткий фрагмент для разбора куратора.',
-    coverUrl: '',
-    kinescopeVideoId: String(videoId),
-    kinescopeEmbedUrl: String(embedUrl),
-    publishStatus: 'published',
-    accessType: 'route',
-    publishedAtIso: nowIso,
-    updatedAtIso: nowIso,
-  }));
-
-  lessons.push({
-    id: 'bonus-warmup',
-    skillId: 'strength',
-    internalLevel: 1,
-    title: 'Бонус: разминка стоп и коленей перед каблуками',
-    description: 'Короткая подготовка суставов и стопы перед каждой тренировкой на шпильках.',
-    benefit: 'Снижает нагрузку на голеностоп и повышает устойчивость.',
-    durationMinutes: 6,
-    instruction: 'Выполняй перед основным уроком 2–3 раза в неделю.',
-    coverUrl: '',
-    kinescopeVideoId: '',
-    kinescopeEmbedUrl: '',
-    publishStatus: 'published',
-    accessType: 'bonus',
-    publishedAtIso: nowIso,
-    updatedAtIso: nowIso,
+/**
+ * Удаляет нетронутые сидовые (моковые) 18 уроков + bonus-warmup,
+ * сохраняя любые реальные уроки или уроки, в которых уже прикреплено видео или сделаны правки.
+ *
+ * @param {unknown} lessons
+ * @returns {{ cleaned: import('./_adminStore.d.ts').AdminLessonEntry[]; removed: boolean }}
+ */
+export function stripUntouchedMockLessons(lessons) {
+  if (!Array.isArray(lessons)) {
+    return { cleaned: [], removed: false };
+  }
+  const cleaned = lessons.filter((l) => {
+    if (!l || typeof l !== 'object') return false;
+    const isLegacyId = LEGACY_MOCK_LESSON_IDS.has(String(l.id || ''));
+    const hasNoVideo =
+      !String(l.kinescopeVideoId || '').trim() && !String(l.kinescopeEmbedUrl || '').trim();
+    const isUntouchedSeedTime =
+      l.updatedAtIso === LEGACY_MOCK_SEED_ISO || l.publishedAtIso === LEGACY_MOCK_SEED_ISO;
+    return !(isLegacyId && hasNoVideo && isUntouchedSeedTime);
   });
-  return lessons;
+  return { cleaned, removed: cleaned.length !== lessons.length };
 }
 
 function createDefaultChatSettings(curators = []) {
@@ -184,7 +148,7 @@ export function createEmptyAdminStore() {
     staff: [],
     curators: [],
     members: [],
-    lessons: createDefaultLessonCatalog(),
+    lessons: [],
     chatSettings: {
       clubChannelLink: 'https://t.me/highheelsclub_cohort1',
       curatorChatPool: [],
@@ -621,8 +585,7 @@ export function upsertLesson(store, actor, payload, now = new Date()) {
 }
 
 /**
- * Удаление дополнительного/пользовательского урока или черновика.
- * 18 базовых уроков маршрута защищены от случайного удаления.
+ * Удаление урока или черновика из каталога.
  *
  * @param {import('./_adminStore.d.ts').AdminStoreData} store
  * @param {import('./_adminStore.d.ts').StaffActor} actor
@@ -633,13 +596,6 @@ export function deleteLesson(store, actor, lessonId) {
   const cleanId = String(lessonId || '').trim();
   if (!cleanId) {
     const err = /** @type {Error & { statusCode?: number }} */ (new Error('Не указан ID урока.'));
-    err.statusCode = 400;
-    throw err;
-  }
-  if (CORE_LESSON_IDS.has(cleanId)) {
-    const err = /** @type {Error & { statusCode?: number }} */ (
-      new Error('Базовый урок маршрута нельзя удалить — переведите его в «Черновик», чтобы скрыть от участниц.')
-    );
     err.statusCode = 400;
     throw err;
   }
@@ -857,17 +813,26 @@ function hasUpstashConfig() {
   );
 }
 
+async function normalizeLoadedAdminStore(parsed) {
+  const { cleaned, removed } = stripUntouchedMockLessons(parsed?.lessons);
+  const store = {
+    staff: Array.isArray(parsed?.staff) ? parsed.staff : [],
+    curators: Array.isArray(parsed?.curators) ? parsed.curators : [],
+    members: Array.isArray(parsed?.members) ? parsed.members : [],
+    lessons: cleaned,
+    chatSettings: resolveChatSettings(parsed),
+  };
+  if (removed) {
+    await saveAdminStore(store).catch(() => {});
+  }
+  return store;
+}
+
 export async function loadAdminStore() {
   if (hasPostgresConfig()) {
     const parsed = await loadPgJson('admin');
     if (!parsed) return createEmptyAdminStore();
-    return {
-      staff: Array.isArray(parsed?.staff) ? parsed.staff : createEmptyAdminStore().staff,
-      curators: Array.isArray(parsed?.curators) ? parsed.curators : createEmptyAdminStore().curators,
-      members: Array.isArray(parsed?.members) ? parsed.members : [],
-      lessons: Array.isArray(parsed?.lessons) && parsed.lessons.length > 0 ? parsed.lessons : createDefaultLessonCatalog(),
-      chatSettings: resolveChatSettings(parsed),
-    };
+    return normalizeLoadedAdminStore(parsed);
   }
 
   if (hasUpstashConfig()) {
@@ -881,13 +846,7 @@ export async function loadAdminStore() {
       if (body?.result) {
         try {
           const parsed = JSON.parse(body.result);
-          return {
-            staff: Array.isArray(parsed?.staff) ? parsed.staff : createEmptyAdminStore().staff,
-            curators: Array.isArray(parsed?.curators) ? parsed.curators : createEmptyAdminStore().curators,
-            members: Array.isArray(parsed?.members) ? parsed.members : [],
-            lessons: Array.isArray(parsed?.lessons) && parsed.lessons.length > 0 ? parsed.lessons : createDefaultLessonCatalog(),
-            chatSettings: resolveChatSettings(parsed),
-          };
+          return await normalizeLoadedAdminStore(parsed);
         } catch {
           return createEmptyAdminStore();
         }
@@ -898,13 +857,7 @@ export async function loadAdminStore() {
   try {
     const raw = await fs.readFile(resolveDataFilePath(ADMIN_FILENAME), 'utf8');
     const parsed = JSON.parse(raw);
-    return {
-      staff: Array.isArray(parsed?.staff) ? parsed.staff : createEmptyAdminStore().staff,
-      curators: Array.isArray(parsed?.curators) ? parsed.curators : createEmptyAdminStore().curators,
-      members: Array.isArray(parsed?.members) ? parsed.members : [],
-      lessons: Array.isArray(parsed?.lessons) && parsed.lessons.length > 0 ? parsed.lessons : createDefaultLessonCatalog(),
-      chatSettings: resolveChatSettings(parsed),
-    };
+    return await normalizeLoadedAdminStore(parsed);
   } catch {
     return createEmptyAdminStore();
   }

@@ -28,8 +28,7 @@ import { LegalDocumentModal } from './components/LegalDocumentModal';
 import { LessonDetailModal } from './components/LessonDetailModal';
 import { UserAvatar } from './components/UserAvatar';
 import type { LegalDocId } from './data/legalDocs';
-import { LESSON_MAP } from './data/lessons';
-import { getAssignedLessonWeekMap } from './engine/routeEngine';
+import { getAssignedLessonWeekMap, resolveCatalogLesson } from './engine/routeEngine';
 import { ClubScreen } from './screens/ClubScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { LessonsScreen } from './screens/LessonsScreen';
@@ -244,7 +243,7 @@ export default function App() {
   }
 
   const selectedLesson = selectedLessonId
-    ? catalogLessons.find((l) => l.id === selectedLessonId) ?? LESSON_MAP[selectedLessonId] ?? null
+    ? resolveCatalogLesson(selectedLessonId, catalogLessons)
     : null;
 
   const openCurator = (mode: 'chat' | 'studio' | 'stats' = 'chat') => {
@@ -452,6 +451,7 @@ export default function App() {
         {activeTab === 'profile' && (
           <ProgressProfileScreen
             state={state}
+            catalogLessons={catalogLessons}
             onOpenLesson={setSelectedLessonId}
             onOpenCurator={openCurator}
             onSetSubscriptionStatus={setSubscriptionStatus}

@@ -144,15 +144,6 @@ const SUB_STATUS_LABELS: Record<string, { label: string; className: string }> = 
   none: { label: 'Нет подписки', className: 'bg-[#F3F4F6] text-[#4B5563]' },
 };
 
-const CORE_LESSON_IDS = new Set([
-  'tech-1', 'tech-2', 'tech-3',
-  'mus-1', 'mus-2', 'mus-3',
-  'plas-1', 'plas-2', 'plas-3',
-  'str-1', 'str-2', 'str-3',
-  'exp-1', 'exp-2', 'exp-3',
-  'imp-1', 'imp-2', 'imp-3',
-]);
-
 function createEmptyExpertScores(): ExpertSkillScores {
   return {
     technique: null,
@@ -614,7 +605,6 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   const previewUrl = editorLesson
     ? resolvePreviewEmbedUrl(editorLesson.kinescopeVideoId, editorLesson.kinescopeEmbedUrl)
     : '';
-  const isCoreLesson = editorLesson ? CORE_LESSON_IDS.has(editorLesson.id) : false;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#111111]/65 backdrop-blur-xs sm:items-center sm:p-4">
@@ -1139,7 +1129,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                     {/* Action Bar */}
                     <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 rounded-[22px] border border-[#E5DEE2] bg-white/95 p-3 shadow-lg backdrop-blur-sm">
                       <div className="flex flex-wrap items-center gap-2">
-                        {editorLesson.id && !isCoreLesson && (
+                        {editorLesson.id && (
                           confirmDeleteId === editorLesson.id ? (
                             <div className="flex items-center gap-1.5">
                               <button
@@ -1222,7 +1212,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                           Каталог уроков и видео
                         </h3>
                         <p className="text-xs text-[#6F686C]">
-                          18 базовых уроков программы и бонусы. Описание и видео можно менять до и
+                          Уроки и материалы клуба. Добавляйте видео, редактируйте описание до и
                           после публикации.
                         </p>
                       </div>
@@ -1311,7 +1301,9 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                       </p>
                     ) : filteredLessons.length === 0 ? (
                       <p className="rounded-2xl bg-white p-6 text-center text-xs text-[#6F686C]">
-                        По этим фильтрам уроки не найдены.
+                        {totalLessons === 0
+                          ? 'Уроков пока нет. Нажмите «Добавить урок», чтобы загрузить первое занятие.'
+                          : 'По этим фильтрам уроки не найдены.'}
                       </p>
                     ) : (
                       <div className="space-y-2.5">
@@ -2726,7 +2718,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                             </p>
                           </div>
                         </div>
-                        <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-9">
+                        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
                           {metricsReport.block1Activation.m7OnboardingStepDropoff.map((st) => (
                             <div key={st.step} className="rounded-xl bg-[#FAF8F6] p-2 text-center">
                               <p className="text-[10px] font-bold text-[#6F686C]">Шаг {st.step}</p>

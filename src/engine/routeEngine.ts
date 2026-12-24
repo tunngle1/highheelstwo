@@ -11,6 +11,7 @@ import type {
   DifficultyLevel,
   DirectionId,
   ExpertSkillScores,
+  Lesson,
   PersonalRoute,
   RouteWeekPlan,
   SkillId,
@@ -65,11 +66,53 @@ export function clampLevel(level: number): DifficultyLevel {
   return 2;
 }
 
+export const SKILL_SLOT_PREFIX: Record<SkillId, string> = {
+  technique: 'tech',
+  musicality: 'mus',
+  plasticity: 'plas',
+  strength: 'str',
+  expression: 'exp',
+  improvisation: 'imp',
+};
+
+const PREFIX_TO_SKILL_ID: Record<string, SkillId> = {
+  tech: 'technique',
+  mus: 'musicality',
+  plas: 'plasticity',
+  str: 'strength',
+  exp: 'expression',
+  imp: 'improvisation',
+};
+
+export function parseLessonSlotId(
+  id: string
+): { skillId: SkillId; level: DifficultyLevel } | null {
+  const m = /^(tech|mus|plas|str|exp|imp)-([123])$/.exec(String(id || '').trim());
+  if (!m) return null;
+  const skillId = PREFIX_TO_SKILL_ID[m[1]];
+  if (!skillId) return null;
+  return { skillId, level: Number(m[2]) as DifficultyLevel };
+}
+
+export function resolveCatalogLesson(
+  lessonId: string,
+  catalogLessons?: Lesson[]
+): Lesson | null {
+  if (!lessonId || !Array.isArray(catalogLessons) || catalogLessons.length === 0) {
+    return null;
+  }
+  const exact = catalogLessons.find((l) => l.id === lessonId);
+  if (exact) return exact;
+  const slot = parseLessonSlotId(lessonId);
+  if (!slot) return null;
+  const match = catalogLessons.find(
+    (l) => l.skillId === slot.skillId && l.level === slot.level && l.issueCode !== 'BONUS'
+  );
+  return match ?? null;
+}
+
 export function findLessonBySkillAndLevel(skillId: SkillId, level: DifficultyLevel): string {
-  const match = KRISTINA_LESSONS.find((l) => l.skillId === skillId && l.level === level);
-  if (match) return match.id;
-  const fallback = KRISTINA_LESSONS.find((l) => l.skillId === skillId);
-  return fallback ? fallback.id : KRISTINA_LESSONS[0].id;
+  return `${SKILL_SLOT_PREFIX[skillId]}-${level}`;
 }
 
 /**
@@ -334,7 +377,6 @@ export function generatePersonalRoute(params: {
     const secondaryLessonId = findLessonBySkillAndLevel(secondarySkillId, secondaryLevel);
 
     const assignedLessonIds = isCheckpointWeek ? [] : [primaryLessonId, secondaryLessonId];
-    const primaryLesson = KRISTINA_LESSONS.find((l) => l.id === primaryLessonId);
 
     const criteria = isCheckpointWeek
       ? [
@@ -342,12 +384,10 @@ export function generatePersonalRoute(params: {
           'Показать прогресс по ключевым дисциплинам месяца',
           'Получить разбор куратора и сравнение Точки А → Точки Б',
         ]
-      : primaryLesson
-      ? [
-          ...primaryLesson.criteria.slice(0, 2),
-          'Посмотреть оба урока недели в удобном для тебя порядке',
-        ]
-      : ['Изучить 2 урока недели в удобном порядке', 'Закрепить материал до контрольной недели'];
+      : [
+          'Посмотреть оба урока недели в удобном порядке',
+          'Закрепить материал до контрольной недели',
+        ];
 
     return {
       weekNumber,

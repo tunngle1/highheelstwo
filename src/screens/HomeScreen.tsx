@@ -9,7 +9,8 @@ import {
   Users,
 } from 'lucide-react';
 import { PrintStar, StickerPill, StickerVariant } from '../components/EditorialAccents';
-import { DIRECTIONS, LESSON_MAP, SKILL_MAP } from '../data/lessons';
+import { DIRECTIONS, SKILL_MAP } from '../data/lessons';
+import { resolveCatalogLesson } from '../engine/routeEngine';
 import { Lesson, MemberState, TabId } from '../types/club';
 
 interface HomeScreenProps {
@@ -35,10 +36,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const findLesson = (id?: string) => {
     if (!id) return null;
-    if (catalogLessons && catalogLessons.length > 0) {
-      return catalogLessons.find((l) => l.id === id) ?? LESSON_MAP[id] ?? null;
-    }
-    return LESSON_MAP[id] ?? null;
+    return resolveCatalogLesson(id, catalogLessons);
   };
 
   const hasRoute = Boolean(onboarding && route);
@@ -110,6 +108,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       : 'Откроется после проверки Точки А';
     stepIsLesson = true;
     onStep = () => (canOpenLessons ? onOpenLesson(primaryLesson.id) : onNavigate('route'));
+  } else if (currentWeekPlan && !currentWeekPlan.isCheckpointWeek) {
+    stepLabel = `Неделя ${currentWeekPlan.weekNumber}`;
+    stepTitle = `${SKILL_MAP[currentWeekPlan.focusSkillId].name} и ${SKILL_MAP[currentWeekPlan.secondarySkillId].name}`;
+    stepMeta = isPreLaunch
+      ? `Откроется ${lessonsStartLabel}`
+      : 'Уроки появятся после публикации в клубе';
+    onStep = () => onNavigate('route');
   }
 
   const diagnosticTitle = !diagnosticSub

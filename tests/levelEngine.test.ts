@@ -243,8 +243,7 @@ runTest('Месячный маршрут: 4 недели, 6 уникальных
   assert.equal(route.isPreliminary, true);
 
   const starter = getBaseStarterLessons();
-  assert.equal(starter.length, 6);
-  assert.ok(starter.every((l) => l.level === 1));
+  assert.equal(starter.length, 0);
 });
 
 // 8. Справочники ТЗ ред. 4: 5 направлений (без организатора), 9 целей (7 маршрутных + 2 немаршрутных), 11 пожеланий

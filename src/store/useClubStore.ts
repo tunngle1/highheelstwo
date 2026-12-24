@@ -22,14 +22,18 @@ import {
   CURATORS_BY_LEVEL,
   SINGLE_TARIFF_LABEL,
 } from '../data/clubContent';
-import { CLUB_GOALS, KRISTINA_LESSONS, LESSON_MAP, normalizeDanceStatus, normalizeDirectionId } from '../data/lessons';
+import { CLUB_GOALS, normalizeDanceStatus, normalizeDirectionId } from '../data/lessons';
 import {
   buildDancerLevelAssessment,
   DANCER_LEVELS,
   evaluateDancerLevel,
   skillRecordToAssessmentInputs,
 } from '../engine/levelEngine';
-import { generatePersonalRoute, resolveEffectiveSkillScores } from '../engine/routeEngine';
+import {
+  generatePersonalRoute,
+  parseLessonSlotId,
+  resolveEffectiveSkillScores,
+} from '../engine/routeEngine';
 import {
   CuratorRouteOverride,
   CuratorStructuredFeedback,
@@ -1126,8 +1130,9 @@ export function useClubStore() {
         let skillGainDelta: Partial<Record<SkillId, number>> | undefined;
 
         if (params.decision === 'approved') {
-          if (target.lessonId && LESSON_MAP[target.lessonId]) {
-            const sk = LESSON_MAP[target.lessonId].skillId;
+          const parsedSlot = target.lessonId ? parseLessonSlotId(target.lessonId) : null;
+          if (parsedSlot) {
+            const sk = parsedSlot.skillId;
             nextConfirmed[sk] = Math.min(10, (nextConfirmed[sk] ?? 0) + 1);
             skillGainDelta = { [sk]: 1 };
           } else if (target.disciplineId) {
@@ -1684,9 +1689,7 @@ export function useClubStore() {
   const [serverLessons, setServerLessons] = useState<AdminLessonEntry[]>([]);
   const refreshCatalogLessons = useCallback(async () => {
     const items = await fetchPublishedLessonsApi();
-    if (items.length > 0) {
-      setServerLessons(items);
-    }
+    setServerLessons(items);
   }, []);
 
   useEffect(() => {
@@ -1729,42 +1732,21 @@ export function useClubStore() {
   }, [activeUserTgId]);
 
   const catalogLessons: Lesson[] = (() => {
-    if (serverLessons.length === 0) return KRISTINA_LESSONS;
-    const byId = new Map(serverLessons.map((entry) => [entry.id, entry]));
     const levelLabelMap: Record<1 | 2 | 3, string> = {
       1: 'Новичок',
       2: 'Средний',
       3: 'Профи',
     };
 
-    // Обновляем существующие 18 уроков описаниями, названиями и длительностью из админки
-    const merged: Lesson[] = KRISTINA_LESSONS.map((base) => {
-      const override = byId.get(base.id);
-      if (!override) return base;
-      return {
-        ...base,
-        skillId: (override.skillId as SkillId) || base.skillId,
-        level: override.internalLevel || base.level,
-        levelLabel: levelLabelMap[override.internalLevel || base.level] || base.levelLabel,
-        title: override.title || base.title,
-        subtitle: override.benefit || base.subtitle,
-        description: override.description || base.description,
-        practiceTask: override.instruction || base.practiceTask,
-        durationMinutes: override.durationMinutes || base.durationMinutes,
-      };
-    });
-
-    // Добавляем новые опубликованные уроки/бонусы, созданные через админку
-    const baseIds = new Set(KRISTINA_LESSONS.map((l) => l.id));
-    for (const entry of serverLessons) {
-      if (baseIds.has(entry.id) || entry.publishStatus !== 'published') continue;
-      merged.push({
+    return serverLessons
+      .filter((entry) => entry.publishStatus === 'published')
+      .map((entry) => ({
         id: entry.id,
         skillId: (entry.skillId as SkillId) || 'technique',
         level: entry.internalLevel || 1,
         levelLabel: levelLabelMap[entry.internalLevel || 1] || 'Новичок',
         title: entry.title || 'Новый урок',
-        subtitle: entry.benefit || 'Дополнительный материал клуба',
+        subtitle: entry.benefit || 'Материал клуба',
         teacher: 'Кристина Кулакова',
         durationMinutes: entry.durationMinutes || 8,
         bpm: '—',
@@ -1774,11 +1756,8 @@ export function useClubStore() {
         criteria: ['Посмотреть урок целиком', 'Закрепить связку под музыку'],
         chapters: [],
         visualTheme: entry.accessType === 'bonus' ? 'hot_pink' : 'noir',
-        issueCode: entry.accessType === 'bonus' ? 'BONUS' : 'NEW',
-      });
-    }
-
-    return merged;
+        issueCode: entry.accessType === 'bonus' ? 'BONUS' : 'УРОК',
+      }));
   })();
 
   return {

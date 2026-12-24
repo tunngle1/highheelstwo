@@ -97,6 +97,10 @@ export interface CuratorWorkloadRow {
   pendingPointBCount: number;
 }
 
+export function stripUntouchedMockLessons(lessons: unknown): {
+  cleaned: AdminLessonEntry[];
+  removed: boolean;
+};
 export function createEmptyAdminStore(): AdminStoreData;
 export function resolveStaffActor(
   store: AdminStoreData,

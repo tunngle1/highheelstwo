@@ -5,10 +5,9 @@ import { getStatusLabel } from '../components/LessonDetailModal';
 import {
   CHOREO_AND_ROUTINES,
   getLessonCoverImage,
-  KRISTINA_LESSONS,
   SKILL_MAP,
 } from '../data/lessons';
-import { getAssignedLessonWeekMap } from '../engine/routeEngine';
+import { getAssignedLessonWeekMap, resolveCatalogLesson } from '../engine/routeEngine';
 import { Lesson, MemberState } from '../types/club';
 
 interface LessonsScreenProps {
@@ -28,7 +27,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
   onOpenLesson,
   onToggleSaved,
 }) => {
-  const allLessons = catalogLessons && catalogLessons.length > 0 ? catalogLessons : KRISTINA_LESSONS;
+  const allLessons = catalogLessons ?? [];
   const [scope, setScope] = useState<'all' | 'saved' | 'completed'>('all');
 
   const assignedMap = useMemo(() => getAssignedLessonWeekMap(state.route), [state.route]);
@@ -64,24 +63,45 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
 
   // Все уроки программы сгруппированы по неделям / датам открытия
   const weekGroups = useMemo(() => {
+    if (allLessons.length === 0) return [];
     if (!state.route) {
       return [
         {
-          key: 'base',
-          label: 'Базовые уроки клуба',
-          lessons: allLessons.filter((l) => l.level === 1),
+          key: 'catalog',
+          label: 'Уроки клуба',
+          lessons: allLessons,
         },
       ];
     }
 
+    const usedIds = new Set<string>();
     const studyWeeks = state.route.weeks.filter((w) => !w.isCheckpointWeek && w.assignedLessonIds.length > 0);
-    return studyWeeks.map((wp) => ({
-      key: `w-${wp.weekNumber}`,
-      label: `Неделя ${wp.weekNumber} · ${wp.unlockDateLabel}`,
-      lessons: wp.assignedLessonIds
-        .map((id) => allLessons.find((l) => l.id === id))
-        .filter((l): l is Lesson => Boolean(l)),
-    }));
+    const groups = studyWeeks
+      .map((wp) => {
+        const lessons = wp.assignedLessonIds
+          .map((id) => resolveCatalogLesson(id, allLessons))
+          .filter((l): l is Lesson => {
+            if (!l) return false;
+            usedIds.add(l.id);
+            return true;
+          });
+        return {
+          key: `w-${wp.weekNumber}`,
+          label: `Неделя ${wp.weekNumber} · ${wp.unlockDateLabel}`,
+          lessons,
+        };
+      })
+      .filter((g) => g.lessons.length > 0);
+
+    const extras = allLessons.filter((l) => !usedIds.has(l.id));
+    if (extras.length > 0) {
+      groups.push({
+        key: 'extras',
+        label: 'Дополнительные материалы',
+        lessons: extras,
+      });
+    }
+    return groups;
   }, [state.route, allLessons]);
 
   const savedLessons = useMemo(
@@ -299,8 +319,19 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
         </button>
       </div>
 
-      {/* TAB 1: ВСЕ УРОКИ (хронология недель + хорео и рутины) */}
+      {/* TAB 1: ВСЕ УРОКИ (хронология недель + дополнительные материалы) */}
       {scope === 'all' && (
+        allLessons.length === 0 && CHOREO_AND_ROUTINES.length === 0 ? (
+          <div className="rounded-[20px] border border-[#E2DADD] bg-white px-6 py-8 text-center sm:py-10">
+            <EmptyStateStar variant="leopard-pink" size="lg" />
+            <p className="mt-3 text-sm font-extrabold text-[#111111]">
+              Уроки появятся скоро
+            </p>
+            <p className="mt-1 text-xs text-[#6F686C]">
+              Команда клуба загрузит программу к старту потока.
+            </p>
+          </div>
+        ) : (
         <div className="space-y-5">
           {weekGroups.map((group) => (
             <section key={group.key} className="space-y-2.5">
@@ -319,6 +350,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
           ))}
 
           {/* Отдельные хореографии и рутины плоским списком */}
+          {CHOREO_AND_ROUTINES.length > 0 && (
           <section className="space-y-2.5 pt-1">
             <div className="flex items-center gap-2 px-0.5">
               <span className="h-2.5 w-2.5 rounded-full bg-[#111111]" />
@@ -382,7 +414,9 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
               ))}
             </div>
           </section>
+          )}
         </div>
+        )
       )}
 
       {/* TAB 2: ИЗБРАННОЕ */}

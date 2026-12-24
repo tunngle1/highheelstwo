@@ -10,6 +10,7 @@ import {
   listMembersForActor,
   resolveStaffActor,
   setStaffRole,
+  stripUntouchedMockLessons,
   updateChatSettings,
   upsertLesson,
   upsertMemberProfile,
@@ -249,9 +250,66 @@ test('RBAC: owner-only setStaffRole, curator sees only assigned members, reassig
   assert.equal(listMembersForActor(store, curAlina!).length, 0);
   assert.throws(() => assertCuratorMemberAccess(store, curAlina!, 'tg_m1'), /доступ закрыт/);
 
-  // Редактирование базового урока (18 комбинаций совпадают с KRISTINA_LESSONS: tech-1..imp-3)
-  assert.equal(store.lessons.some((l) => l.id === 'tech-1'), true);
-  assert.equal(store.lessons.some((l) => l.id === 'imp-3'), true);
+  // Новый пустой каталог не содержит 19 моковых уроков и бонусов
+  assert.equal(createEmptyAdminStore().lessons.length, 0);
+
+  // Автоочистка нетронутых сидовых уроков сохраняет изменённые/реальные уроки
+  const legacyMixed = [
+    {
+      id: 'tech-1',
+      skillId: 'technique',
+      internalLevel: 1,
+      title: 'Старый мок',
+      description: '',
+      benefit: '',
+      durationMinutes: 28,
+      instruction: '',
+      kinescopeVideoId: '',
+      kinescopeEmbedUrl: '',
+      publishStatus: 'published',
+      accessType: 'route',
+      publishedAtIso: '2026-12-20T00:00:00.000Z',
+      updatedAtIso: '2026-12-20T00:00:00.000Z',
+    },
+    {
+      id: 'bonus-warmup',
+      skillId: 'strength',
+      internalLevel: 1,
+      title: 'Бонус: разминка стоп и коленей перед каблуками',
+      description: '',
+      benefit: '',
+      durationMinutes: 6,
+      instruction: '',
+      kinescopeVideoId: '',
+      kinescopeEmbedUrl: '',
+      publishStatus: 'published',
+      accessType: 'bonus',
+      publishedAtIso: '2026-12-20T00:00:00.000Z',
+      updatedAtIso: '2026-12-20T00:00:00.000Z',
+    },
+    {
+      id: 'tech-2',
+      skillId: 'technique',
+      internalLevel: 2,
+      title: 'Реальный урок с видео',
+      description: 'Настоящее видео',
+      benefit: '',
+      durationMinutes: 15,
+      instruction: '',
+      kinescopeVideoId: 'real-vid-1',
+      kinescopeEmbedUrl: '',
+      publishStatus: 'published',
+      accessType: 'route',
+      publishedAtIso: '2026-12-20T00:00:00.000Z',
+      updatedAtIso: '2026-12-20T00:00:00.000Z',
+    },
+  ];
+  const purgeRes = stripUntouchedMockLessons(legacyMixed);
+  assert.equal(purgeRes.removed, true);
+  assert.equal(purgeRes.cleaned.length, 1);
+  assert.equal(purgeRes.cleaned[0].id, 'tech-2');
+
+  // Редактирование и удаление любого урока (включая ID tech-1) разрешено
   const lessonRes = upsertLesson(store, admin!, {
     id: 'tech-1',
     title: 'Техника шагов (обновлено)',
@@ -262,12 +320,12 @@ test('RBAC: owner-only setStaffRole, curator sees only assigned members, reassig
   assert.equal(lessonRes.lesson.title, 'Техника шагов (обновлено)');
   assert.equal(lessonRes.lesson.description, 'Подробное описание до публикации');
 
-  // Защищаем базовые уроки маршрута от удаления
-  assert.throws(() => deleteLesson(lessonRes.store, admin!, 'tech-1'), /нельзя удалить/);
+  const deletedTech1 = deleteLesson(lessonRes.store, admin!, 'tech-1');
+  assert.equal(deletedTech1.store.lessons.some((l) => l.id === 'tech-1'), false);
 
   // Создание нового черновика -> правка описания ДО публикации -> публикация -> правка ПОСЛЕ публикации -> удаление
   const created = upsertLesson(
-    lessonRes.store,
+    deletedTech1.store,
     admin!,
     {
       title: 'Бонус: сценический взгляд',

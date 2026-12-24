@@ -13,8 +13,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { uploadVideoToKinescope } from '../api/videoUploadApi';
 import { PrintStar, StickerPill, WeekCardSwooshStar } from '../components/EditorialAccents';
 import { getStatusLabel } from '../components/LessonDetailModal';
-import { LESSON_MAP, SKILL_MAP } from '../data/lessons';
-import { getBaseStarterLessons } from '../engine/routeEngine';
+import { SKILL_MAP, SKILLS } from '../data/lessons';
+import { parseLessonSlotId, resolveCatalogLesson } from '../engine/routeEngine';
 import { Lesson, MemberState, SkillId } from '../types/club';
 import {
   MAX_HOMEWORK_VIDEO_SECONDS,
@@ -54,10 +54,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   onStartOnboarding,
 }) => {
   const { route, onboarding, submissions, watchedLessonIds, confirmedScores, user } = state;
-  const findLesson = (id: string) =>
-    (catalogLessons && catalogLessons.length > 0
-      ? catalogLessons.find((l) => l.id === id)
-      : undefined) ?? LESSON_MAP[id];
+  const findLesson = (id: string) => resolveCatalogLesson(id, catalogLessons);
   const isPreLaunch = Boolean(user?.isPreLaunch);
   const lessonsStartLabel = user?.lessonsStartLabel || user?.cohortStartLabel || '11 января';
   const isRouteConfirmed = Boolean(
@@ -96,7 +93,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   const [improvPreviewUrl, setImprovPreviewUrl] = useState<string | undefined>(undefined);
   const [improvLink, setImprovLink] = useState('');
 
-  const baseStarterLessons = getBaseStarterLessons();
+  const liveLessonsList = catalogLessons ?? [];
 
   if (!route || !onboarding) {
     return (
@@ -140,33 +137,47 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
         <section className="rounded-[18px] border border-[#E2DADD] bg-white">
           <div className="border-b border-[#EAE3E6] px-4 py-3.5 sm:px-5">
             <h3 className="text-sm font-extrabold text-[#111111]">
-              Как откроются уроки
+              {liveLessonsList.length > 0 ? 'Как откроются уроки' : '6 дисциплин программы'}
             </h3>
             <p className="mt-0.5 text-xs text-[#6F686C]">
               После анкеты и проверки видео Точки А куратором уроки станут доступны{' '}
-              <strong>{lessonsStartLabel}</strong>. Ниже — примеры тем клуба:
+              <strong>{lessonsStartLabel}</strong>.
             </p>
           </div>
           <div className="divide-y divide-[#EAE3E6]">
-            {baseStarterLessons.map((lesson) => {
-              const live = findLesson(lesson.id) ?? lesson;
-              return (
-                <div
-                  key={lesson.id}
-                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left opacity-80 sm:px-5"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-[#111111] sm:text-sm">
-                      {live.issueCode} · {live.title}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-[#6F686C]">
-                      {SKILL_MAP[live.skillId].shortName} · {live.durationMinutes} мин
-                    </p>
+            {liveLessonsList.length > 0
+              ? liveLessonsList.map((live) => (
+                  <div
+                    key={live.id}
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left opacity-80 sm:px-5"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-[#111111] sm:text-sm">
+                        {live.issueCode} · {live.title}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[#6F686C]">
+                        {SKILL_MAP[live.skillId].shortName} · {live.durationMinutes} мин
+                      </p>
+                    </div>
+                    <Lock className="h-4 w-4 shrink-0 text-[#E91E78]" />
                   </div>
-                  <Lock className="h-4 w-4 shrink-0 text-[#E91E78]" />
-                </div>
-              );
-            })}
+                ))
+              : SKILLS.map((skill) => (
+                  <div
+                    key={skill.id}
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left opacity-85 sm:px-5"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-[#111111] sm:text-sm">
+                        {skill.name}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[#6F686C]">
+                        {skill.description}
+                      </p>
+                    </div>
+                    <Lock className="h-4 w-4 shrink-0 text-[#E91E78]" />
+                  </div>
+                ))}
           </div>
         </section>
       </div>
@@ -616,7 +627,33 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
               </p>
               {weekPlan.assignedLessonIds.map((lessonId, idx) => {
                 const lesson = findLesson(lessonId);
-                if (!lesson) return null;
+                if (!lesson) {
+                  const slot = parseLessonSlotId(lessonId);
+                  const fallbackSkill = slot
+                    ? SKILL_MAP[slot.skillId]
+                    : idx === 0
+                    ? SKILL_MAP[weekPlan.focusSkillId]
+                    : SKILL_MAP[weekPlan.secondarySkillId];
+                  return (
+                    <div
+                      key={`${lessonId}-${idx}`}
+                      className="flex w-full items-center justify-between gap-3 rounded-[16px] border border-dashed border-[#D9CDD2] bg-[#FAF8F6] p-3.5 text-left opacity-85"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold text-[#E91E78]">
+                          УРОК 0{idx + 1} · {fallbackSkill.shortName}
+                        </p>
+                        <p className="mt-0.5 text-sm font-extrabold text-[#111111]">
+                          {fallbackSkill.name}
+                        </p>
+                        <p className="mt-1 text-[11px] text-[#6F686C]">
+                          Урок появится в программе к старту недели
+                        </p>
+                      </div>
+                      <Lock className="h-4 w-4 shrink-0 text-[#8E8589]" />
+                    </div>
+                  );
+                }
                 const watched = watchedLessonIds.includes(lesson.id);
                 const latestSub = submissions.find(
                   (s) => s.type === 'practice' && s.lessonId === lesson.id

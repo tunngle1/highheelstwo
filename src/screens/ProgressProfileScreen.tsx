@@ -18,13 +18,14 @@ import type { LegalDocId } from '../data/legalDocs';
 import {
   DANCE_STATUS_OPTIONS,
   DIRECTIONS,
-  LESSON_MAP,
   normalizeDanceStatus,
   SKILLS,
 } from '../data/lessons';
+import { resolveCatalogLesson } from '../engine/routeEngine';
 import {
   DancerLevelAssessment,
   DifficultyLevel,
+  Lesson,
   LevelChangeHistoryEntry,
   LevelChangeSource,
   MemberState,
@@ -33,6 +34,7 @@ import {
 
 interface ProgressProfileScreenProps {
   state: MemberState;
+  catalogLessons?: Lesson[];
   onOpenLesson: (lessonId: string) => void;
   onOpenCurator: (mode?: 'chat' | 'studio' | 'stats') => void;
   onSetSubscriptionStatus: (status: SubscriptionStatus) => void;
@@ -76,6 +78,7 @@ function formatIsoRu(iso: string): string {
 
 export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
   state,
+  catalogLessons,
   onOpenLesson,
   onStartOnboarding,
   onOpenLegalDoc,
@@ -568,7 +571,9 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
                 <div className="space-y-2">
                   {submissions.map((sub) => {
                     const st = getStatusLabel(sub.status);
-                    const lesson = sub.lessonId ? LESSON_MAP[sub.lessonId] : null;
+                    const lesson = sub.lessonId
+                      ? resolveCatalogLesson(sub.lessonId, catalogLessons)
+                      : null;
                     return (
                       <div
                         key={sub.id}
