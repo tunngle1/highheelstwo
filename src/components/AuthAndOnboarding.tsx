@@ -53,13 +53,12 @@ import {
 } from '../utils/videoValidation';
 
 interface TelegramEntryProps {
-  onLoginExisting: () => void;
+  onLoginExisting?: () => void;
   onLoginNew: (name: string, handle: string) => void;
 }
 
 /** Экран входа через Telegram в том же ч/б + розовый editorial стиле */
 export const TelegramEntryScreen: React.FC<TelegramEntryProps> = ({
-  onLoginExisting,
   onLoginNew,
 }) => {
   const [showNewForm, setShowNewForm] = useState(false);
@@ -122,14 +121,6 @@ export const TelegramEntryScreen: React.FC<TelegramEntryProps> = ({
                 <span>Войти в клуб</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
-
-              <button
-                type="button"
-                onClick={onLoginExisting}
-                className="flex min-h-[44px] w-full items-center justify-center text-sm font-semibold text-white/90 underline underline-offset-4 hover:text-[#F4A6C8]"
-              >
-                Уже с нами? Войти (@valeria_moves)
-              </button>
             </div>
           ) : (
             <form
@@ -178,6 +169,38 @@ export const TelegramEntryScreen: React.FC<TelegramEntryProps> = ({
   );
 };
 
+function useSecretLogoTap(onUnlock?: () => void) {
+  const countRef = useRef(0);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
+
+  return () => {
+    if (!onUnlock) return;
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    countRef.current += 1;
+    if (countRef.current >= 10) {
+      countRef.current = 0;
+      hapticNotification('success');
+      onUnlock();
+      return;
+    }
+    timerRef.current = window.setTimeout(() => {
+      countRef.current = 0;
+      timerRef.current = null;
+    }, 1200);
+  };
+}
+
 interface SubscriptionPaywallProps {
   user: TelegramUserProfile;
   onActivateSubscription: (status: SubscriptionStatus) => void;
@@ -193,6 +216,7 @@ interface SubscriptionPaywallProps {
     dealNumber?: string;
     error?: string;
   }>;
+  onSecretEnterApp?: () => void;
   onLogout: () => void;
 }
 
@@ -202,8 +226,10 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
   onRefreshSubscription,
   onClaimByEmail,
   onStartApiCheckout,
+  onSecretEnterApp,
   onLogout,
 }) => {
+  const handleLogoTap = useSecretLogoTap(onSecretEnterApp);
   const useApiCheckout = Boolean(user.apiCheckoutEnabled && onStartApiCheckout);
   const [checking, setChecking] = useState(false);
   const [checkoutLoading, setCheckoutLoading] = useState(false);
@@ -290,7 +316,10 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
 
         {/* Top bar */}
         <div className="relative z-10 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+          <div
+            onClick={handleLogoTap}
+            className="flex cursor-default select-none items-center gap-2 min-w-0"
+          >
             <BrandStarSticker className="shrink-0" />
             <span className="font-display truncate text-[20px] leading-none uppercase text-[#111111]">
               HIGH HEELS CLUB
@@ -555,6 +584,7 @@ interface PreAccessCountdownProps {
   canBypassPreview?: boolean;
   onBypassPreview?: () => void;
   onBackToPaywallTest?: () => void;
+  onSecretEnterApp?: () => void;
   onRefreshSubscription?: () => Promise<boolean>;
   onLogout: () => void;
 }
@@ -568,9 +598,11 @@ export const PreAccessCountdownScreen: React.FC<PreAccessCountdownProps> = ({
   canBypassPreview = false,
   onBypassPreview,
   onBackToPaywallTest,
+  onSecretEnterApp,
   onRefreshSubscription,
   onLogout,
 }) => {
+  const handleLogoTap = useSecretLogoTap(onSecretEnterApp);
   const parsedTarget = Date.parse(user.appOpenIso || '2027-01-04T00:00:00+03:00');
   const targetMs = Number.isFinite(parsedTarget)
     ? parsedTarget
@@ -629,7 +661,10 @@ export const PreAccessCountdownScreen: React.FC<PreAccessCountdownProps> = ({
 
         {/* Top bar */}
         <div className="relative z-10 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+          <div
+            onClick={handleLogoTap}
+            className="flex cursor-default select-none items-center gap-2 min-w-0"
+          >
             <BrandStarSticker className="shrink-0" />
             <span className="font-display truncate text-[20px] leading-none uppercase text-[#111111]">
               HIGH HEELS CLUB

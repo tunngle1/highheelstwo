@@ -41,7 +41,7 @@ const CORE_LESSON_IDS = new Set([
 function createDefaultLessonCatalog() {
   const nowIso = '2026-12-20T00:00:00.000Z';
   const rows = [
-    ['tech-1', 'technique', 1, 'Ось, стопа и уверенный шаг на каблуках', 28, 'Разбираем постановку стопы, распределение веса на шпильке и уверенный шаг без завала коленей.', 'Уверенная база и стабильный шаг с первой тренировки.', '6c188475-761a-48e4-85b4-924de7663986', 'https://kinescope.io/embed/emc6FXqCmf4iy3gay2Uumw'],
+    ['tech-1', 'technique', 1, 'Ось, стопа и уверенный шаг на каблуках', 28, 'Разбираем постановку стопы, распределение веса на шпильке и уверенный шаг без завала коленей.', 'Уверенная база и стабильный шаг с первой тренировки.', '', ''],
     ['tech-2', 'technique', 2, 'Повороты, переносы веса и чистые линии', 36, 'Контроль оси во вращениях, точные переносы веса и аккуратные линии ног.', 'Чистые вращения и стабильность на связках средней скорости.', '', ''],
     ['tech-3', 'technique', 3, 'Скоростная техника, партер и сложные переходы', 44, 'Продвинутая работа на высокой скорости, уверенные переходы в партер и обратно.', 'Контроль сложной коммерческой хореографии на каблуках.', '', ''],
     ['mus-1', 'musicality', 1, 'Счёт, бит и базовые акценты трека', 25, 'Учимся слышать структуру трека, сильные доли и ставить акценты точно в бит.', 'Движения становятся собранными и ложатся в музыку.', '', ''],
@@ -180,48 +180,21 @@ function pickLeastLoadedChat(store, membersList) {
 
 /** @returns {import('./_adminStore.d.ts').AdminStoreData} */
 export function createEmptyAdminStore() {
-  const curators = [
-    {
-      id: 'cur_alina',
-      name: 'Алина Соколова',
-      telegramId: 'curator_alina',
-      telegramChatLink: 'https://t.me/alina_hhc',
-      createdAtIso: '2026-12-20T00:00:00.000Z',
-    },
-    {
-      id: 'cur_kate',
-      name: 'Катя Волкова',
-      telegramId: 'curator_kate',
-      telegramChatLink: 'https://t.me/kate_hhc',
-      createdAtIso: '2026-12-20T00:00:00.000Z',
-    },
-  ];
   return {
-    staff: [
-      {
-        telegramId: 'owner_staff',
-        name: 'Кристина (владелец)',
-        username: 'kristina_owner',
-        role: 'owner',
-        curatorId: 'cur_owner',
-        curatorChatLink: 'https://t.me/kristina_heels_club',
-        updatedAtIso: '2026-12-20T00:00:00.000Z',
-      },
-      {
-        telegramId: 'curator_alina',
-        name: 'Алина Соколова',
-        username: 'alina_hhc',
-        role: 'curator',
-        curatorId: 'cur_alina',
-        curatorChatLink: 'https://t.me/alina_hhc',
-        updatedAtIso: '2026-12-20T00:00:00.000Z',
-      },
-    ],
-    curators,
+    staff: [],
+    curators: [],
     members: [],
     lessons: createDefaultLessonCatalog(),
-    chatSettings: createDefaultChatSettings(curators),
+    chatSettings: {
+      clubChannelLink: 'https://t.me/highheelsclub_cohort1',
+      curatorChatPool: [],
+      autoDistributeEnabled: true,
+    },
   };
+}
+
+function normalizeStaffTgId(raw) {
+  return String(raw || '').trim().replace(/^tg_/i, '').toLowerCase();
 }
 
 function safeEqual(a, b) {
@@ -264,19 +237,53 @@ export function resolveStaffActor(store, { passcode = '', telegramId = '', env =
       };
     }
     if (safeEqual(cleanCode, curatorCode)) {
-      const matched = (store.curators || []).find((c) => c.telegramId === cleanTg);
+      const normClean = normalizeStaffTgId(cleanTg);
+      if (normClean) {
+        const matchedCurator = (store.curators || []).find(
+          (c) => normalizeStaffTgId(c.telegramId) === normClean
+        );
+        if (matchedCurator) {
+          return {
+            telegramId: cleanTg,
+            name: matchedCurator.name || 'Куратор клуба',
+            role: 'curator',
+            curatorId: matchedCurator.id,
+          };
+        }
+        const matchedStaff = (store.staff || []).find(
+          (s) => s.role === 'curator' && normalizeStaffTgId(s.telegramId) === normClean
+        );
+        if (matchedStaff) {
+          return {
+            telegramId: cleanTg,
+            name: matchedStaff.name || 'Куратор клуба',
+            role: 'curator',
+            curatorId: matchedStaff.curatorId || `cur_${normClean}`,
+          };
+        }
+        return {
+          telegramId: cleanTg,
+          name: 'Куратор клуба',
+          role: 'curator',
+          curatorId: `cur_${normClean}`,
+        };
+      }
+      const firstCurator = (store.curators || [])[0];
       return {
-        telegramId: cleanTg || 'curator_alina',
-        name: matched?.name || 'Алина Соколова',
+        telegramId: firstCurator?.telegramId || 'curator_staff',
+        name: firstCurator?.name || 'Куратор клуба',
         role: 'curator',
-        curatorId: matched?.id || 'cur_alina',
+        curatorId: firstCurator?.id || 'cur_default',
       };
     }
     return null;
   }
 
   if (cleanTg) {
-    const entry = (store.staff || []).find((s) => s.telegramId === cleanTg);
+    const normClean = normalizeStaffTgId(cleanTg);
+    const entry = (store.staff || []).find(
+      (s) => normalizeStaffTgId(s.telegramId) === normClean
+    );
     if (entry && (entry.role === 'owner' || entry.role === 'admin' || entry.role === 'curator')) {
       return {
         telegramId: entry.telegramId,

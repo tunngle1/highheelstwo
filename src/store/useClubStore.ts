@@ -20,11 +20,6 @@ import {
 } from '../api/videoUploadApi';
 import {
   CURATORS_BY_LEVEL,
-  DEMO_CURATOR_MESSAGES,
-  DEMO_EXISTING_USER,
-  DEMO_INITIAL_SUBMISSIONS,
-  DEMO_NOTIFICATIONS,
-  INITIAL_COMMUNITY_POSTS,
   SINGLE_TARIFF_LABEL,
 } from '../data/clubContent';
 import { CLUB_GOALS, KRISTINA_LESSONS, LESSON_MAP, normalizeDanceStatus, normalizeDirectionId } from '../data/lessons';
@@ -136,17 +131,17 @@ export function getTelegramDetectedUser(): TelegramUserProfile | null {
     firstName: tgUser.first_name || 'Участница',
     lastName: tgUser.last_name || '',
     photoUrl: tgUser.photo_url || undefined,
-    cohortNumber: 58,
+    cohortNumber: 1,
     cohortTotal: 150,
-    launchDateLabel: '20 декабря 2026',
+    launchDateLabel: '11 января 2027',
     tariffLabel: SINGLE_TARIFF_LABEL,
-    subscriptionStatus: 'active',
-    subscriptionValidUntil: '11 февраля 2027',
+    subscriptionStatus: 'none',
+    subscriptionValidUntil: 'Проверяем доступ...',
     ...getDefaultCohortState(),
-    curatorName: CURATORS_BY_LEVEL[1].name,
-    curatorHandle: CURATORS_BY_LEVEL[1].handle,
-    curatorGroupLabel: CURATORS_BY_LEVEL[1].groupLabel,
-    curatorChatLink: CURATORS_BY_LEVEL[1].chatLink,
+    curatorName: 'Куратор клуба',
+    curatorHandle: '',
+    curatorGroupLabel: '',
+    curatorChatLink: 'https://t.me/highheelsclub_support',
     communityChatLink: 'https://t.me/highheelsclub_cohort1',
   };
 }
@@ -174,142 +169,6 @@ function createFallbackAssessment(
   return buildDancerLevelAssessment(fallbackEval, selectedLevel, updatedAtIso);
 }
 
-function buildDemoReturningState(): MemberState {
-  const initialScores: Record<SkillId, number> = {
-    technique: 3,
-    musicality: 6,
-    plasticity: 5,
-    strength: 3,
-    expression: 6,
-    improvisation: 4,
-  };
-
-  const confirmedScores: Record<SkillId, number> = {
-    technique: 5,
-    musicality: 6,
-    plasticity: 5,
-    strength: 4,
-    expression: 7,
-    improvisation: 4,
-  };
-
-  const levelAssessment = createFallbackAssessment(
-    initialScores,
-    2,
-    '2026-12-20T10:00:00.000Z'
-  );
-
-  const curatorOverride: CuratorRouteOverride = {
-    updatedAt: '22 декабря 2026',
-    curatorName: 'Алина Соколова',
-    note: 'После стартовой диагностики усилили базу техники и силы тела на первые 4 недели, а в музыкальности сразу открыли Уровень 2.',
-    priorityOrder: [
-      'technique',
-      'musicality',
-      'strength',
-      'plasticity',
-      'expression',
-      'improvisation',
-    ],
-    levelOverrides: {
-      technique: 1,
-      musicality: 2,
-      strength: 1,
-    },
-  };
-
-  const route = generatePersonalRoute({
-    directionId: 'artist',
-    primaryGoalId: 'casting',
-    primaryGoal: CLUB_GOALS[0].label,
-    selectedWishes: ['clean_choreo', 'stage_presence'],
-    scores: initialScores,
-    selectedLevel: levelAssessment.selected_level,
-    cycleNumber: 1,
-    startedAt: '11 января 2027',
-    currentWeek: 2,
-    isPreliminary: false,
-    curatorDiagnosticScores: confirmedScores,
-    curatorOverride,
-  });
-
-  const onboarding: OnboardingData = {
-    completedAt: '11 января 2027',
-    memberName: DEMO_EXISTING_USER.firstName,
-    danceStatus: 'continuing_dancer',
-    directionId: 'artist',
-    secondaryDirectionId: 'choreographer',
-    primaryGoalId: 'casting',
-    primaryGoal: CLUB_GOALS[0].label,
-    selectedGoals: [
-      CLUB_GOALS[0].label,
-      CLUB_GOALS[3].label,
-      CLUB_GOALS[4].label,
-    ],
-    selectedQualities: [
-      'Качественнее исполнять чужое хорео',
-      'Прокачать подачу',
-    ],
-    selectedFeelings: [],
-    initialScores,
-    levelAssessment,
-    goal12Weeks: CLUB_GOALS[0].label,
-    introVideoDeferred: false,
-  };
-
-  return {
-    isAuthenticated: true,
-    user: {
-      ...DEMO_EXISTING_USER,
-      subscriptionValidUntil: '11 февраля 2027',
-      ...getDefaultCohortState(),
-    },
-    onboarding,
-    route,
-    confirmedScores,
-    levelHistory: [],
-    watchedLessonIds: ['tech-1', 'mus-2', 'str-1', 'exp-1'],
-    lessonWatchMetrics: {
-      'tech-1': {
-        lessonId: 'tech-1',
-        openedCount: 2,
-        maxWatchPercent: 94,
-        totalWatchSeconds: 1580,
-        lastWatchedAt: 'Вчера, 20:15',
-      },
-      'mus-2': {
-        lessonId: 'mus-2',
-        openedCount: 2,
-        maxWatchPercent: 88,
-        totalWatchSeconds: 1790,
-        lastWatchedAt: 'Сегодня, 10:40',
-      },
-      'str-1': {
-        lessonId: 'str-1',
-        openedCount: 1,
-        maxWatchPercent: 62,
-        totalWatchSeconds: 960,
-        lastWatchedAt: '26 декабря 2026',
-      },
-      'exp-1': {
-        lessonId: 'exp-1',
-        openedCount: 1,
-        maxWatchPercent: 100,
-        totalWatchSeconds: 1440,
-        lastWatchedAt: '24 декабря 2026',
-      },
-    },
-    savedLessonIds: ['tech-2', 'plas-2'],
-    savedMoodboardIds: ['mood-1', 'mood-3'],
-    bookedEventIds: ['evt-launch-live', 'evt-tech-lab'],
-    submissions: DEMO_INITIAL_SUBMISSIONS,
-    notifications: DEMO_NOTIFICATIONS,
-    curatorMessages: DEMO_CURATOR_MESSAGES,
-    completedCycles: [],
-    posts: INITIAL_COMMUNITY_POSTS,
-  };
-}
-
 function buildEmptyMemberState(user: TelegramUserProfile): MemberState {
   return {
     isAuthenticated: true,
@@ -329,30 +188,12 @@ function buildEmptyMemberState(user: TelegramUserProfile): MemberState {
     lessonWatchMetrics: {},
     savedLessonIds: [],
     savedMoodboardIds: [],
-    bookedEventIds: ['evt-launch-live'],
+    bookedEventIds: [],
     submissions: [],
-    notifications: [
-      {
-        id: 'notif-welcome',
-        title: 'Добро пожаловать в первый закрытый набор!',
-        body: 'Пройдите короткую анкету, чтобы получить персональный маршрут на 12 недель.',
-        category: 'club',
-        createdAt: 'Только что',
-        read: false,
-        targetTab: 'route',
-      },
-    ],
-    curatorMessages: [
-      {
-        id: 'msg-welcome',
-        sender: 'curator',
-        senderName: user.curatorName,
-        text: `Привет, ${user.firstName}! Я твой куратор в HIGH HEELS CLUB. Как только пройдёшь анкету и загрузишь стартовое видео Точки А — я разберу его и помогу настроить твой маршрут.`,
-        timestamp: 'Сегодня',
-      },
-    ],
+    notifications: [],
+    curatorMessages: [],
     completedCycles: [],
-    posts: INITIAL_COMMUNITY_POSTS,
+    posts: [],
   };
 }
 
@@ -379,7 +220,7 @@ const UNAUTHENTICATED_STATE: MemberState = {
   notifications: [],
   curatorMessages: [],
   completedCycles: [],
-  posts: INITIAL_COMMUNITY_POSTS,
+  posts: [],
 };
 
 function migrateTabId(raw?: string): TabId | undefined {
@@ -561,9 +402,12 @@ export function useClubStore() {
       return fresh;
     }
 
-    // 2. Проверяем сохранённую сессию в браузере (повторный вход)
+    // 2. Проверяем сохранённую сессию в браузере (исключая старый демо-профиль tg_8492014)
     const lastId = localStorage.getItem(ACTIVE_USER_KEY);
-    if (lastId) {
+    if (lastId === 'tg_8492014') {
+      localStorage.removeItem(ACTIVE_USER_KEY);
+      localStorage.removeItem(`${STORAGE_PREFIX}tg_8492014`);
+    } else if (lastId) {
       const saved = loadStateByTelegramId(lastId);
       if (saved) {
         if (saved.user && typeof saved.user.isAppLocked !== 'boolean') {
@@ -581,10 +425,8 @@ export function useClubStore() {
       }
     }
 
-    // 3. По умолчанию сразу открываем главный экран участницы первого набора (вход/смена аккаунта доступны в меню и профиле)
-    const demo = buildDemoReturningState();
-    saveState(demo);
-    return demo;
+    // 3. Без Telegram-сессии показываем чистый экран входа (без демо-данных)
+    return UNAUTHENTICATED_STATE;
   });
 
   // Инициализация Telegram WebApp SDK и синхронизация fullscreen safe-area отступов
@@ -727,21 +569,18 @@ export function useClubStore() {
     };
   }, [activeTelegramId, activeDisplayName]);
 
-  // Вход как существующая участница с историей (или восстановление её сохранённого прогресса)
+  // Повторный вход без демо-данных
   const loginAsReturningMember = useCallback(() => {
-    const saved = loadStateByTelegramId(DEMO_EXISTING_USER.telegramId);
-    const next = saved ?? buildDemoReturningState();
-    saveState(next);
-    setState(next);
+    setState(UNAUTHENTICATED_STATE);
   }, []);
 
-  // Вход как новая участница через Telegram (запускает онбординг)
+  // Вход как новая участница через Telegram / браузер
   const loginAsNewMember = useCallback((customName?: string, customHandle?: string) => {
-    const cleanName = (customName || '').trim() || 'Анна';
+    const cleanName = (customName || '').trim() || 'Участница';
     const cleanHandle = (customHandle || '').trim()
       ? (customHandle!.startsWith('@') ? customHandle!.trim() : `@${customHandle!.trim()}`)
-      : '@anna_heels';
-    const tgId = `tg_new_${cleanHandle.replace(/[^a-zA-Z0-9_]/g, '').toLowerCase()}`;
+      : '@member';
+    const tgId = `tg_new_${cleanHandle.replace(/[^a-zA-Z0-9_]/g, '').toLowerCase() || Date.now()}`;
     const existing = loadStateByTelegramId(tgId);
     if (existing) {
       saveState(existing);
@@ -753,17 +592,17 @@ export function useClubStore() {
       username: cleanHandle,
       firstName: cleanName,
       lastName: '',
-      cohortNumber: 139,
+      cohortNumber: 1,
       cohortTotal: 150,
-      launchDateLabel: '20 декабря 2026',
+      launchDateLabel: '11 января 2027',
       tariffLabel: SINGLE_TARIFF_LABEL,
-      subscriptionStatus: 'active',
-      subscriptionValidUntil: '11 февраля 2027',
+      subscriptionStatus: 'none',
+      subscriptionValidUntil: 'Подписка не активна',
       ...getDefaultCohortState(),
-      curatorName: CURATORS_BY_LEVEL[1].name,
-      curatorHandle: CURATORS_BY_LEVEL[1].handle,
-      curatorGroupLabel: CURATORS_BY_LEVEL[1].groupLabel,
-      curatorChatLink: CURATORS_BY_LEVEL[1].chatLink,
+      curatorName: 'Куратор клуба',
+      curatorHandle: '',
+      curatorGroupLabel: '',
+      curatorChatLink: 'https://t.me/highheelsclub_support',
       communityChatLink: 'https://t.me/highheelsclub_cohort1',
     };
     const next = buildEmptyMemberState(newUser);
@@ -1247,7 +1086,7 @@ export function useClubStore() {
   // Фиксация начала проверки куратором (DIAG-08: отдельно от «Ожидает проверки»)
   const curatorStartReview = useCallback(
     (submissionId: string) => {
-      const curatorName = state.user?.curatorName || 'Мария Громова';
+      const curatorName = state.user?.curatorName || 'Куратор клуба';
       setState((prev) => ({
         ...prev,
         submissions: prev.submissions.map((s) =>
@@ -1278,7 +1117,7 @@ export function useClubStore() {
       structuredFeedback?: CuratorStructuredFeedback;
       timecodeNote?: string;
     }) => {
-      const curatorName = state.user?.curatorName || 'Мария Громова';
+      const curatorName = state.user?.curatorName || 'Куратор клуба';
       setState((prev) => {
         const target = prev.submissions.find((s) => s.id === params.submissionId);
         if (!target) return prev;
@@ -1313,7 +1152,7 @@ export function useClubStore() {
             ...s,
             status: params.decision,
             reviewStartedAt: s.reviewStartedAt ?? formatNowRu(),
-            curatorName: prev.user?.curatorName || 'Мария Громова',
+            curatorName: prev.user?.curatorName || 'Куратор клуба',
             curatorFeedback: params.feedback,
             curatorStructuredFeedback: params.structuredFeedback ?? s.curatorStructuredFeedback,
             curatorTimecodes: params.timecodeNote
@@ -1530,7 +1369,7 @@ export function useClubStore() {
           params.pointBScores ?? params.diagnosticScores ?? prev.confirmedScores;
         const override: CuratorRouteOverride = {
           updatedAt: formatNowRu(),
-          curatorName: prev.user?.curatorName || 'Мария Громова',
+          curatorName: prev.user?.curatorName || 'Куратор клуба',
           note: params.note,
           priorityOrder: params.priorityOrder,
           levelOverrides: params.levelOverrides,

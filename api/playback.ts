@@ -23,16 +23,12 @@ interface KinescopePlaybackPayload {
   posterUrl?: string;
 }
 
-const DEFAULT_TEST_KINESCOPE_VIDEO = {
-  videoId: '6c188475-761a-48e4-85b4-924de7663986',
-  fallbackEmbedUrl: 'https://kinescope.io/embed/emc6FXqCmf4iy3gay2Uumw',
-  fallbackTitle: '2190',
-  fallbackDuration: 54.48,
-};
-
-const LESSON_KINESCOPE_MAP: Record<string, typeof DEFAULT_TEST_KINESCOPE_VIDEO> = {
-  'tech-1': DEFAULT_TEST_KINESCOPE_VIDEO,
-};
+interface KinescopeVideoMapping {
+  videoId: string;
+  fallbackEmbedUrl: string;
+  fallbackTitle: string;
+  fallbackDuration: number;
+}
 
 const playbackCache = new Map<
   string,
@@ -48,12 +44,12 @@ export default async function handler(req: VercelReq, res: VercelRes) {
   res.setHeader?.('Cache-Control', 'no-store');
 
   const lessonId = readSingleQuery(req.query?.lessonId);
-  const slot = readSingleQuery(req.query?.slot);
-  const isFirstSlot = slot === 'first';
+  if (!lessonId) {
+    res.status(200).json({ hasVideo: false, provider: null } satisfies KinescopePlaybackPayload);
+    return;
+  }
 
-  let mapping: typeof DEFAULT_TEST_KINESCOPE_VIDEO | undefined =
-    LESSON_KINESCOPE_MAP[lessonId] ??
-    (isFirstSlot ? DEFAULT_TEST_KINESCOPE_VIDEO : undefined);
+  let mapping: KinescopeVideoMapping | undefined;
 
   try {
     const adminStore: AdminStoreData = await loadAdminStore();
@@ -63,7 +59,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       const rawEmbed = (adminLesson.kinescopeEmbedUrl || '').trim();
       const isDirectUrl = rawId.startsWith('http://') || rawId.startsWith('https://');
       const resolvedEmbed = rawEmbed || (isDirectUrl ? rawId : '');
-      const resolvedVideoId = !isDirectUrl && rawId ? rawId : mapping?.videoId || '';
+      const resolvedVideoId = !isDirectUrl && rawId ? rawId : '';
       if (resolvedVideoId || resolvedEmbed) {
         mapping = {
           videoId: resolvedVideoId || `embed_${lessonId}`,
@@ -75,7 +71,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       }
     }
   } catch {
-    // Fallback to static map if admin store is unreachable
+    // No fallback mock video in production
   }
 
   if (!mapping) {
@@ -90,7 +86,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
   }
 
   const token = process.env.KINESCOPE_API_TOKEN?.trim();
-  if (token) {
+  if (token && !mapping.videoId.startsWith('embed_')) {
     try {
       const response = await fetch(
         `https://api.kinescope.io/v1/videos/${encodeURIComponent(mapping.videoId)}`,

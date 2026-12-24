@@ -154,12 +154,13 @@ export async function syncMemberProfileApi(payload: {
 
 export async function grantOrRevokeManualAccessApi(
   passcode: string,
-  params: { memberTelegramId: string; mode: 'grant' | 'revoke'; untilIso?: string; note?: string }
+  params: { memberTelegramId: string; mode: 'grant' | 'revoke'; untilIso?: string; note?: string },
+  staffId?: string
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     const res = await fetch('/api/admin', {
       method: 'POST',
-      headers: authHeaders(passcode),
+      headers: authHeaders(passcode, staffId),
       body: JSON.stringify({ action: 'manual_access', ...params }),
     });
     const data = (await res.json()) as { ok?: boolean; error?: string };
@@ -171,12 +172,13 @@ export async function grantOrRevokeManualAccessApi(
 
 export async function addCuratorApi(
   passcode: string,
-  params: { id?: string; name: string; telegramId?: string; telegramChatLink?: string }
+  params: { id?: string; name: string; telegramId?: string; telegramChatLink?: string },
+  staffId?: string
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     const res = await fetch('/api/admin', {
       method: 'POST',
-      headers: authHeaders(passcode),
+      headers: authHeaders(passcode, staffId),
       body: JSON.stringify({ action: 'add_curator', ...params }),
     });
     const data = (await res.json()) as { ok?: boolean; error?: string };
@@ -190,12 +192,13 @@ export async function addCuratorApi(
 
 export async function assignCuratorApi(
   passcode: string,
-  params: { memberTelegramId: string; curatorId: string; curatorChatLink?: string }
+  params: { memberTelegramId: string; curatorId: string; curatorChatLink?: string },
+  staffId?: string
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     const res = await fetch('/api/admin', {
       method: 'POST',
-      headers: authHeaders(passcode),
+      headers: authHeaders(passcode, staffId),
       body: JSON.stringify({ action: 'assign_curator', ...params }),
     });
     const data = (await res.json()) as { ok?: boolean; error?: string };
@@ -209,12 +212,13 @@ export async function assignCuratorApi(
 
 export async function upsertLessonApi(
   passcode: string,
-  lesson: Partial<AdminLessonEntry> & { id?: string }
+  lesson: Partial<AdminLessonEntry> & { id?: string },
+  staffId?: string
 ): Promise<{ ok: boolean; lesson?: AdminLessonEntry; error?: string }> {
   try {
     const res = await fetch('/api/admin', {
       method: 'POST',
-      headers: authHeaders(passcode),
+      headers: authHeaders(passcode, staffId),
       body: JSON.stringify({ action: 'upsert_lesson', ...lesson }),
     });
     const data = (await res.json()) as {
@@ -232,12 +236,13 @@ export async function upsertLessonApi(
 
 export async function deleteLessonApi(
   passcode: string,
-  lessonId: string
+  lessonId: string,
+  staffId?: string
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     const res = await fetch('/api/admin', {
       method: 'POST',
-      headers: authHeaders(passcode),
+      headers: authHeaders(passcode, staffId),
       body: JSON.stringify({ action: 'delete_lesson', lessonId }),
     });
     const data = (await res.json()) as { ok?: boolean; error?: string };
@@ -257,12 +262,13 @@ export async function setStaffRoleApi(
     username?: string;
     role: StaffRole;
     curatorChatLink?: string;
-  }
+  },
+  staffId?: string
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     const res = await fetch('/api/admin', {
       method: 'POST',
-      headers: authHeaders(passcode),
+      headers: authHeaders(passcode, staffId),
       body: JSON.stringify({ action: 'set_staff_role', ...params }),
     });
     const data = (await res.json()) as { ok?: boolean; error?: string };
@@ -280,12 +286,13 @@ export async function publishDiagnosticApi(
     memberTelegramId: string;
     checkpoint: 'point_a' | 'point_b';
     expertScores: Record<string, number | null>;
-  }
+  },
+  staffId?: string
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     const res = await fetch('/api/admin', {
       method: 'POST',
-      headers: authHeaders(passcode),
+      headers: authHeaders(passcode, staffId),
       body: JSON.stringify({ action: 'publish_diagnostic', ...params }),
     });
     const data = (await res.json()) as { ok?: boolean; error?: string };
@@ -323,12 +330,13 @@ export async function fetchMemberChatLinksApi(telegramId: string): Promise<{
 
 export async function updateChatSettingsApi(
   passcode: string,
-  payload: Partial<ChatSettings>
+  payload: Partial<ChatSettings>,
+  staffId?: string
 ): Promise<{ ok: boolean; chatSettings?: ChatSettings; error?: string }> {
   try {
     const res = await fetch('/api/admin', {
       method: 'POST',
-      headers: authHeaders(passcode),
+      headers: authHeaders(passcode, staffId),
       body: JSON.stringify({ action: 'update_chat_settings', ...payload }),
     });
     const data = (await res.json()) as { ok?: boolean; chatSettings?: ChatSettings; error?: string };
@@ -342,12 +350,13 @@ export async function updateChatSettingsApi(
 
 export async function assignMemberChatLinksApi(
   passcode: string,
-  params: { memberTelegramId: string; curatorChatLink?: string; clubChannelLink?: string }
+  params: { memberTelegramId: string; curatorChatLink?: string; clubChannelLink?: string },
+  staffId?: string
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     const res = await fetch('/api/admin', {
       method: 'POST',
-      headers: authHeaders(passcode),
+      headers: authHeaders(passcode, staffId),
       body: JSON.stringify({ action: 'assign_member_chats', ...params }),
     });
     const data = (await res.json()) as { ok?: boolean; error?: string };
@@ -361,12 +370,13 @@ export async function assignMemberChatLinksApi(
 
 export async function autoDistributeChatsApi(
   passcode: string,
-  onlyUnassigned = false
+  onlyUnassigned = false,
+  staffId?: string
 ): Promise<{ ok: boolean; updatedCount?: number; error?: string }> {
   try {
     const res = await fetch('/api/admin', {
       method: 'POST',
-      headers: authHeaders(passcode),
+      headers: authHeaders(passcode, staffId),
       body: JSON.stringify({ action: 'auto_distribute_chats', onlyUnassigned }),
     });
     const data = (await res.json()) as { ok?: boolean; updatedCount?: number; error?: string };

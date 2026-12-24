@@ -76,15 +76,6 @@ export function getStatusLabel(status: SubmissionStatus): { text: string; colorC
   }
 }
 
-const FIRST_LESSON_FALLBACK_PLAYBACK = {
-  loading: false,
-  hasVideo: true,
-  embedUrl: 'https://kinescope.io/embed/emc6FXqCmf4iy3gay2Uumw',
-  status: 'done',
-  durationSeconds: 54.48,
-  title: '2190',
-};
-
 export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
   lesson,
   memberTelegramId,
@@ -161,10 +152,6 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
       })
       .then((data) => {
         const hasValidVideo = Boolean(data?.hasVideo && data?.embedUrl);
-        if (!hasValidVideo && isFirstRouteLesson) {
-          setPlayback(FIRST_LESSON_FALLBACK_PLAYBACK);
-          return;
-        }
         setPlayback({
           loading: false,
           hasVideo: hasValidVideo,
@@ -176,11 +163,7 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
       })
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        setPlayback(
-          isFirstRouteLesson
-            ? FIRST_LESSON_FALLBACK_PLAYBACK
-            : { loading: false, hasVideo: false }
-        );
+        setPlayback({ loading: false, hasVideo: false });
       });
 
     return () => controller.abort();

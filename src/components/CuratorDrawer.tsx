@@ -47,7 +47,7 @@ import {
 } from '../api/adminApi';
 import { downloadMetricsCsv, fetchMetricsReport } from '../api/metricsApi';
 import {
-  setActiveStaffPasscode,
+  setActiveStaffContext,
   updateSubmissionOnServer,
   uploadVideoToKinescope,
 } from '../api/videoUploadApi';
@@ -334,13 +334,13 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
 
   const loadStaffData = async (code: string, role: StaffRole, q = '') => {
     setOverviewLoading(true);
-    const ov = await fetchAdminOverviewApi(code, undefined, q);
+    const ov = await fetchAdminOverviewApi(code, user.telegramId, q);
     setOverviewLoading(false);
     if (ov.ok) {
       setOverview(ov);
     }
     if (role === 'admin' || role === 'owner') {
-      const mr = await fetchMetricsReport({ passcode: code });
+      const mr = await fetchMetricsReport({ passcode: code, staffId: user.telegramId });
       if (mr.ok && mr.report) setMetricsReport(mr.report);
     }
   };
@@ -391,11 +391,11 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
     if (!code) return;
     setAuthLoading(true);
     setAuthError(null);
-    const res = await staffLoginApi(code);
+    const res = await staffLoginApi(code, user.telegramId);
     setAuthLoading(false);
 
     if (res.ok && res.actor) {
-      setActiveStaffPasscode(code);
+      setActiveStaffContext(code, user.telegramId);
       setAuthedCode(code);
       setStaffRole(res.actor.role);
       setPasscode('');
@@ -407,7 +407,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   };
 
   const handleLogoutStaff = () => {
-    setActiveStaffPasscode('');
+    setActiveStaffContext('', '');
     setStaffRole(null);
     setAuthedCode('');
     setOverview(null);
@@ -436,7 +436,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
       kinescopeEmbedUrl: editorLesson.kinescopeEmbedUrl?.trim() || '',
       publishStatus: nextStatus ?? editorLesson.publishStatus,
     };
-    const res = await upsertLessonApi(authedCode, payload);
+    const res = await upsertLessonApi(authedCode, payload, user.telegramId);
     setLessonSaving(false);
     if (!res.ok) {
       showToast(res.error || 'Не удалось сохранить урок.', 'error');
@@ -463,10 +463,14 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   const handleQuickTogglePublish = async (lesson: AdminLessonEntry) => {
     if (!authedCode) return;
     const nextStatus = lesson.publishStatus === 'published' ? 'draft' : 'published';
-    const res = await upsertLessonApi(authedCode, {
-      id: lesson.id,
-      publishStatus: nextStatus,
-    });
+    const res = await upsertLessonApi(
+      authedCode,
+      {
+        id: lesson.id,
+        publishStatus: nextStatus,
+      },
+      user.telegramId
+    );
     if (!res.ok) {
       showToast(res.error || 'Не удалось обновить статус.', 'error');
       return;
@@ -482,7 +486,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
 
   const handleDeleteLesson = async (lessonId: string) => {
     if (!authedCode || !lessonId) return;
-    const res = await deleteLessonApi(authedCode, lessonId);
+    const res = await deleteLessonApi(authedCode, lessonId, user.telegramId);
     setConfirmDeleteId(null);
     if (!res.ok) {
       showToast(res.error || 'Не удалось удалить урок.', 'error');
@@ -545,11 +549,15 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
         : {}),
     });
     if (authedCode) {
-      const apiRes = await publishDiagnosticApi(authedCode, {
-        memberTelegramId: memberTgId,
-        checkpoint: selectedCheckpoint,
-        expertScores: expertScores as Record<string, number | null>,
-      });
+      const apiRes = await publishDiagnosticApi(
+        authedCode,
+        {
+          memberTelegramId: memberTgId,
+          checkpoint: selectedCheckpoint,
+          expertScores: expertScores as Record<string, number | null>,
+        },
+        user.telegramId
+      );
       if (!apiRes.ok) {
         showToast(`Сохранено локально (${apiRes.error})`, 'error');
         return;
@@ -1587,11 +1595,15 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                       value={m.assignedCuratorId || ''}
                                       onChange={async (e) => {
                                         if (!authedCode) return;
-                                        const res = await assignCuratorApi(authedCode, {
-                                          memberTelegramId: m.telegramId,
-                                          curatorId: e.target.value,
-                                          curatorChatLink: chatLinkVal || undefined,
-                                        });
+                                        const res = await assignCuratorApi(
+                                          authedCode,
+                                          {
+                                            memberTelegramId: m.telegramId,
+                                            curatorId: e.target.value,
+                                            curatorChatLink: chatLinkVal || undefined,
+                                          },
+                                          user.telegramId
+                                        );
                                         if (res.ok) {
                                           await loadStaffData(authedCode, staffRole!, memberSearch);
                                           showToast('Куратор обновлён — прежний сразу потерял доступ.');
@@ -1643,11 +1655,15 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                           type="button"
                                           onClick={async () => {
                                             if (!authedCode) return;
-                                            const res = await assignMemberChatLinksApi(authedCode, {
-                                              memberTelegramId: m.telegramId,
-                                              curatorChatLink: chatLinkVal.trim() || undefined,
-                                              clubChannelLink: clubLinkVal.trim() || undefined,
-                                            });
+                                            const res = await assignMemberChatLinksApi(
+                                              authedCode,
+                                              {
+                                                memberTelegramId: m.telegramId,
+                                                curatorChatLink: chatLinkVal.trim() || undefined,
+                                                clubChannelLink: clubLinkVal.trim() || undefined,
+                                              },
+                                              user.telegramId
+                                            );
                                             if (res.ok) {
                                               await loadStaffData(authedCode, staffRole!, memberSearch);
                                               showToast('Ссылки на чаты участницы сохранены.');
@@ -1683,11 +1699,15 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                         type="button"
                                         onClick={async () => {
                                           if (!authedCode) return;
-                                          const res = await grantOrRevokeManualAccessApi(authedCode, {
-                                            memberTelegramId: m.telegramId,
-                                            mode: 'grant',
-                                            untilIso: `${manualDate}T23:59:59+03:00`,
-                                          });
+                                          const res = await grantOrRevokeManualAccessApi(
+                                            authedCode,
+                                            {
+                                              memberTelegramId: m.telegramId,
+                                              mode: 'grant',
+                                              untilIso: `${manualDate}T23:59:59+03:00`,
+                                            },
+                                            user.telegramId
+                                          );
                                           if (res.ok) {
                                             await loadStaffData(authedCode, staffRole!, memberSearch);
                                             showToast(`Доступ для ${m.name} выдан до ${manualDate}.`);
@@ -1703,10 +1723,14 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                         type="button"
                                         onClick={async () => {
                                           if (!authedCode) return;
-                                          const res = await grantOrRevokeManualAccessApi(authedCode, {
-                                            memberTelegramId: m.telegramId,
-                                            mode: 'revoke',
-                                          });
+                                          const res = await grantOrRevokeManualAccessApi(
+                                            authedCode,
+                                            {
+                                              memberTelegramId: m.telegramId,
+                                              mode: 'revoke',
+                                            },
+                                            user.telegramId
+                                          );
                                           if (res.ok) {
                                             await loadStaffData(authedCode, staffRole!, memberSearch);
                                             showToast(`Доступ для ${m.name} отозван.`);
@@ -1753,9 +1777,13 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                             const checked = e.target.checked;
                             setAutoDistributeDraft(checked);
                             if (!authedCode) return;
-                            const res = await updateChatSettingsApi(authedCode, {
-                              autoDistributeEnabled: checked,
-                            });
+                            const res = await updateChatSettingsApi(
+                              authedCode,
+                              {
+                                autoDistributeEnabled: checked,
+                              },
+                              user.telegramId
+                            );
                             if (res.ok) {
                               await loadStaffData(authedCode, staffRole!, memberSearch);
                               showToast(
@@ -1787,10 +1815,14 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                           type="button"
                           onClick={async () => {
                             if (!authedCode || !clubChannelDraft.trim()) return;
-                            const res = await updateChatSettingsApi(authedCode, {
-                              clubChannelLink: clubChannelDraft.trim(),
-                              autoDistributeEnabled: autoDistributeDraft,
-                            });
+                            const res = await updateChatSettingsApi(
+                              authedCode,
+                              {
+                                clubChannelLink: clubChannelDraft.trim(),
+                                autoDistributeEnabled: autoDistributeDraft,
+                              },
+                              user.telegramId
+                            );
                             if (res.ok) {
                               await loadStaffData(authedCode, staffRole!, memberSearch);
                               showToast('Ссылка на канал клуба обновлена.');
@@ -1826,9 +1858,13 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                 const nextPool = (overview?.chatSettings?.curatorChatPool ?? []).filter(
                                   (p) => p.id !== item.id
                                 );
-                                const res = await updateChatSettingsApi(authedCode, {
-                                  curatorChatPool: nextPool,
-                                });
+                                const res = await updateChatSettingsApi(
+                                  authedCode,
+                                  {
+                                    curatorChatPool: nextPool,
+                                  },
+                                  user.telegramId
+                                );
                                 if (res.ok) {
                                   await loadStaffData(authedCode, staffRole!, memberSearch);
                                   showToast('Чат удалён из пула.');
@@ -1873,9 +1909,13 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                 link: newPoolLink.trim(),
                               },
                             ];
-                            const res = await updateChatSettingsApi(authedCode, {
-                              curatorChatPool: nextPool,
-                            });
+                            const res = await updateChatSettingsApi(
+                              authedCode,
+                              {
+                                curatorChatPool: nextPool,
+                              },
+                              user.telegramId
+                            );
                             if (res.ok) {
                               setNewPoolTitle('');
                               setNewPoolLink('https://t.me/');
@@ -1895,7 +1935,11 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                           type="button"
                           onClick={async () => {
                             if (!authedCode) return;
-                            const res = await autoDistributeChatsApi(authedCode, false);
+                            const res = await autoDistributeChatsApi(
+                              authedCode,
+                              false,
+                              user.telegramId
+                            );
                             if (res.ok) {
                               await loadStaffData(authedCode, staffRole!, memberSearch);
                               showToast(
@@ -1939,10 +1983,14 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                           showToast('Введите имя куратора.', 'error');
                           return;
                         }
-                        const res = await addCuratorApi(authedCode, {
-                          name: newCuratorName,
-                          telegramChatLink: newCuratorLink,
-                        });
+                        const res = await addCuratorApi(
+                          authedCode,
+                          {
+                            name: newCuratorName,
+                            telegramChatLink: newCuratorLink,
+                          },
+                          user.telegramId
+                        );
                         if (res.ok) {
                           setNewCuratorName('');
                           setNewCuratorLink('https://t.me/');
@@ -2009,11 +2057,15 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                               type="button"
                               onClick={async () => {
                                 if (!authedCode) return;
-                                const res = await addCuratorApi(authedCode, {
-                                  id: w.curatorId,
-                                  name: w.name,
-                                  telegramChatLink: editedLink.trim(),
-                                });
+                                const res = await addCuratorApi(
+                                  authedCode,
+                                  {
+                                    id: w.curatorId,
+                                    name: w.name,
+                                    telegramChatLink: editedLink.trim(),
+                                  },
+                                  user.telegramId
+                                );
                                 if (res.ok) {
                                   await loadStaffData(authedCode, staffRole!, memberSearch);
                                   showToast(`Ссылка чата для ${w.name} обновлена.`);
@@ -2033,32 +2085,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
 
               {/* ============ TAB: ПАНЕЛЬ КУРАТОРА (2-ШАГОВЫЙ СЦЕНАРИЙ) ============ */}
               {tab === 'reviews' && (() => {
-                // Объединяем закреплённых участниц с сервера + текущую локальную участницу для удобства демо
-                const serverMembers = overview?.members ?? [];
-                const localPointA =
-                  submissions.find((s) => s.type === 'diagnostic')?.status ?? 'not_submitted';
-                const localPointB =
-                  submissions.find((s) => s.type === 'point_b')?.status ?? 'not_submitted';
-                const localMemberEntry: StaffMemberWithSub = {
-                  telegramId: user.telegramId,
-                  name: `${user.firstName}${user.lastName ? ` ${user.lastName}` : ''}`,
-                  username: user.username,
-                  goalLabel: onboarding?.primaryGoal || onboarding?.goal12Weeks,
-                  directionId: onboarding?.directionId,
-                  supportPreference: onboarding?.supportPreference ?? supportPreference,
-                  assignedCuratorName: user.curatorName,
-                  curatorChatLink: user.curatorChatLink,
-                  pointAStatus: localPointA,
-                  pointBStatus: localPointB,
-                  routeStatus: route?.methodologyStatus ?? 'preliminary_demo',
-                  initialScores: initialScores ?? onboarding?.initialScores,
-                  updatedAtIso: new Date().toISOString(),
-                  subscription: null,
-                };
-                const curatorMembersList: StaffMemberWithSub[] =
-                  serverMembers.some((m) => m.telegramId === user.telegramId)
-                    ? serverMembers
-                    : [localMemberEntry, ...serverMembers];
+                const curatorMembersList: StaffMemberWithSub[] = overview?.members ?? [];
 
                 const waitACount = curatorMembersList.filter(
                   (m) => m.pointAStatus === 'submitted' || m.pointAStatus === 'in_review'
@@ -2641,7 +2668,8 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() =>
-                        authedCode && void downloadMetricsCsv({ passcode: authedCode })
+                        authedCode &&
+                        void downloadMetricsCsv({ passcode: authedCode, staffId: user.telegramId })
                       }
                       className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#111111] px-4 text-xs font-bold text-white hover:bg-[#E91E78]"
                     >
@@ -2899,11 +2927,15 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                           showToast('Введите Telegram ID сотрудника.', 'error');
                           return;
                         }
-                        const res = await setStaffRoleApi(authedCode, {
-                          telegramId: roleTgId.trim(),
-                          name: roleName.trim() || 'Сотрудник',
-                          role: roleSelect,
-                        });
+                        const res = await setStaffRoleApi(
+                          authedCode,
+                          {
+                            telegramId: roleTgId.trim(),
+                            name: roleName.trim() || 'Сотрудник',
+                            role: roleSelect,
+                          },
+                          user.telegramId
+                        );
                         if (res.ok) {
                           setRoleTgId('');
                           setRoleName('');

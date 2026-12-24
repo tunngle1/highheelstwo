@@ -184,11 +184,9 @@ test('RBAC: owner-only setStaffRole, curator sees only assigned members, reassig
   let store = createEmptyAdminStore();
   const owner = resolveStaffActor(store, { passcode: '999999' });
   const admin = resolveStaffActor(store, { passcode: '222222' });
-  const curAlina = resolveStaffActor(store, { passcode: '111111' });
 
   assert.equal(owner?.role, 'owner');
   assert.equal(admin?.role, 'admin');
-  assert.equal(curAlina?.role, 'curator');
 
   // Admin НЕ может назначать роли (403)
   assert.throws(
@@ -210,8 +208,27 @@ test('RBAC: owner-only setStaffRole, curator sees only assigned members, reassig
   store = roleRes.store;
   assert.equal(roleRes.entry?.role, 'admin');
 
-  // Добавляем второго куратора и закрепляем участницу за Алиной
-  store = addCurator(store, admin!, { id: 'cur_kate_2', name: 'Катя 2' }).store;
+  // Создаём реальных кураторов (демо-кураторов в createEmptyAdminStore больше нет)
+  store = addCurator(store, admin!, {
+    id: 'cur_alina',
+    name: 'Куратор 1',
+    telegramId: '100001',
+    telegramChatLink: 'https://t.me/cur1_hhc',
+  }).store;
+  store = addCurator(store, admin!, {
+    id: 'cur_kate_2',
+    name: 'Куратор 2',
+    telegramId: 'tg_200002',
+    telegramChatLink: 'https://t.me/cur2_hhc',
+  }).store;
+
+  const curAlina = resolveStaffActor(store, { passcode: '111111', telegramId: 'tg_100001' });
+  const curKate = resolveStaffActor(store, { passcode: '111111', telegramId: '200002' });
+  assert.equal(curAlina?.role, 'curator');
+  assert.equal(curAlina?.curatorId, 'cur_alina');
+  assert.equal(curKate?.role, 'curator');
+  assert.equal(curKate?.curatorId, 'cur_kate_2');
+
   store = upsertMemberProfile(store, {
     telegramId: 'tg_m1',
     name: 'Марина',
@@ -220,6 +237,7 @@ test('RBAC: owner-only setStaffRole, curator sees only assigned members, reassig
   }).store;
 
   assert.equal(listMembersForActor(store, curAlina!).length, 1);
+  assert.equal(listMembersForActor(store, curKate!).length, 0);
   assert.equal(assertCuratorMemberAccess(store, curAlina!, 'tg_m1'), true);
 
   // Перераспределяем Марину к Кате 2 — Алина сразу теряет доступ!
@@ -419,8 +437,21 @@ test('Notification deduplication & early Jan 11 non-invitation rule', () => {
 test('Admin chat link settings, manual member override & balanced auto-distribution', () => {
   let store = createEmptyAdminStore();
   const admin = resolveStaffActor(store, { passcode: '222222' });
-  const curator = resolveStaffActor(store, { passcode: '111111' });
-  assert.ok(admin && curator);
+  assert.ok(admin);
+  store = addCurator(store, admin!, {
+    id: 'cur_1',
+    name: 'Куратор 1',
+    telegramId: '300001',
+    telegramChatLink: 'https://t.me/hhc_chat_1',
+  }).store;
+  store = addCurator(store, admin!, {
+    id: 'cur_2',
+    name: 'Куратор 2',
+    telegramId: '300002',
+    telegramChatLink: 'https://t.me/hhc_chat_2',
+  }).store;
+  const curator = resolveStaffActor(store, { passcode: '111111', telegramId: 'tg_300001' });
+  assert.ok(curator);
 
   // Куратор не может менять общие ссылки чатов
   assert.throws(
@@ -433,8 +464,8 @@ test('Admin chat link settings, manual member override & balanced auto-distribut
     clubChannelLink: 'https://t.me/hhc_official_channel',
     autoDistributeEnabled: true,
     curatorChatPool: [
-      { id: 'c1', title: 'Группа 1', link: 'https://t.me/hhc_chat_1', curatorId: 'cur_alina' },
-      { id: 'c2', title: 'Группа 2', link: 'https://t.me/hhc_chat_2', curatorId: 'cur_kate' },
+      { id: 'c1', title: 'Группа 1', link: 'https://t.me/hhc_chat_1', curatorId: 'cur_1' },
+      { id: 'c2', title: 'Группа 2', link: 'https://t.me/hhc_chat_2', curatorId: 'cur_2' },
     ],
   });
   store = updated.store;

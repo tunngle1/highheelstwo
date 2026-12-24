@@ -96,6 +96,7 @@ export default function App() {
   const [confirmReset, setConfirmReset] = useState(false);
   const [showOnboardingPreview, setShowOnboardingPreview] = useState(false);
   const [bypassCountdownPreview, setBypassCountdownPreview] = useState(false);
+  const [secretAppBypass, setSecretAppBypass] = useState(false);
   const [simulatedPaymentTest, setSimulatedPaymentTest] = useState(false);
   const logoTapCountRef = useRef(0);
   const logoTapTimerRef = useRef<number | null>(null);
@@ -154,7 +155,7 @@ export default function App() {
   // 2. Проверка действующей подписки (past_due пускаем в льготный период с баннером)
   const hasAppAccess =
     state.user.subscriptionStatus === 'active' || state.user.subscriptionStatus === 'past_due';
-  if (!hasAppAccess) {
+  if (!hasAppAccess && !secretAppBypass) {
     return (
       <SubscriptionGateScreen
         user={state.user}
@@ -168,13 +169,17 @@ export default function App() {
         onRefreshSubscription={refreshSubscription}
         onClaimByEmail={claimSubscriptionByEmail}
         onStartApiCheckout={startApiCheckout}
+        onSecretEnterApp={() => {
+          setSecretAppBypass(true);
+          setBypassCountdownPreview(true);
+        }}
         onLogout={logout}
       />
     );
   }
 
   // 2.5. До официального открытия приложения (4 января) показываем экран-таймер
-  if (state.user.isAppLocked && !bypassCountdownPreview) {
+  if (state.user.isAppLocked && !bypassCountdownPreview && !secretAppBypass) {
     return (
       <PreAccessCountdownScreen
         user={state.user}
@@ -188,6 +193,10 @@ export default function App() {
               }
             : undefined
         }
+        onSecretEnterApp={() => {
+          setSecretAppBypass(true);
+          setBypassCountdownPreview(true);
+        }}
         onRefreshSubscription={refreshSubscription}
         onLogout={logout}
       />

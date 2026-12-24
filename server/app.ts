@@ -96,14 +96,7 @@ const DEFAULT_DEMO_ASSESSMENT: DancerLevelAssessment = {
 
 async function readDb(): Promise<ClubDatabase> {
   const createInitial = (): ClubDatabase => ({
-    members: {
-      tg_8492014: {
-        telegramId: 'tg_8492014',
-        assessment: DEFAULT_DEMO_ASSESSMENT,
-        level_history: [],
-        updated_at: DEFAULT_DEMO_ASSESSMENT.level_updated_at,
-      },
-    },
+    members: {},
   });
 
   if (hasPostgresConfig()) {
@@ -353,7 +346,7 @@ export function createApiApp(options?: { mountRootAlias?: boolean }): express.Ex
       const curatorName =
         typeof req.body?.curatorName === 'string' && req.body.curatorName.trim()
           ? req.body.curatorName.trim().slice(0, 64)
-          : 'Алина Соколова';
+          : 'Куратор клуба';
 
       if (passcode.length < 6 || passcode.length > 64) {
         res.status(400).json({ error: 'Код доступа должен содержать от 6 до 64 символов.' });
@@ -385,7 +378,7 @@ export function createApiApp(options?: { mountRootAlias?: boolean }): express.Ex
           ? req.body.curatorName.trim().slice(0, 64)
           : requestedRole === 'admin'
             ? 'Администратор клуба'
-            : 'Алина Соколова';
+            : 'Куратор клуба';
 
       if (!passcode) {
         res.status(400).json({ error: 'Введите код доступа куратора.' });
