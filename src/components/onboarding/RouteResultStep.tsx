@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { ArrowRight } from 'lucide-react';
-import { DIRECTION_PORTRAITS, DIRECTIONS, SKILL_MAP } from '../../data/lessons';
+import { DIRECTION_PORTRAITS, SKILL_MAP } from '../../data/lessons';
 import { DirectionId, PersonalRoute } from '../../types/club';
 import { PrintStar, StickerPill } from '../EditorialAccents';
 import { SkillEmblem } from '../SkillEmblem';
@@ -28,7 +28,6 @@ interface RouteResultStepProps {
  */
 export const RouteResultStep: React.FC<RouteResultStepProps> = ({
   directionId,
-  secondaryDirectionTitle,
   primaryGoalLabel,
   previewRoute,
   stepIndexLabel,
@@ -37,8 +36,6 @@ export const RouteResultStep: React.FC<RouteResultStepProps> = ({
   onBack,
   onCancel,
 }) => {
-  const primaryDirTitle =
-    DIRECTIONS.find((d) => d.id === directionId)?.title ?? 'Артист';
   const portrait = DIRECTION_PORTRAITS[directionId] ?? DIRECTION_PORTRAITS.artist;
   const growthSkills = previewRoute.prioritySkills.slice(0, 2);
 
@@ -76,17 +73,25 @@ export const RouteResultStep: React.FC<RouteResultStepProps> = ({
         <div className="hhc-card shrink-0 space-y-2 p-4 shadow-club-card">
           <div className="flex flex-wrap items-center gap-2">
             <StickerPill variant="pink" size="xs">
-              {primaryDirTitle}
-              {secondaryDirectionTitle ? ` + ${secondaryDirectionTitle}` : ''}
+              Твой портрет
             </StickerPill>
-            <span className="text-[11px] font-bold text-[#6F686C]">Твой портрет</span>
           </div>
-          <h2 className="font-display text-[22px] leading-none uppercase text-[#111111]">
+          <h2 className="font-display text-[26px] leading-[0.95] uppercase text-[#111111]">
             {portrait.title}
           </h2>
-          <p className="text-xs leading-relaxed text-[#3E393C] sm:text-[13px]">
-            {portrait.description}
+          <p className="text-[13px] font-extrabold leading-snug text-[#E91E78]">
+            {portrait.subtitle}
           </p>
+          <div className="space-y-2 pt-0.5">
+            {portrait.paragraphs.map((paragraph, index) => (
+              <p
+                key={index}
+                className="text-xs leading-relaxed text-[#3E393C] sm:text-[13px]"
+              >
+                {paragraph}
+              </p>
+            ))}
+          </div>
         </div>
 
         {/* Выбранная цель */}
