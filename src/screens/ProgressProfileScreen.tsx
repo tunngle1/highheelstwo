@@ -196,7 +196,7 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
 
         <section className="divide-y divide-[#EAE3E6] overflow-hidden rounded-[20px] border border-[#E2DADD] bg-white">
           <a
-            href={user.curatorChatLink || 'https://t.me/highheelsclub_support'}
+            href={user.curatorChatLink || 'https://t.me/kkulakova_bot'}
             target="_blank"
             rel="noreferrer"
             className="flex min-h-[54px] w-full items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors hover:bg-[#FAF8F6]"
@@ -496,7 +496,7 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
 
         {/* Row 3: Чат с куратором напрямую в Telegram (FB-01–03, 05) */}
         <a
-          href={user.curatorChatLink || 'https://t.me/highheelsclub_support'}
+          href={user.curatorChatLink || 'https://t.me/kkulakova_bot'}
           target="_blank"
           rel="noreferrer"
           className="flex min-h-[54px] w-full items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors hover:bg-[#FAF8F6]"

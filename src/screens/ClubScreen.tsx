@@ -54,7 +54,7 @@ export const ClubScreen: React.FC<ClubScreenProps> = ({
       subtitle: `${user.curatorName} · разбор видео и вопросы в Telegram`,
       icon: MessageCircle,
       iconClass: 'bg-[#E91E78] text-white',
-      href: user.curatorChatLink || 'https://t.me/highheelsclub_support',
+      href: user.curatorChatLink || 'https://t.me/kkulakova_bot',
     },
     {
       id: 'channel',

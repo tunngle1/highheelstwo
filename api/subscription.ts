@@ -55,7 +55,7 @@ function buildSubscriptionResponse(params: {
   const baseCheckout = process.env.GETCOURSE_CHECKOUT_URL?.trim() || '';
   const checkoutUrl = buildGetCourseCheckoutUrl(baseCheckout, telegramId);
   const supportUrl =
-    process.env.CLUB_SUPPORT_URL?.trim() || 'https://t.me/highheelsclub_support';
+    process.env.CLUB_SUPPORT_URL?.trim() || 'https://t.me/kkulakova_bot';
   const gcBaseUrl = resolveGetCourseBaseUrl(process.env.GETCOURSE_ACCOUNT_NAME);
   const manageSubscriptionUrl =
     process.env.GETCOURSE_MANAGE_SUBSCRIPTION_URL?.trim() ||

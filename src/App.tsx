@@ -645,7 +645,7 @@ export default function App() {
                   <span>Уроки и рутины</span>
                 </button>
                 <a
-                  href={state.user.curatorChatLink || 'https://t.me/highheelsclub_support'}
+                  href={state.user.curatorChatLink || 'https://t.me/kkulakova_bot'}
                   target="_blank"
                   rel="noreferrer"
                   onClick={() => setMenuOpen(false)}
@@ -657,11 +657,13 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => {
-                    const url = state.user!.supportUrl || 'https://t.me/highheelsclub_support';
+                    const url = state.user!.supportUrl || 'https://t.me/kkulakova_bot';
                     setMenuOpen(false);
-                    const tgOpen = window.Telegram?.WebApp?.openLink;
-                    if (typeof tgOpen === 'function') {
-                      tgOpen(url);
+                    const tg = window.Telegram?.WebApp;
+                    if (url.startsWith('https://t.me/') && typeof tg?.openTelegramLink === 'function') {
+                      tg.openTelegramLink(url);
+                    } else if (typeof tg?.openLink === 'function') {
+                      tg.openLink(url);
                     } else {
                       window.open(url, '_blank', 'noopener,noreferrer');
                     }

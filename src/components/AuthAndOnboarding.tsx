@@ -304,7 +304,7 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
     }
   };
 
-  const supportUrl = user.supportUrl || 'https://t.me/highheelsclub_support';
+  const supportUrl = user.supportUrl || 'https://t.me/kkulakova_bot';
 
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-[#FAF8F6] sm:bg-[#EAE3E6] sm:p-5">
@@ -635,7 +635,7 @@ export const PreAccessCountdownScreen: React.FC<PreAccessCountdownProps> = ({
 
   const appOpenLabel = user.appOpenLabel || '4 января';
   const lessonsStartLabel = user.lessonsStartLabel || '11 января';
-  const supportUrl = user.supportUrl || 'https://t.me/highheelsclub_support';
+  const supportUrl = user.supportUrl || 'https://t.me/kkulakova_bot';
 
   const units = [
     { value: days, label: pluralizeRu(days, 'день', 'дня', 'дней') },

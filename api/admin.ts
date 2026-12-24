@@ -99,7 +99,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
           curatorChatLink:
             member?.curatorChatLink ||
             defaultCurator?.telegramChatLink ||
-            'https://t.me/highheelsclub_support',
+            'https://t.me/kkulakova_bot',
           clubChannelLink,
         });
         return;

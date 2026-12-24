@@ -192,7 +192,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       iconBg: 'bg-[#EDE4FA] text-[#7C3AED]',
       fillIcon: false,
       onClick: () => {
-        const url = user.curatorChatLink || 'https://t.me/highheelsclub_support';
+        const url = user.curatorChatLink || 'https://t.me/kkulakova_bot';
         const tgOpen = window.Telegram?.WebApp?.openLink;
         if (typeof tgOpen === 'function') {
           tgOpen(url);

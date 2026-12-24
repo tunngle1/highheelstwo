@@ -718,7 +718,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                   </p>
                 </div>
                 <a
-                  href={user.curatorChatLink || 'https://t.me/highheelsclub_support'}
+                  href={user.curatorChatLink || 'https://t.me/kkulakova_bot'}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#E91E78] px-4 font-bold text-white"
@@ -2385,7 +2385,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                       </button>
 
                       <a
-                        href={selectedMember.curatorChatLink || user.curatorChatLink || 'https://t.me/highheelsclub_support'}
+                        href={selectedMember.curatorChatLink || user.curatorChatLink || 'https://t.me/kkulakova_bot'}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#E91E78] px-4 text-xs font-bold text-white"

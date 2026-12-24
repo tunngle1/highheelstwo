@@ -68,7 +68,7 @@ function createDefaultChatSettings(curators = []) {
   const pool = (curators || []).map((c, idx) => ({
     id: `chat_${c.id || idx + 1}`,
     title: `Чат куратора · ${c.name}`,
-    link: c.telegramChatLink || 'https://t.me/highheelsclub_support',
+    link: c.telegramChatLink || 'https://t.me/kkulakova_bot',
     curatorId: c.id,
   }));
   return {

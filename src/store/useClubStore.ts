@@ -103,6 +103,7 @@ declare global {
         setHeaderColor?: (color: string) => void;
         setBackgroundColor?: (color: string) => void;
         openLink?: (url: string) => void;
+        openTelegramLink?: (url: string) => void;
         initData?: string;
         HapticFeedback?: {
           impactOccurred: (style: 'light' | 'medium' | 'heavy' | 'rigid' | 'soft') => void;
@@ -145,7 +146,7 @@ export function getTelegramDetectedUser(): TelegramUserProfile | null {
     curatorName: 'Куратор клуба',
     curatorHandle: '',
     curatorGroupLabel: '',
-    curatorChatLink: 'https://t.me/highheelsclub_support',
+    curatorChatLink: 'https://t.me/kkulakova_bot',
     communityChatLink: 'https://t.me/highheelsclub_cohort1',
   };
 }
@@ -250,6 +251,14 @@ function migrateLoadedState(parsed: MemberState): MemberState {
       ? {
           ...parsed.user,
           tariffLabel: parsed.user.tariffLabel || SINGLE_TARIFF_LABEL,
+          supportUrl:
+            parsed.user.supportUrl === 'https://t.me/highheelsclub_support'
+              ? 'https://t.me/kkulakova_bot'
+              : parsed.user.supportUrl,
+          curatorChatLink:
+            parsed.user.curatorChatLink === 'https://t.me/highheelsclub_support'
+              ? 'https://t.me/kkulakova_bot'
+              : parsed.user.curatorChatLink,
         }
       : null,
     lessonWatchMetrics:
@@ -607,7 +616,7 @@ export function useClubStore() {
       curatorName: 'Куратор клуба',
       curatorHandle: '',
       curatorGroupLabel: '',
-      curatorChatLink: 'https://t.me/highheelsclub_support',
+      curatorChatLink: 'https://t.me/kkulakova_bot',
       communityChatLink: 'https://t.me/highheelsclub_cohort1',
     };
     const next = buildEmptyMemberState(newUser);
