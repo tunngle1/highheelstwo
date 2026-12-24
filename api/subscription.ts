@@ -196,7 +196,9 @@ export default async function handler(req: VercelReq, res: VercelRes) {
           const message =
             claimed.reason === 'already_bound_to_other_user'
               ? 'Эта покупка уже привязана к другому Telegram-аккаунту. Напишите в поддержку.'
-              : 'Оплата с этим email не найдена. Проверьте адрес или напишите в поддержку.';
+              : claimed.reason === 'not_paid'
+                ? 'Заказ с этим email найден, но подтверждение оплаты от GetCourse ещё не пришло. Подождите минуту или напишите в поддержку.'
+                : 'Оплата с этим email не найдена. Проверьте адрес или напишите в поддержку.';
           res.status(404).json({ error: message });
           return;
         }

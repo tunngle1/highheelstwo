@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { loadMetricsStore, saveMetricsStore } from './_metricsStore.mjs';
 import { dispatchNotification } from './_notifications.mjs';
 import {
+  appendWebhookLog,
   applyGetCourseEvent,
   formatRuDateLabel,
   loadSubscriptionStore,
@@ -72,10 +73,22 @@ export default async function handler(req: VercelReq, res: VercelRes) {
 
   const bodyObj = parseBodyObject(req.body);
   const queryObj = req.query ?? {};
-  const payload: Record<string, unknown> = {
-    ...queryObj,
-    ...bodyObj,
-  };
+  const payload: Record<string, unknown> = { ...queryObj };
+  for (const [key, val] of Object.entries(bodyObj)) {
+    if (readSingle(val) !== '') {
+      payload[key] = val;
+    }
+  }
+
+  const rawEvent = readSingle(payload.event);
+  const rawEmail = readSingle(payload.email ?? payload.user_email);
+  const rawGcUserId = readSingle(payload.gc_user_id ?? payload.user_id ?? payload.uid);
+  const rawOrderId = readSingle(
+    payload.order_id ?? payload.deal_id ?? payload.deal_number ?? payload.number
+  );
+  const rawTelegramId = readSingle(
+    payload.telegram_id ?? payload.telegramId ?? payload.tg_id ?? payload.telegram
+  );
 
   const providedSecret =
     readSingle(req.headers?.['x-webhook-secret']) ||
@@ -83,6 +96,23 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     readSingle(bodyObj.secret);
 
   if (!constantTimeEquals(providedSecret, configuredSecret)) {
+    try {
+      const store = await loadSubscriptionStore();
+      const logged = appendWebhookLog(store, {
+        method,
+        statusCode: 401,
+        ok: false,
+        event: rawEvent || undefined,
+        rawEmail: rawEmail || undefined,
+        rawGcUserId: rawGcUserId || undefined,
+        rawOrderId: rawOrderId || undefined,
+        rawTelegramId: rawTelegramId || undefined,
+        error: 'Неверный или пустой secret в запросе от GetCourse',
+      });
+      await saveSubscriptionStore(logged);
+    } catch {
+      // Non-fatal diagnostic log
+    }
     res.status(401).json({ ok: false, error: 'Неверный секретный токен вебхука.' });
     return;
   }
@@ -90,9 +120,19 @@ export default async function handler(req: VercelReq, res: VercelRes) {
   try {
     const store = await loadSubscriptionStore();
     const { store: nextStore, record, duplicate } = applyGetCourseEvent(store, payload);
-    if (!duplicate) {
-      await saveSubscriptionStore(nextStore, record);
-    }
+    const storeWithLog = appendWebhookLog(nextStore, {
+      method,
+      statusCode: 200,
+      ok: true,
+      duplicate,
+      event: record.lastEvent || rawEvent || undefined,
+      rawEmail: rawEmail || undefined,
+      rawGcUserId: rawGcUserId || undefined,
+      rawOrderId: rawOrderId || undefined,
+      rawTelegramId: rawTelegramId || undefined,
+      linkedTelegramId: record.telegramId || undefined,
+    });
+    await saveSubscriptionStore(storeWithLog, record);
 
     if (!duplicate && record.telegramId) {
       if (record.lastEvent === 'subscribed' || record.lastEvent === 'renewed') {

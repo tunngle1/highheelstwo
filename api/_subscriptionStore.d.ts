@@ -50,9 +50,26 @@ export interface SubscriptionRecord {
   updatedAtIso: string;
 }
 
+export interface WebhookLogEntry {
+  id: string;
+  receivedAtIso: string;
+  method: string;
+  statusCode: number;
+  ok: boolean;
+  duplicate?: boolean;
+  event?: string;
+  rawEmail?: string;
+  rawGcUserId?: string;
+  rawOrderId?: string;
+  rawTelegramId?: string;
+  linkedTelegramId?: string;
+  error?: string;
+}
+
 export interface SubscriptionStoreData {
   records: SubscriptionRecord[];
   unmatchedPayments?: UnmatchedPaymentRecord[];
+  webhookLogs?: WebhookLogEntry[];
 }
 
 export interface TelegramInitDataVerification {
@@ -70,6 +87,12 @@ export interface TelegramInitDataVerification {
 
 export function normalizeTelegramId(raw: unknown): string;
 export function normalizeEmail(raw: unknown): string;
+export function appendWebhookLog(
+  store: SubscriptionStoreData,
+  entry: Omit<WebhookLogEntry, 'id' | 'receivedAtIso'>,
+  now?: Date
+): SubscriptionStoreData;
+export function listWebhookLogs(store: SubscriptionStoreData): WebhookLogEntry[];
 export function formatRuDateLabel(iso?: string): string;
 export function parseDateToIso(
   raw?: string | number,

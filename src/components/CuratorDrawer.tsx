@@ -1457,6 +1457,86 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                     </div>
                   )}
 
+                  {/* Журнал входящих вебхуков GetCourse (диагностика) */}
+                  <div className="rounded-2xl border border-[#E5DEE2] bg-white p-4 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-extrabold text-[#111111]">
+                        Журнал вебхуков GetCourse ({overview?.webhookLogs?.length ?? 0})
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          authedCode &&
+                          staffRole &&
+                          void loadStaffData(authedCode, staffRole, memberSearch)
+                        }
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#E91E78] hover:underline"
+                      >
+                        <RefreshCw className="h-3 w-3" />
+                        <span>Обновить</span>
+                      </button>
+                    </div>
+                    {(overview?.webhookLogs?.length ?? 0) === 0 ? (
+                      <p className="mt-2 text-[#6F686C]">
+                        Вебхуки от GetCourse ещё не поступали — проверьте запуск процесса в GetCourse.
+                      </p>
+                    ) : (
+                      <div className="mt-2 max-h-56 space-y-1.5 overflow-y-auto">
+                        {(overview?.webhookLogs ?? []).map((log) => (
+                          <div
+                            key={log.id}
+                            className="rounded-xl border border-[#F0EAED] bg-[#FAF8F6] px-3 py-2 text-[11px]"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                                    log.ok
+                                      ? 'bg-[#E3F9E5] text-[#1E6B38]'
+                                      : 'bg-[#FEE2E2] text-[#991B1B]'
+                                  }`}
+                                >
+                                  {log.statusCode}
+                                </span>
+                                <span className="font-bold text-[#111111]">
+                                  {log.event || 'без event'}
+                                </span>
+                                {log.duplicate && (
+                                  <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-bold text-[#92400E]">
+                                    повтор
+                                  </span>
+                                )}
+                              </div>
+                              <span className="text-[10.5px] text-[#6F686C]">
+                                {new Date(log.receivedAtIso).toLocaleString('ru-RU', {
+                                  day: '2-digit',
+                                  month: '2-digit',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </span>
+                            </div>
+                            <p className="mt-1 break-all text-[#3E393C]">
+                              email: <strong>{log.rawEmail || '—'}</strong> · order:{' '}
+                              <strong>{log.rawOrderId || '—'}</strong> · tg:{' '}
+                              <strong>{log.rawTelegramId || '—'}</strong> →{' '}
+                              {log.linkedTelegramId ? (
+                                <strong className="text-[#1E6B38]">
+                                  связан ({log.linkedTelegramId})
+                                </strong>
+                              ) : (
+                                <span className="text-[#B91C1C]">не связан</span>
+                              )}
+                            </p>
+                            {log.error && (
+                              <p className="mt-0.5 font-semibold text-[#991B1B]">{log.error}</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
                   {(overview?.members?.length ?? 0) === 0 ? (
                     <div className="rounded-2xl border border-[#E5DEE2] bg-white p-8 text-center text-xs text-[#6F686C]">
                       Список участниц пока пуст. Как только участница пройдёт онбординг, она появится

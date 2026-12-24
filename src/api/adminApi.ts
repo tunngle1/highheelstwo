@@ -8,7 +8,7 @@ import type {
   StaffRole,
   StaffRosterEntry,
 } from '../../api/_adminStore.d.ts';
-import type { UnmatchedPaymentRecord } from '../../api/_subscriptionStore.d.ts';
+import type { UnmatchedPaymentRecord, WebhookLogEntry } from '../../api/_subscriptionStore.d.ts';
 
 import type { PracticeSubmission } from '../types/club';
 
@@ -46,6 +46,7 @@ export interface AdminOverviewResponse {
   lessons: AdminLessonEntry[];
   chatSettings?: ChatSettings;
   unmatchedPayments: UnmatchedPaymentRecord[];
+  webhookLogs?: WebhookLogEntry[];
   error?: string;
 }
 

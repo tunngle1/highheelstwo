@@ -315,4 +315,97 @@ test('Pending API checkout pre-links telegramId and does not downgrade active su
   assert.equal(preserved.record.paidUntilIso, '2027-02-10T23:59:59.000Z');
 });
 
+test('Unexpanded GetCourse placeholders do not overwrite telegramId, order_id fallback works, and claim prefers paid record', () => {
+  let store = createEmptyStore();
+  // Предварительный чекаут с реальным telegramId и заказом
+  store = registerPendingCheckout(store, {
+    telegramId: '555001',
+    email: 'olga@dance.ru',
+    orderId: 'ORD-777',
+  }).store;
+
+  // Прилетает вебхук с нераскрытым шаблоном {object.user.telegram_id} и пустым email — связываем по order_id!
+  const afterBadPlaceholder = applyGetCourseEvent(store, {
+    event: 'subscribed',
+    telegram_id: '{object.user.telegram_id}',
+    email: '{object.user.email}',
+    order_id: 'ORD-777',
+    paid_until: '2027-02-15T23:59:59Z',
+  });
+  assert.equal(afterBadPlaceholder.record.telegramId, 'tg_555001');
+  assert.equal(afterBadPlaceholder.record.status, 'active');
+
+  // Запись с неоплаченным чекаутом возвращает reason: 'not_paid'
+  let unpaidStore = createEmptyStore();
+  unpaidStore = registerPendingCheckout(unpaidStore, {
+    email: 'newbie@dance.ru',
+    orderId: 'ORD-100',
+  }).store;
+  const unpaidClaim = claimRecordForTelegram(unpaidStore, {
+    telegramId: '999001',
+    email: 'newbie@dance.ru',
+  });
+  assert.equal(unpaidClaim.claimed, false);
+  assert.equal(unpaidClaim.reason, 'not_paid');
+
+  // При наличии и неоплаченного, и оплаченного заказа на один email — claim выбирает оплаченный
+  let dualStore = applyGetCourseEvent(unpaidStore, {
+    event: 'subscribed',
+    email: 'newbie@dance.ru',
+    telegram_id: '{object.user.telegram_id}',
+    order_id: 'ORD-101',
+    paid_until: '2027-02-20T23:59:59Z',
+  }).store;
+  // Искусственно добавим ещё одну неоплаченную запись с тем же email сверху
+  dualStore = {
+    ...dualStore,
+    records: [
+      {
+        id: 'pending_newer',
+        email: 'newbie@dance.ru',
+        status: 'none',
+        updatedAtIso: '2027-01-02T00:00:00.000Z',
+      },
+      ...dualStore.records,
+    ],
+  };
+  const paidClaim = claimRecordForTelegram(dualStore, {
+    telegramId: '999001',
+    email: 'newbie@dance.ru',
+  });
+  assert.equal(paidClaim.claimed, true);
+  assert.equal(paidClaim.record?.status, 'active');
+  assert.equal(paidClaim.record?.telegramId, 'tg_999001');
+
+  // registerPendingCheckout не теряет unmatchedPayments и webhookLogs
+  const withLogs = {
+    records: [],
+    unmatchedPayments: [
+      {
+        id: 'unm_1',
+        eventType: 'subscribed',
+        email: 'lost@dance.ru',
+        receivedAtIso: '2027-01-01T00:00:00.000Z',
+        resolved: false,
+      },
+    ],
+    webhookLogs: [
+      {
+        id: 'whl_1',
+        receivedAtIso: '2027-01-01T00:00:00.000Z',
+        method: 'POST',
+        statusCode: 200,
+        ok: true,
+        event: 'subscribed',
+      },
+    ],
+  };
+  const afterPending = registerPendingCheckout(withLogs, {
+    telegramId: '112233',
+    email: 'test@dance.ru',
+  }).store;
+  assert.equal(afterPending.unmatchedPayments?.length, 1);
+  assert.equal(afterPending.webhookLogs?.length, 1);
+});
+
 console.log('ALL GETCOURSE SUBSCRIPTION & TELEGRAM AUTH TESTS PASSED');

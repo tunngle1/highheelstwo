@@ -23,6 +23,7 @@ import { loadSubmissionsStore } from './_submissionsStore.mjs';
 import {
   applyManualAccessOverride,
   listUnmatchedPayments,
+  listWebhookLogs,
   loadSubscriptionStore,
   resolveEffectiveStatus,
   saveSubscriptionStore,
@@ -193,6 +194,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
           : adminStore.lessons.filter((l) => l.publishStatus === 'published'),
         chatSettings: isAdminOrOwner ? adminStore.chatSettings : undefined,
         unmatchedPayments: isAdminOrOwner ? listUnmatchedPayments(subStore) : [],
+        webhookLogs: isAdminOrOwner ? listWebhookLogs(subStore) : [],
       });
       return;
     }

@@ -20,18 +20,37 @@ const MONTHS_RU_GENITIVE = [
   'декабря',
 ];
 
+function isUnexpandedTemplate(raw) {
+  if (typeof raw !== 'string') return false;
+  const trimmed = raw.trim();
+  if (!trimmed) return true;
+  if (trimmed.includes('{') || trimmed.includes('}')) return true;
+  const lower = trimmed.toLowerCase();
+  return lower === 'null' || lower === 'undefined' || lower === 'none' || lower === '-';
+}
+
+function cleanGcString(raw) {
+  if (raw === undefined || raw === null) return '';
+  const trimmed = String(raw).trim();
+  if (isUnexpandedTemplate(trimmed)) return '';
+  return trimmed;
+}
+
 export function normalizeTelegramId(raw) {
   if (raw === undefined || raw === null) return '';
   const trimmed = String(raw).trim();
-  if (!trimmed) return '';
-  if (/^tg_\d+$/.test(trimmed)) return trimmed;
+  if (isUnexpandedTemplate(trimmed)) return '';
   if (/^\d+$/.test(trimmed)) return `tg_${trimmed}`;
-  return trimmed;
+  if (/^tg_[a-zA-Z0-9_]{3,64}$/.test(trimmed)) return trimmed;
+  return '';
 }
 
 export function normalizeEmail(raw) {
   if (typeof raw !== 'string') return '';
-  return raw.trim().toLowerCase();
+  const trimmed = raw.trim().toLowerCase();
+  if (isUnexpandedTemplate(trimmed)) return '';
+  if (!trimmed.includes('@')) return '';
+  return trimmed;
 }
 
 export function formatRuDateLabel(iso) {
@@ -322,7 +341,45 @@ function normalizeGetCourseEventType(raw) {
 
 /** @returns {import('./_subscriptionStore.d.ts').SubscriptionStoreData} */
 export function createEmptyStore() {
-  return { records: [], unmatchedPayments: [] };
+  return { records: [], unmatchedPayments: [], webhookLogs: [] };
+}
+
+/**
+ * @param {import('./_subscriptionStore.d.ts').SubscriptionStoreData} store
+ * @param {Omit<import('./_subscriptionStore.d.ts').WebhookLogEntry, 'id' | 'receivedAtIso'>} entry
+ * @param {Date} [now]
+ * @returns {import('./_subscriptionStore.d.ts').SubscriptionStoreData}
+ */
+export function appendWebhookLog(store, entry, now = new Date()) {
+  const existingLogs = Array.isArray(store?.webhookLogs) ? store.webhookLogs : [];
+  const nextEntry = {
+    id: `whl_${now.getTime()}_${Math.random().toString(36).slice(2, 7)}`,
+    receivedAtIso: now.toISOString(),
+    method: String(entry.method || 'POST'),
+    statusCode: Number(entry.statusCode || 200),
+    ok: Boolean(entry.ok),
+    duplicate: Boolean(entry.duplicate),
+    event: entry.event ? String(entry.event).slice(0, 64) : undefined,
+    rawEmail: entry.rawEmail ? String(entry.rawEmail).slice(0, 128) : undefined,
+    rawGcUserId: entry.rawGcUserId ? String(entry.rawGcUserId).slice(0, 64) : undefined,
+    rawOrderId: entry.rawOrderId ? String(entry.rawOrderId).slice(0, 64) : undefined,
+    rawTelegramId: entry.rawTelegramId ? String(entry.rawTelegramId).slice(0, 64) : undefined,
+    linkedTelegramId: entry.linkedTelegramId ? String(entry.linkedTelegramId).slice(0, 64) : undefined,
+    error: entry.error ? String(entry.error).slice(0, 200) : undefined,
+  };
+  return {
+    records: Array.isArray(store?.records) ? store.records : [],
+    unmatchedPayments: Array.isArray(store?.unmatchedPayments) ? store.unmatchedPayments : [],
+    webhookLogs: [nextEntry, ...existingLogs].slice(0, 25),
+  };
+}
+
+/**
+ * @param {import('./_subscriptionStore.d.ts').SubscriptionStoreData} store
+ * @returns {import('./_subscriptionStore.d.ts').WebhookLogEntry[]}
+ */
+export function listWebhookLogs(store) {
+  return Array.isArray(store?.webhookLogs) ? store.webhookLogs : [];
 }
 
 export function findSubscriptionByTelegramId(store, telegramId) {
@@ -341,39 +398,52 @@ export function applyGetCourseEvent(store, rawPayload, now = new Date()) {
   const nextStore = {
     records: Array.isArray(store?.records) ? [...store.records] : [],
     unmatchedPayments: Array.isArray(store?.unmatchedPayments) ? [...store.unmatchedPayments] : [],
+    webhookLogs: Array.isArray(store?.webhookLogs) ? [...store.webhookLogs] : [],
   };
 
   const eventType = normalizeGetCourseEventType(rawPayload?.event);
   const telegramId = normalizeTelegramId(
-    rawPayload?.telegram_id ?? rawPayload?.telegramId ?? rawPayload?.tg_id
+    rawPayload?.telegram_id ?? rawPayload?.telegramId ?? rawPayload?.tg_id ?? rawPayload?.telegram
   );
-  const gcUserId = rawPayload?.gc_user_id ?? rawPayload?.user_id ?? rawPayload?.uid;
-  const cleanGcUserId = gcUserId !== undefined && gcUserId !== null ? String(gcUserId).trim() : '';
-  const email = normalizeEmail(rawPayload?.email);
-  const phone = typeof rawPayload?.phone === 'string' ? rawPayload.phone.trim() : '';
-  const name = typeof rawPayload?.name === 'string' ? rawPayload.name.trim() : '';
-  const orderId =
-    rawPayload?.order_id !== undefined && rawPayload?.order_id !== null
-      ? String(rawPayload.order_id).trim()
-      : rawPayload?.deal_id !== undefined && rawPayload?.deal_id !== null
-        ? String(rawPayload.deal_id).trim()
-        : '';
+  const cleanGcUserId = cleanGcString(
+    rawPayload?.gc_user_id ?? rawPayload?.user_id ?? rawPayload?.uid
+  );
+  const email = normalizeEmail(rawPayload?.email ?? rawPayload?.user_email);
+  const phone = cleanGcString(rawPayload?.phone);
+  const name = cleanGcString(rawPayload?.name);
+  const orderId = cleanGcString(
+    rawPayload?.order_id ?? rawPayload?.deal_id ?? rawPayload?.deal_number ?? rawPayload?.number
+  );
 
   const rawEventId = rawPayload?.event_id ?? rawPayload?.eventId;
-  const eventKey =
-    rawEventId !== undefined && rawEventId !== null && String(rawEventId).trim() !== ''
-      ? String(rawEventId).trim()
-      : orderId
-        ? `${eventType}:${orderId}`
-        : '';
+  const cleanEventId = cleanGcString(rawEventId);
+  const eventKey = cleanEventId
+    ? cleanEventId
+    : orderId
+      ? `${eventType}:${orderId}`
+      : '';
 
-  // Ищем существующую запись по telegramId, gcUserId или email
-  let existingIndex = nextStore.records.findIndex((r) => {
-    if (telegramId && normalizeTelegramId(r.telegramId) === telegramId) return true;
-    if (cleanGcUserId && r.gcUserId && String(r.gcUserId) === cleanGcUserId) return true;
-    if (email && r.email && normalizeEmail(r.email) === email) return true;
-    return false;
-  });
+  // Ищем существующую запись по telegramId -> gcUserId -> email -> orderId
+  // При нескольких совпадениях предпочитаем запись, у которой уже есть валидный telegramId
+  const matchScores = nextStore.records
+    .map((r, idx) => {
+      const rTg = normalizeTelegramId(r.telegramId);
+      let score = 0;
+      if (telegramId && rTg === telegramId) score = Math.max(score, 100);
+      if (cleanGcUserId && cleanGcString(r.gcUserId) === cleanGcUserId) score = Math.max(score, 80);
+      if (email && normalizeEmail(r.email) === email) score = Math.max(score, 60);
+      if (orderId && cleanGcString(r.orderId) === orderId) score = Math.max(score, 50);
+      if (score > 0 && rTg) score += 10;
+      return { idx, score };
+    })
+    .filter((m) => m.score > 0)
+    .sort((a, b) => b.score - a.score);
+
+  let existingIndex = matchScores.length > 0 ? matchScores[0].idx : -1;
+  const inheritedTelegramId =
+    matchScores
+      .map((m) => normalizeTelegramId(nextStore.records[m.idx]?.telegramId))
+      .find(Boolean) || '';
 
   const existing = existingIndex >= 0 ? nextStore.records[existingIndex] : null;
   const existingKeys = Array.isArray(existing?.processedEventKeys)
@@ -472,11 +542,14 @@ export function applyGetCourseEvent(store, rawPayload, now = new Date()) {
 
   const nextKeys = eventKey ? [...existingKeys, eventKey].slice(-100) : existingKeys;
 
+  const resolvedTelegramId =
+    normalizeTelegramId(existing?.telegramId) || telegramId || inheritedTelegramId || undefined;
+
   const record = {
     id:
       existing?.id ||
-      (cleanGcUserId ? `gc_${cleanGcUserId}` : telegramId || `sub_${Date.now()}`),
-    telegramId: telegramId || existing?.telegramId || undefined,
+      (cleanGcUserId ? `gc_${cleanGcUserId}` : resolvedTelegramId || `sub_${Date.now()}`),
+    telegramId: resolvedTelegramId,
     gcUserId: cleanGcUserId || existing?.gcUserId || undefined,
     email: email || existing?.email || undefined,
     phone: phone || existing?.phone || undefined,
@@ -615,31 +688,47 @@ export function claimRecordForTelegram(store, { telegramId, email = '', claimCod
 
   const nextStore = {
     records: Array.isArray(store?.records) ? [...store.records] : [],
+    unmatchedPayments: Array.isArray(store?.unmatchedPayments) ? [...store.unmatchedPayments] : [],
+    webhookLogs: Array.isArray(store?.webhookLogs) ? [...store.webhookLogs] : [],
   };
 
   const normEmail = normalizeEmail(email);
-  const cleanCode = String(claimCode || '').trim();
+  const cleanCode = cleanGcString(claimCode);
   const strippedGcId = cleanCode.startsWith('gc_') ? cleanCode.slice(3) : cleanCode;
 
-  const targetIndex = nextStore.records.findIndex((r) => {
-    if (normEmail && normalizeEmail(r.email) === normEmail) return true;
-    if (
-      cleanCode &&
-      ((r.gcUserId && (String(r.gcUserId) === cleanCode || String(r.gcUserId) === strippedGcId)) ||
-        (r.orderId && String(r.orderId) === cleanCode) ||
-        r.id === cleanCode)
-    ) {
-      return true;
-    }
-    return false;
-  });
+  const matches = nextStore.records
+    .map((r, idx) => {
+      const matched =
+        (normEmail && normalizeEmail(r.email) === normEmail) ||
+        (cleanCode &&
+          ((r.gcUserId && (String(r.gcUserId) === cleanCode || String(r.gcUserId) === strippedGcId)) ||
+            (r.orderId && String(r.orderId) === cleanCode) ||
+            r.id === cleanCode));
+      if (!matched) return null;
+      const eff = resolveEffectiveStatus(r, now);
+      const priority =
+        eff === 'active' || eff === 'past_due'
+          ? 3
+          : eff === 'expired' || eff === 'pending_renewal'
+            ? 2
+            : 1;
+      return { idx, priority, updatedAt: Date.parse(r.updatedAtIso || '') || 0 };
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.priority - a.priority || b.updatedAt - a.updatedAt);
 
-  if (targetIndex < 0) {
+  if (matches.length === 0) {
     return { claimed: false, reason: 'not_found', store: nextStore, record: null };
   }
 
+  const targetIndex = matches[0].idx;
   const candidate = nextStore.records[targetIndex];
-  if (candidate.telegramId && normalizeTelegramId(candidate.telegramId) !== normTg) {
+  if (candidate.status === 'none' && !candidate.manualAccessOverride) {
+    return { claimed: false, reason: 'not_paid', store: nextStore, record: null };
+  }
+
+  const candidateTg = normalizeTelegramId(candidate.telegramId);
+  if (candidateTg && candidateTg !== normTg) {
     return { claimed: false, reason: 'already_bound_to_other_user', store: nextStore, record: null };
   }
 
@@ -661,13 +750,12 @@ export function claimRecordForTelegram(store, { telegramId, email = '', claimCod
     claimed: true,
     store: {
       records: filtered,
-      unmatchedPayments: Array.isArray(store?.unmatchedPayments)
-        ? store.unmatchedPayments.map((p) =>
-            p.email && normalizeEmail(p.email) === normalizeEmail(updatedRecord.email)
-              ? { ...p, resolved: true, resolvedTelegramId: normTg }
-              : p
-          )
-        : [],
+      unmatchedPayments: nextStore.unmatchedPayments.map((p) =>
+        p.email && normalizeEmail(p.email) === normalizeEmail(updatedRecord.email)
+          ? { ...p, resolved: true, resolvedTelegramId: normTg }
+          : p
+      ),
+      webhookLogs: nextStore.webhookLogs,
     },
     record: updatedRecord,
   };
@@ -689,13 +777,15 @@ export function registerPendingCheckout(
 ) {
   const nextStore = {
     records: Array.isArray(store?.records) ? [...store.records] : [],
+    unmatchedPayments: Array.isArray(store?.unmatchedPayments) ? [...store.unmatchedPayments] : [],
+    webhookLogs: Array.isArray(store?.webhookLogs) ? [...store.webhookLogs] : [],
   };
 
   const normTg = normalizeTelegramId(telegramId);
   const normEmail = normalizeEmail(email);
-  const cleanGcUserId = gcUserId !== undefined && gcUserId !== null ? String(gcUserId).trim() : '';
-  const cleanOrderId = orderId !== undefined && orderId !== null ? String(orderId).trim() : '';
-  const cleanName = typeof name === 'string' ? name.trim() : '';
+  const cleanGcUserId = cleanGcString(gcUserId);
+  const cleanOrderId = cleanGcString(orderId);
+  const cleanName = cleanGcString(name);
 
   const existingIndex = nextStore.records.findIndex((r) => {
     if (normTg && normalizeTelegramId(r.telegramId) === normTg) return true;
@@ -712,7 +802,7 @@ export function registerPendingCheckout(
     id:
       existing?.id ||
       (cleanGcUserId ? `gc_${cleanGcUserId}` : normTg || `pending_${Date.now()}`),
-    telegramId: existing?.telegramId || normTg || undefined,
+    telegramId: normalizeTelegramId(existing?.telegramId) || normTg || undefined,
     gcUserId: cleanGcUserId || existing?.gcUserId || undefined,
     email: normEmail || existing?.email || undefined,
     phone: existing?.phone || undefined,
@@ -803,14 +893,28 @@ function recordToRow(rec) {
   };
 }
 
+function sanitizeLoadedStore(parsed) {
+  const rawRecords = Array.isArray(parsed?.records) ? parsed.records : [];
+  const records = rawRecords.map((r) => {
+    if (!r || typeof r !== 'object') return r;
+    const cleanTg = normalizeTelegramId(r.telegramId);
+    if (r.telegramId && !cleanTg) {
+      return { ...r, telegramId: undefined };
+    }
+    return cleanTg ? { ...r, telegramId: cleanTg } : r;
+  });
+  return {
+    records,
+    unmatchedPayments: Array.isArray(parsed?.unmatchedPayments) ? parsed.unmatchedPayments : [],
+    webhookLogs: Array.isArray(parsed?.webhookLogs) ? parsed.webhookLogs : [],
+  };
+}
+
 export async function loadSubscriptionStore() {
   if (hasPostgresConfig()) {
     const parsed = await loadPgJson('subscriptions');
     if (!parsed) return createEmptyStore();
-    return {
-      records: Array.isArray(parsed?.records) ? parsed.records : [],
-      unmatchedPayments: Array.isArray(parsed?.unmatchedPayments) ? parsed.unmatchedPayments : [],
-    };
+    return sanitizeLoadedStore(parsed);
   }
 
   if (hasSupabaseConfig()) {
@@ -822,10 +926,11 @@ export async function loadSubscriptionStore() {
       throw new Error(`Supabase load failed: ${res.status}`);
     }
     const rows = await res.json();
-    return {
+    return sanitizeLoadedStore({
       records: Array.isArray(rows) ? rows.map(rowToRecord) : [],
       unmatchedPayments: [],
-    };
+      webhookLogs: [],
+    });
   }
 
   if (hasUpstashConfig()) {
@@ -841,10 +946,7 @@ export async function loadSubscriptionStore() {
     if (!body?.result) return createEmptyStore();
     try {
       const parsed = JSON.parse(body.result);
-      return {
-        records: Array.isArray(parsed?.records) ? parsed.records : [],
-        unmatchedPayments: Array.isArray(parsed?.unmatchedPayments) ? parsed.unmatchedPayments : [],
-      };
+      return sanitizeLoadedStore(parsed);
     } catch {
       return createEmptyStore();
     }
@@ -853,10 +955,7 @@ export async function loadSubscriptionStore() {
   try {
     const raw = await fs.readFile(resolveDataFilePath(SUBSCRIPTIONS_FILENAME), 'utf8');
     const parsed = JSON.parse(raw);
-    return {
-      records: Array.isArray(parsed?.records) ? parsed.records : [],
-      unmatchedPayments: Array.isArray(parsed?.unmatchedPayments) ? parsed.unmatchedPayments : [],
-    };
+    return sanitizeLoadedStore(parsed);
   } catch {
     return createEmptyStore();
   }
