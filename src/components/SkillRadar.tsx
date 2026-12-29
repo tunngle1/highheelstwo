@@ -6,12 +6,16 @@ interface SkillRadarProps {
   startScores: Record<SkillId, number>;
   currentScores: Record<SkillId, number>;
   size?: number;
+  startLabel?: string;
+  currentLabel?: string;
 }
 
 export const SkillRadar: React.FC<SkillRadarProps> = ({
   startScores,
   currentScores,
   size = 260,
+  startLabel = 'Старт (Точка А)',
+  currentLabel = 'Факт куратора',
 }) => {
   const cx = size / 2;
   const cy = size / 2;
@@ -130,14 +134,14 @@ export const SkillRadar: React.FC<SkillRadarProps> = ({
         })}
       </svg>
 
-      <div className="mt-2 flex items-center gap-5 text-xs text-[#6F686C]">
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-4 text-xs text-[#6F686C]">
         <span className="flex items-center gap-1.5">
           <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-[#6F686C]" />
-          Старт (Точка А)
+          {startLabel}
         </span>
         <span className="flex items-center gap-1.5 font-semibold text-[#111111]">
           <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#E91E78]" />
-          Факт куратора
+          {currentLabel}
         </span>
       </div>
     </div>

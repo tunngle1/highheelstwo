@@ -91,6 +91,12 @@ export function dispatchNotification(params: DispatchNotificationParams): Promis
   entry: NotificationLogEntry;
 }>;
 export function listNotificationLog(): Promise<NotificationLogEntry[]>;
+export function sendDirectTelegramMessage(params: {
+  telegramId: string;
+  text: string;
+  includeOpenClubButton?: boolean;
+  miniAppUrl?: string;
+}): Promise<{ ok: boolean; error?: string; skippedReason?: string }>;
 export function runScheduledNotifications(params: {
   subscriptions: Array<unknown>;
   members: Array<unknown>;

@@ -148,7 +148,7 @@ export function getTelegramDetectedUser(): TelegramUserProfile | null {
     curatorHandle: '',
     curatorGroupLabel: '',
     curatorChatLink: 'https://t.me/kkulakova_bot',
-    communityChatLink: 'https://t.me/highheelsclub_cohort1',
+    communityChatLink: 'https://t.me/+TysMDnO3WbozOGMy',
   };
 }
 
@@ -260,6 +260,11 @@ function migrateLoadedState(parsed: MemberState): MemberState {
             parsed.user.curatorChatLink === 'https://t.me/highheelsclub_support'
               ? 'https://t.me/kkulakova_bot'
               : parsed.user.curatorChatLink,
+          communityChatLink:
+            !parsed.user.communityChatLink ||
+            parsed.user.communityChatLink === 'https://t.me/highheelsclub_cohort1'
+              ? 'https://t.me/+TysMDnO3WbozOGMy'
+              : parsed.user.communityChatLink,
         }
       : null,
     lessonWatchMetrics:
@@ -636,7 +641,7 @@ export function useClubStore() {
       curatorHandle: '',
       curatorGroupLabel: '',
       curatorChatLink: 'https://t.me/kkulakova_bot',
-      communityChatLink: 'https://t.me/highheelsclub_cohort1',
+      communityChatLink: 'https://t.me/+TysMDnO3WbozOGMy',
     };
     const next = buildEmptyMemberState(newUser);
     saveState(next);
@@ -846,6 +851,20 @@ export function useClubStore() {
               curatorChatLink: assignedCurator.chatLink,
             }
           : prev.user;
+
+        if (prev.user?.telegramId) {
+          void syncMemberProfileApi({
+            telegramId: prev.user.telegramId,
+            name: cleanName || prev.user.firstName,
+            username: prev.user.username,
+            goalLabel: resolvedPrimaryGoal,
+            directionId: params.directionId,
+            supportPreference: params.supportPreference,
+            initialScores: { ...params.initialScores },
+            calculatedLevel: resolvedAssessment.calculated_level,
+            selectedLevel: resolvedAssessment.selected_level,
+          });
+        }
 
         return {
           ...prev,
@@ -1523,6 +1542,14 @@ export function useClubStore() {
           curatorDiagnosticScores: prev.route.curatorDiagnosticScores,
         });
 
+        if (prev.user?.telegramId) {
+          void syncMemberProfileApi({
+            telegramId: prev.user.telegramId,
+            calculatedLevel: nextAssessment.calculated_level,
+            selectedLevel: nextAssessment.selected_level,
+          });
+        }
+
         return {
           ...prev,
           user: prev.user
@@ -1915,8 +1942,17 @@ export function useClubStore() {
             ? ['Посмотреть урок целиком', 'Закрепить связку под музыку']
             : [],
           chapters: [],
-          visualTheme: entry.accessType === 'bonus' ? 'hot_pink' : 'noir',
-          issueCode: entry.accessType === 'bonus' ? 'BONUS' : 'УРОК',
+          visualTheme:
+            entry.accessType === 'bonus' || entry.accessType === 'choreography'
+              ? 'hot_pink'
+              : 'noir',
+          issueCode:
+            entry.accessType === 'choreography'
+              ? 'ХОРЕО'
+              : entry.accessType === 'bonus'
+                ? 'BONUS'
+                : 'УРОК',
+          accessType: entry.accessType || 'route',
         };
       });
   })();

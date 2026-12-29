@@ -14,10 +14,12 @@ import {
   Film,
   Lock,
   LogOut,
+  Megaphone,
   Pencil,
   Plus,
   RefreshCw,
   Search,
+  Send,
   Server,
   Shield,
   Sparkles,
@@ -35,6 +37,7 @@ import {
   assignCuratorApi,
   assignMemberChatLinksApi,
   autoDistributeChatsApi,
+  broadcastMessageApi,
   deleteLessonApi,
   fetchAdminOverviewApi,
   fetchUnassignedKinescopeVideosApi,
@@ -49,6 +52,7 @@ import {
   updateChatSettingsApi,
   upsertLessonApi,
   type AdminOverviewResponse,
+  type BroadcastAudience,
   type KinescopeUnassignedVideo,
   type StaffMemberWithSub,
 } from '../api/adminApi';
@@ -133,7 +137,15 @@ interface CuratorDrawerProps {
   }) => void;
 }
 
-type StudioTab = 'lessons' | 'members' | 'curators' | 'reviews' | 'metrics' | 'roles' | 'tech';
+type StudioTab =
+  | 'lessons'
+  | 'members'
+  | 'curators'
+  | 'reviews'
+  | 'metrics'
+  | 'broadcast'
+  | 'roles'
+  | 'tech';
 
 const LEVEL_LABELS: Record<1 | 2 | 3, string> = {
   1: 'Новичок',
@@ -191,6 +203,31 @@ const ROLE_WORKSPACE_META: Record<
 
 function normTg(raw?: string | null): string {
   return String(raw || '').trim().replace(/^tg_/i, '').toLowerCase();
+}
+
+function resolveMemberEffectiveLevel(m: {
+  overrideLevel?: number | null;
+  selectedLevel?: number | null;
+  calculatedLevel?: number | null;
+  initialScores?: Record<string, number>;
+}): DifficultyLevel | null {
+  if (m.overrideLevel === 1 || m.overrideLevel === 2 || m.overrideLevel === 3) {
+    return m.overrideLevel;
+  }
+  if (m.selectedLevel === 1 || m.selectedLevel === 2 || m.selectedLevel === 3) {
+    return m.selectedLevel;
+  }
+  if (m.calculatedLevel === 1 || m.calculatedLevel === 2 || m.calculatedLevel === 3) {
+    return m.calculatedLevel;
+  }
+  if (m.initialScores) {
+    const vals = Object.values(m.initialScores).filter((v) => typeof v === 'number');
+    if (vals.length > 0) {
+      const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+      return avg < 4 ? 1 : avg < 8 ? 2 : 3;
+    }
+  }
+  return null;
 }
 
 const SUB_STATUS_LABELS: Record<string, { label: string; className: string }> = {
@@ -404,6 +441,18 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   const [testNotifType, setTestNotifType] = useState('welcome');
   const [testNotifTgId, setTestNotifTgId] = useState('');
   const [testNotifSending, setTestNotifSending] = useState(false);
+  const [broadcastAudience, setBroadcastAudience] = useState<BroadcastAudience>('active');
+  const [broadcastText, setBroadcastText] = useState('');
+  const [broadcastIncludeBtn, setBroadcastIncludeBtn] = useState(true);
+  const [broadcastRecipientCount, setBroadcastRecipientCount] = useState<number | null>(null);
+  const [broadcastSending, setBroadcastSending] = useState(false);
+  const [broadcastConfirmOpen, setBroadcastConfirmOpen] = useState(false);
+  const [broadcastResult, setBroadcastResult] = useState<{
+    totalRecipients: number;
+    sentCount: number;
+    failedCount: number;
+    errorsSample?: string[];
+  } | null>(null);
 
   const showToast = (text: string, tone: 'success' | 'error' = 'success') => {
     setToast({ text, tone });
@@ -818,6 +867,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
     staffRole === 'tech'
       ? [
           { id: 'tech', label: 'Система и бот', icon: Server },
+          { id: 'broadcast', label: 'Рассылка', icon: Megaphone },
           { id: 'members', label: 'Участницы и доступы', count: totalMembers || undefined, icon: Users },
           { id: 'roles', label: 'Команда', count: overview?.staff?.length || undefined, icon: Shield },
           { id: 'curators', label: 'Кураторы и чаты', count: overview?.curators?.length || undefined, icon: UserCheck },
@@ -828,6 +878,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
       : staffRole === 'owner'
       ? [
           { id: 'metrics', label: 'Метрики', icon: BarChart3 },
+          { id: 'broadcast', label: 'Рассылка', icon: Megaphone },
           { id: 'members', label: 'Участницы', count: totalMembers || undefined, icon: Users },
           { id: 'lessons', label: 'Уроки', count: totalLessons || undefined, icon: Video },
           { id: 'curators', label: 'Кураторы и чаты', count: overview?.curators?.length || undefined, icon: UserCheck },
@@ -837,6 +888,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
       : staffRole === 'admin'
       ? [
           { id: 'members', label: 'Участницы', count: totalMembers || undefined, icon: Users },
+          { id: 'broadcast', label: 'Рассылка', icon: Megaphone },
           { id: 'lessons', label: 'Уроки', count: totalLessons || undefined, icon: Video },
           { id: 'curators', label: 'Кураторы и чаты', count: overview?.curators?.length || undefined, icon: UserCheck },
           { id: 'reviews', label: 'Проверка видео', count: pendingVideosCount || undefined, icon: Film },
@@ -1258,7 +1310,11 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                       {skillName} · {LEVEL_LABELS[lesson.internalLevel] || lesson.internalLevel}
                                     </span>
                                     <span className="inline-flex rounded-full bg-[#FCD6E7]/55 px-2.5 py-0.5 text-[10.5px] font-bold text-[#B8135C]">
-                                      {lesson.accessType === 'bonus' ? 'Бонус' : 'Маршрут'}
+                                      {lesson.accessType === 'choreography'
+                                        ? 'Хореография месяца'
+                                        : lesson.accessType === 'bonus'
+                                        ? 'Бонус'
+                                        : 'Маршрут'}
                                     </span>
                                     <span className="text-[11px] font-semibold text-[#6F686C]">
                                       {lesson.durationMinutes} мин
@@ -1268,7 +1324,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                     {lesson.title}
                                   </h4>
                                   {lesson.description && (
-                                    <p className="text-xs leading-relaxed text-[#6F686C]">
+                                    <p className="whitespace-pre-line text-xs leading-relaxed text-[#6F686C]">
                                       {lesson.description}
                                     </p>
                                   )}
@@ -1597,7 +1653,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
 
                       <div className="space-y-1.5 text-xs">
                         <span className="font-bold text-[#3E393C]">Где показывается урок</span>
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                           <button
                             type="button"
                             onClick={() => setEditorLesson({ ...editorLesson, accessType: 'route' })}
@@ -1610,6 +1666,24 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                             <p className="text-xs font-extrabold text-[#111111]">Основной маршрут</p>
                             <p className="mt-0.5 text-[11px] text-[#6F686C]">
                               Назначается алгоритмом по неделям
+                            </p>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditorLesson({ ...editorLesson, accessType: 'choreography' })
+                            }
+                            className={`rounded-xl border p-3 text-left transition-colors ${
+                              editorLesson.accessType === 'choreography'
+                                ? 'border-[#E91E78] bg-[#FCD6E7]/35'
+                                : 'border-[#E5DEE2] bg-[#FAF8F6]'
+                            }`}
+                          >
+                            <p className="text-xs font-extrabold text-[#111111]">
+                              Хореография месяца
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-[#6F686C]">
+                              Появляется на главной (скрыто, если пусто)
                             </p>
                           </button>
                           <button
@@ -1960,7 +2034,11 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                     {skillName} · {LEVEL_LABELS[lesson.internalLevel] || lesson.internalLevel}
                                   </span>
                                   <span className="inline-flex rounded-full bg-[#FCD6E7]/55 px-2.5 py-0.5 text-[10.5px] font-bold text-[#B8135C]">
-                                    {lesson.accessType === 'bonus' ? 'Бонус' : 'Маршрут'}
+                                    {lesson.accessType === 'choreography'
+                                      ? 'Хореография месяца'
+                                      : lesson.accessType === 'bonus'
+                                      ? 'Бонус'
+                                      : 'Маршрут'}
                                   </span>
                                   <span
                                     className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
@@ -3104,7 +3182,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                 type="button"
                                 onClick={() => {
                                   setSelectedCuratorMemberId(m.telegramId);
-                                  setCuratorOverrideLevel(m.overrideLevel ?? null);
+                                  setCuratorOverrideLevel(resolveMemberEffectiveLevel(m));
                                   setExpertScores(
                                     (m.expertScores as ExpertSkillScores) ?? createEmptyExpertScores()
                                   );
@@ -3142,6 +3220,16 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                     <span className="text-sm font-extrabold text-[#111111]">
                                       {m.name}
                                     </span>
+                                    {(() => {
+                                      const effLvl = resolveMemberEffectiveLevel(m);
+                                      if (!effLvl) return null;
+                                      return (
+                                        <span className="rounded-full bg-[#111111] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                                          Ур. {effLvl} · {LEVEL_LABELS[effLvl]}
+                                          {m.overrideLevel ? ' (куратор)' : ''}
+                                        </span>
+                                      );
+                                    })()}
                                     {/* Бейдж показывается ТОЛЬКО для формата «В своём ритме» (ONB-16) */}
                                     {m.supportPreference === 'self_paced' && (
                                       <span className="rounded-full bg-[#EDE9FE] px-2.5 py-0.5 text-[10px] font-bold text-[#6D28D9]">
@@ -3270,6 +3358,16 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                         <h3 className="text-base font-extrabold text-[#111111]">
                           {selectedMember.name}
                         </h3>
+                        {(() => {
+                          const effLvl = resolveMemberEffectiveLevel(selectedMember);
+                          if (!effLvl) return null;
+                          return (
+                            <span className="rounded-full bg-[#111111] px-2.5 py-0.5 text-[10.5px] font-bold text-white">
+                              Уровень: {effLvl} · {LEVEL_LABELS[effLvl]}
+                              {selectedMember.overrideLevel ? ' · изменён куратором' : ''}
+                            </span>
+                          );
+                        })()}
                         {selectedMember.supportPreference === 'self_paced' && (
                           <span className="rounded-full bg-[#EDE9FE] px-2.5 py-0.5 text-[10.5px] font-bold text-[#6D28D9]">
                             В своём ритме
@@ -4516,6 +4614,269 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                       Загружаем диагностику...
                     </p>
                   )}
+                </div>
+              )}
+
+              {/* ============ TAB: РАССЫЛКА В TELEGRAM-БОТ (admin / owner / tech) ============ */}
+              {tab === 'broadcast' && (staffRole === 'admin' || staffRole === 'owner' || staffRole === 'tech') && (
+                <div className="space-y-4 pb-6">
+                  <div className="rounded-[22px] border border-[#E5DEE2] bg-white p-4 sm:p-5 space-y-4">
+                    <div>
+                      <h3 className="text-base font-extrabold text-[#111111]">
+                        Рассылка в Telegram-бот
+                      </h3>
+                      <p className="mt-1 text-xs text-[#6F686C]">
+                        Сообщение придёт от имени @high_heels_club_app тем, кто хотя бы раз запускал бота (/start). Переносы строк и эмодзи сохраняются.
+                      </p>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <span className="text-xs font-bold text-[#3E393C]">Кому отправить</span>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        {(
+                          [
+                            { id: 'active', label: 'Активные подписчицы' },
+                            { id: 'all', label: 'Все участницы' },
+                            { id: 'waiting_point_a', label: 'Ждём Точку А' },
+                            { id: 'test_self', label: 'Тест себе' },
+                          ] as Array<{ id: BroadcastAudience; label: string }>
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={async () => {
+                              setBroadcastAudience(opt.id);
+                              setBroadcastConfirmOpen(false);
+                              setBroadcastResult(null);
+                              const preview = await broadcastMessageApi(
+                                authedCode,
+                                { text: '', audience: opt.id, dryRun: true },
+                                user.telegramId
+                              );
+                              if (preview.ok) {
+                                setBroadcastRecipientCount(preview.totalRecipients ?? 0);
+                              }
+                            }}
+                            className={`min-h-[40px] rounded-xl border px-3 text-xs font-bold transition-colors ${
+                              broadcastAudience === opt.id
+                                ? 'border-[#E91E78] bg-[#FCD6E7]/45 text-[#111111]'
+                                : 'border-[#E5DEE2] bg-[#FAF8F6] text-[#5E575B] hover:border-[#111111]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="text-[11px] font-semibold text-[#6F686C]">
+                        {broadcastRecipientCount === null
+                          ? 'Выберите сегмент выше или нажмите «Посчитать получателей».'
+                          : `Получателей с Telegram ID: ${broadcastRecipientCount}`}
+                      </p>
+                    </div>
+
+                    <label className="block space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-[#3E393C]">Текст сообщения</span>
+                        <span className="tabular-nums text-[#6F686C]">
+                          {broadcastText.length} / 4000
+                        </span>
+                      </div>
+                      <textarea
+                        rows={7}
+                        maxLength={4000}
+                        value={broadcastText}
+                        onChange={(e) => {
+                          setBroadcastText(e.target.value);
+                          setBroadcastConfirmOpen(false);
+                        }}
+                        placeholder={'Приветик! 🩷\n\nНапиши здесь текст рассылки — переносы строк и абзацы сохранятся точно так, как ты их введёшь.'}
+                        className="w-full rounded-2xl border border-[#DDD5D9] bg-[#FAF8F6] p-3.5 text-sm leading-relaxed text-[#111111] placeholder:text-[#9A9095] focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                      />
+                    </label>
+
+                    <label className="flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-[#111111]">
+                      <input
+                        type="checkbox"
+                        checked={broadcastIncludeBtn}
+                        onChange={(e) => setBroadcastIncludeBtn(e.target.checked)}
+                        className="h-4 w-4 rounded accent-[#E91E78]"
+                      />
+                      <span>Добавить кнопку «Открыть клуб 💋» под сообщением</span>
+                    </label>
+
+                    {broadcastConfirmOpen && broadcastAudience !== 'test_self' && (
+                      <div className="rounded-2xl border border-[#E91E78]/40 bg-[#FCD6E7]/40 p-3.5 text-xs">
+                        <p className="font-extrabold text-[#111111]">
+                          Подтвердите отправку рассылки
+                          {broadcastRecipientCount !== null
+                            ? ` (${broadcastRecipientCount} чел.)`
+                            : ''}
+                          . Отменить после отправки нельзя.
+                        </p>
+                        <div className="mt-2.5 flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={broadcastSending}
+                            onClick={async () => {
+                              setBroadcastSending(true);
+                              setBroadcastConfirmOpen(false);
+                              const res = await broadcastMessageApi(
+                                authedCode,
+                                {
+                                  text: broadcastText.trim(),
+                                  audience: broadcastAudience,
+                                  includeClubButton: broadcastIncludeBtn,
+                                },
+                                user.telegramId
+                              );
+                              setBroadcastSending(false);
+                              if (res.ok) {
+                                setBroadcastResult({
+                                  totalRecipients: res.totalRecipients ?? 0,
+                                  sentCount: res.sentCount ?? 0,
+                                  failedCount: res.failedCount ?? 0,
+                                  errorsSample: res.errorsSample,
+                                });
+                                showToast(
+                                  `Рассылка завершена: отправлено ${res.sentCount ?? 0} из ${res.totalRecipients ?? 0}.`
+                                );
+                              } else {
+                                showToast(res.error || 'Ошибка рассылки.', 'error');
+                              }
+                            }}
+                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#E91E78] px-4 font-bold text-white hover:bg-[#111111] disabled:opacity-50"
+                          >
+                            <Send className="h-3.5 w-3.5" />
+                            <span>Да, отправить сейчас</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setBroadcastConfirmOpen(false)}
+                            className="min-h-[38px] rounded-full border border-[#DDD5D9] bg-white px-4 font-bold text-[#5E575B]"
+                          >
+                            Отмена
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={broadcastSending || !broadcastText.trim()}
+                        onClick={async () => {
+                          setBroadcastSending(true);
+                          const res = await broadcastMessageApi(
+                            authedCode,
+                            {
+                              text: broadcastText.trim(),
+                              audience: 'test_self',
+                              includeClubButton: broadcastIncludeBtn,
+                            },
+                            user.telegramId
+                          );
+                          setBroadcastSending(false);
+                          if (res.ok && (res.sentCount ?? 0) > 0) {
+                            showToast('Тестовое сообщение отправлено тебе в Telegram.');
+                          } else {
+                            showToast(
+                              res.error ||
+                                (res.errorsSample && res.errorsSample[0]) ||
+                                'Не удалось отправить тест.',
+                              'error'
+                            );
+                          }
+                        }}
+                        className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-[#111111] bg-white px-4 text-xs font-bold text-[#111111] hover:bg-[#FAF8F6] disabled:opacity-50"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        <span>Отправить тест себе</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={broadcastSending || !broadcastText.trim()}
+                        onClick={async () => {
+                          if (broadcastAudience === 'test_self') {
+                            setBroadcastSending(true);
+                            const res = await broadcastMessageApi(
+                              authedCode,
+                              {
+                                text: broadcastText.trim(),
+                                audience: 'test_self',
+                                includeClubButton: broadcastIncludeBtn,
+                              },
+                              user.telegramId
+                            );
+                            setBroadcastSending(false);
+                            if (res.ok) {
+                              setBroadcastResult({
+                                totalRecipients: res.totalRecipients ?? 0,
+                                sentCount: res.sentCount ?? 0,
+                                failedCount: res.failedCount ?? 0,
+                                errorsSample: res.errorsSample,
+                              });
+                              showToast('Тест отправлен.');
+                            } else {
+                              showToast(res.error || 'Ошибка отправки.', 'error');
+                            }
+                            return;
+                          }
+                          const preview = await broadcastMessageApi(
+                            authedCode,
+                            { text: '', audience: broadcastAudience, dryRun: true },
+                            user.telegramId
+                          );
+                          if (preview.ok) {
+                            setBroadcastRecipientCount(preview.totalRecipients ?? 0);
+                          }
+                          setBroadcastConfirmOpen(true);
+                        }}
+                        className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-[#E91E78] px-5 text-xs font-extrabold text-white hover:bg-[#111111] disabled:opacity-50"
+                      >
+                        <Megaphone className="h-3.5 w-3.5" />
+                        <span>
+                          {broadcastSending ? 'Отправляем...' : 'Отправить рассылку'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const preview = await broadcastMessageApi(
+                            authedCode,
+                            { text: '', audience: broadcastAudience, dryRun: true },
+                            user.telegramId
+                          );
+                          if (preview.ok) {
+                            setBroadcastRecipientCount(preview.totalRecipients ?? 0);
+                            showToast(`Получателей в выбранном сегменте: ${preview.totalRecipients ?? 0}`);
+                          } else {
+                            showToast(preview.error || 'Не удалось посчитать.', 'error');
+                          }
+                        }}
+                        className="inline-flex min-h-[42px] items-center rounded-full border border-[#E5DEE2] bg-[#FAF8F6] px-4 text-xs font-bold text-[#5E575B] hover:border-[#111111]"
+                      >
+                        Посчитать получателей
+                      </button>
+                    </div>
+
+                    {broadcastResult && (
+                      <div className="rounded-2xl border border-[#E5DEE2] bg-[#FAF8F6] p-3.5 text-xs space-y-1">
+                        <p className="font-extrabold text-[#111111]">
+                          Результат: отправлено {broadcastResult.sentCount} из{' '}
+                          {broadcastResult.totalRecipients} · ошибок: {broadcastResult.failedCount}
+                        </p>
+                        {broadcastResult.errorsSample && broadcastResult.errorsSample.length > 0 && (
+                          <div className="text-[11px] text-[#B91C1C] space-y-0.5">
+                            {broadcastResult.errorsSample.map((e, i) => (
+                              <p key={i}>• {e}</p>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </div>

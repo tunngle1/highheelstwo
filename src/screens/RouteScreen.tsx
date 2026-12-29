@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ArrowRight,
   CalendarClock,
@@ -13,6 +13,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { uploadVideoToKinescope } from '../api/videoUploadApi';
 import { PrintStar, StickerPill, WeekCardSwooshStar } from '../components/EditorialAccents';
 import { getStatusLabel } from '../components/LessonDetailModal';
+import { SkillRadar } from '../components/SkillRadar';
 import { SKILL_MAP, SKILLS } from '../data/lessons';
 import { parseLessonSlotId, resolveCatalogLesson } from '../engine/routeEngine';
 import { Lesson, MemberState, SkillId } from '../types/club';
@@ -87,6 +88,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   const [diagExpanded, setDiagExpanded] = useState<boolean>(
     () => submissions.some((s) => s.type === 'diagnostic' && s.status === 'more_video_needed')
   );
+  const diagSectionRef = useRef<HTMLElement | null>(null);
   const [choreoFile, setChoreoFile] = useState<File | null>(null);
   const [choreoFileName, setChoreoFileName] = useState('');
   const [choreoDurationLabel, setChoreoDurationLabel] = useState<string | undefined>(undefined);
@@ -214,6 +216,9 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
     setDiagMode(mode);
     setDiagExpanded(true);
     setShowDiagForm(true);
+    window.setTimeout(() => {
+      diagSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 90);
   };
 
   const finalizeDiagSubmission = (kinescopeMeta?: {
@@ -631,6 +636,56 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                     : 'Отправить контрольное видео →'}
                 </span>
               </button>
+
+              {route.pointBScores && (
+                <div className="mt-4 space-y-3 rounded-[16px] border border-[#E91E78]/25 bg-white p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-display text-[20px] leading-none uppercase text-[#111111]">
+                      Твой прогресс: Точка А → Точка Б
+                    </p>
+                    <StickerPill variant="lime" size="xs">
+                      Сравнение готово
+                    </StickerPill>
+                  </div>
+                  <SkillRadar
+                    startScores={route.curatorDiagnosticScores ?? onboarding.initialScores}
+                    currentScores={route.pointBScores}
+                    startLabel="Было (Точка А)"
+                    currentLabel="Стало (Точка Б)"
+                    size={210}
+                  />
+                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                    {SKILLS.map((sk) => {
+                      const before =
+                        (route.curatorDiagnosticScores ?? onboarding.initialScores)[sk.id] ?? 0;
+                      const after = route.pointBScores?.[sk.id] ?? 0;
+                      const delta = after - before;
+                      return (
+                        <div
+                          key={sk.id}
+                          className="rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] px-2.5 py-2 text-xs"
+                        >
+                          <p className="truncate font-bold text-[#111111]">{sk.shortName}</p>
+                          <p className="mt-0.5 tabular-nums text-[#6F686C]">
+                            {before} → <strong className="text-[#111111]">{after}/10</strong>
+                            <span
+                              className={`ml-1.5 font-extrabold ${
+                                delta > 0
+                                  ? 'text-[#2F855A]'
+                                  : delta < 0
+                                  ? 'text-[#D94343]'
+                                  : 'text-[#6F686C]'
+                              }`}
+                            >
+                              {delta > 0 ? `+${delta}` : delta}
+                            </span>
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="mt-4 space-y-2.5">
@@ -709,7 +764,10 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
       </section>
 
       {/* 4. COLLAPSIBLE: POINT A & POINT B DIAGNOSTIC */}
-      <section className="overflow-hidden rounded-[18px] border border-[#E2DADD] bg-white">
+      <section
+        ref={diagSectionRef}
+        className="scroll-mt-20 overflow-hidden rounded-[18px] border border-[#E2DADD] bg-white"
+      >
         <button
           type="button"
           onClick={() => setDiagExpanded((prev) => !prev)}

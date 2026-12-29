@@ -65,6 +65,8 @@ export interface AdminMemberRecord {
   initialScores?: Record<string, number>;
   expertScores?: Record<string, number | null>;
   pointBScores?: Record<string, number | null>;
+  calculatedLevel?: 1 | 2 | 3;
+  selectedLevel?: 1 | 2 | 3;
   overrideLevel?: 1 | 2 | 3;
   priorityOrder?: string[];
   levelOverrides?: Record<string, 1 | 2 | 3>;
@@ -85,7 +87,7 @@ export interface AdminLessonEntry {
   kinescopeVideoId?: string;
   kinescopeEmbedUrl?: string;
   publishStatus: 'draft' | 'published';
-  accessType: 'route' | 'bonus';
+  accessType: 'route' | 'bonus' | 'choreography';
   publishedAtIso?: string;
   updatedAtIso: string;
 }

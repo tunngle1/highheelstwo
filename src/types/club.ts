@@ -137,6 +137,7 @@ export interface Lesson {
   chapters: LessonChapter[];
   visualTheme: 'noir' | 'hot_pink' | 'blush' | 'crimson' | 'lilac' | 'editorial_bw';
   issueCode: string;
+  accessType?: 'route' | 'bonus' | 'choreography';
 }
 
 export interface ChoreoRoutineItem {

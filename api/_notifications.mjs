@@ -12,8 +12,91 @@ export function createEmptyNotificationStore() {
 
 const DEFAULT_MINIAPP_URL = 'https://t.me/high_heels_club_app/club';
 const DEFAULT_SUPPORT_URL = 'https://t.me/kkulakova_bot';
-const DEFAULT_CLUB_CHANNEL_URL = 'https://t.me/highheelsclub_cohort1';
+const DEFAULT_CLUB_CHANNEL_URL = 'https://t.me/+TysMDnO3WbozOGMy';
 const DEFAULT_MANAGE_SUB_URL = 'https://kkulakovaa.online/user/my/profile';
+
+async function fetchTelegramWithRetry(url, init, maxAttempts = 3) {
+  let lastErr;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      const res = await fetch(url, init);
+      if (res.status >= 500 && attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, attempt === 1 ? 300 : 800));
+        continue;
+      }
+      return res;
+    } catch (err) {
+      lastErr = err;
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, attempt === 1 ? 300 : 800));
+      }
+    }
+  }
+  throw lastErr;
+}
+
+/**
+ * Прямая отправка произвольного сообщения в Telegram-бот (для рассылок админа / владельца / тех. спеца).
+ */
+export async function sendDirectTelegramMessage({
+  telegramId,
+  text,
+  includeOpenClubButton = true,
+  miniAppUrl = '',
+}) {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim() || '';
+  const rawChatId = String(telegramId || '').replace(/^tg_/i, '').trim();
+  if (!botToken) {
+    return { ok: false, skippedReason: 'missing_bot_token', error: 'TELEGRAM_BOT_TOKEN не задан на сервере.' };
+  }
+  if (!/^\d{5,}$/.test(rawChatId)) {
+    return { ok: false, skippedReason: 'non_numeric_telegram_id', error: 'Некорректный Telegram ID.' };
+  }
+  const cleanText = String(text || '').trim();
+  if (!cleanText) {
+    return { ok: false, error: 'Пустой текст сообщения.' };
+  }
+  const resolvedAppUrl = normalizeHttpsUrl(
+    miniAppUrl || process.env.CLUB_MINIAPP_URL,
+    DEFAULT_MINIAPP_URL
+  );
+  const payload = {
+    chat_id: rawChatId,
+    text: cleanText,
+    disable_web_page_preview: true,
+    ...(includeOpenClubButton
+      ? {
+          reply_markup: {
+            inline_keyboard: [[{ text: 'Открыть клуб 💋', url: resolvedAppUrl }]],
+          },
+        }
+      : {}),
+  };
+  try {
+    const res = await fetchTelegramWithRetry(
+      `https://api.telegram.org/bot${botToken}/sendMessage`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }
+    );
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      const description =
+        typeof errBody?.description === 'string' && errBody.description.trim()
+          ? errBody.description.trim()
+          : `HTTP ${res.status}`;
+      return { ok: false, error: description };
+    }
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'network_error',
+    };
+  }
+}
 
 /**
  * Генерирует официальный текст уведомлений Telegram-бота (сообщения 1–9 + служебные).
@@ -431,11 +514,14 @@ export async function dispatchNotification(params) {
           }
         : {}),
     };
-    const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
+    const res = await fetchTelegramWithRetry(
+      `https://api.telegram.org/bot${botToken}/sendMessage`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }
+    );
     if (!res.ok) {
       const errBody = await res.json().catch(() => ({}));
       const description =

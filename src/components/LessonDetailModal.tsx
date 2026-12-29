@@ -557,7 +557,7 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
               {lesson.description.trim() && (
                 <div className="rounded-[18px] border border-[#E2DADD] bg-white p-4">
                   <p className="font-display text-lg uppercase text-[#111111]">ОПИСАНИЕ УРОКА</p>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#6F686C] sm:text-sm">
+                  <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-[#6F686C] sm:text-sm">
                     {lesson.description}
                   </p>
                 </div>
@@ -615,7 +615,7 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
                   {latestStatus.text}
                 </p>
 
-                <p className="mt-1.5 text-xs font-semibold leading-relaxed text-[#111111]/85">
+                <p className="mt-1.5 whitespace-pre-line text-xs font-semibold leading-relaxed text-[#111111]/85">
                   {lesson.practiceTask}
                 </p>
 

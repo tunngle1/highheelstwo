@@ -121,7 +121,7 @@ export const DEMO_EXISTING_USER: TelegramUserProfile = {
   curatorHandle: '',
   curatorGroupLabel: '',
   curatorChatLink: 'https://t.me/kkulakova_bot',
-  communityChatLink: 'https://t.me/highheelsclub_cohort1',
+  communityChatLink: 'https://t.me/+TysMDnO3WbozOGMy',
 };
 
 export const DEMO_INITIAL_SUBMISSIONS: PracticeSubmission[] = [];

@@ -64,6 +64,15 @@ export function stripUntouchedMockLessons(lessons) {
   return { cleaned, removed: cleaned.length !== lessons.length };
 }
 
+const DEFAULT_CLUB_CHANNEL_URL = 'https://t.me/+TysMDnO3WbozOGMy';
+const LEGACY_CLUB_CHANNEL_URL = 'https://t.me/highheelsclub_cohort1';
+
+function migrateChannelUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s || s === LEGACY_CLUB_CHANNEL_URL) return DEFAULT_CLUB_CHANNEL_URL;
+  return s;
+}
+
 function createDefaultChatSettings(curators = []) {
   const pool = (curators || []).map((c, idx) => ({
     id: `chat_${c.id || idx + 1}`,
@@ -72,7 +81,7 @@ function createDefaultChatSettings(curators = []) {
     curatorId: c.id,
   }));
   return {
-    clubChannelLink: 'https://t.me/highheelsclub_cohort1',
+    clubChannelLink: DEFAULT_CLUB_CHANNEL_URL,
     clubChannelChatId: '',
     autoManageChannelAccess: true,
     curatorChatPool: pool,
@@ -85,7 +94,7 @@ function resolveChatSettings(store) {
   const current = store?.chatSettings;
   if (!current || typeof current !== 'object') return fallback;
   return {
-    clubChannelLink: String(current.clubChannelLink || fallback.clubChannelLink).trim(),
+    clubChannelLink: migrateChannelUrl(current.clubChannelLink || fallback.clubChannelLink),
     clubChannelChatId: String(current.clubChannelChatId || '').trim(),
     autoManageChannelAccess:
       typeof current.autoManageChannelAccess === 'boolean'
@@ -157,7 +166,7 @@ export function createEmptyAdminStore() {
     members: [],
     lessons: [],
     chatSettings: {
-      clubChannelLink: 'https://t.me/highheelsclub_cohort1',
+      clubChannelLink: DEFAULT_CLUB_CHANNEL_URL,
       clubChannelChatId: '',
       autoManageChannelAccess: true,
       curatorChatPool: [],
@@ -823,6 +832,8 @@ export function upsertMemberProfile(store, payload, now = new Date()) {
     initialScores: payload.initialScores ?? existing?.initialScores,
     expertScores: payload.expertScores ?? existing?.expertScores,
     pointBScores: payload.pointBScores ?? existing?.pointBScores,
+    calculatedLevel: payload.calculatedLevel ?? existing?.calculatedLevel,
+    selectedLevel: payload.selectedLevel ?? existing?.selectedLevel,
     overrideLevel: payload.overrideLevel ?? existing?.overrideLevel,
     priorityOrder: payload.priorityOrder ?? existing?.priorityOrder,
     levelOverrides: payload.levelOverrides ?? existing?.levelOverrides,
@@ -919,9 +930,11 @@ export function upsertLesson(store, actor, payload, now = new Date()) {
     accessType:
       payload.accessType === 'bonus'
         ? 'bonus'
-        : payload.accessType === 'route'
-          ? 'route'
-          : existing?.accessType ?? 'route',
+        : payload.accessType === 'choreography'
+          ? 'choreography'
+          : payload.accessType === 'route'
+            ? 'route'
+            : existing?.accessType ?? 'route',
     publishedAtIso,
     updatedAtIso: nowIso,
   };
@@ -1203,17 +1216,31 @@ export function updateAppSettings(store, actor, payload = {}) {
 
 async function normalizeLoadedAdminStore(parsed) {
   const { cleaned, removed } = stripUntouchedMockLessons(parsed?.lessons);
+  let migratedChannel = false;
+  const rawChannel = String(parsed?.chatSettings?.clubChannelLink || '').trim();
+  if (rawChannel === LEGACY_CLUB_CHANNEL_URL) {
+    migratedChannel = true;
+  }
+  const normalizedMembers = Array.isArray(parsed?.members)
+    ? parsed.members.map((m) => {
+        if (m && m.clubChannelLink === LEGACY_CLUB_CHANNEL_URL) {
+          migratedChannel = true;
+          return { ...m, clubChannelLink: DEFAULT_CLUB_CHANNEL_URL };
+        }
+        return m;
+      })
+    : [];
   const store = {
     staff: Array.isArray(parsed?.staff) ? parsed.staff : [],
     curators: Array.isArray(parsed?.curators) ? parsed.curators : [],
-    members: Array.isArray(parsed?.members) ? parsed.members : [],
+    members: normalizedMembers,
     lessons: cleaned,
     chatSettings: resolveChatSettings(parsed),
     appSettings: {
       studentTestAccessEnabled: Boolean(parsed?.appSettings?.studentTestAccessEnabled),
     },
   };
-  if (removed) {
+  if (removed || migratedChannel) {
     await saveAdminStore(store).catch(() => {});
   }
   return store;

@@ -53,6 +53,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     route && route.methodologyStatus === 'curator_confirmed' && !route.isPreliminary
   );
   const canOpenLessons = isFullAccess || (!isPreLaunch && isRouteConfirmed);
+  const canOpenChoreography = isFullAccess || !isPreLaunch;
+  const choreographyLessons = (catalogLessons || []).filter(
+    (l) => l.accessType === 'choreography'
+  );
 
   const currentWeekPlan = route
     ? route.weeks.find((w) => w.weekNumber === route.currentWeek) ?? route.weeks[0]
@@ -231,10 +235,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       iconBg: 'bg-[#DDF868] text-[#111111]',
       fillIcon: false,
       onClick: () => {
-        const url = user.communityChatLink || 'https://t.me/highheelsclub_cohort1';
-        const tgOpen = window.Telegram?.WebApp?.openLink;
-        if (typeof tgOpen === 'function') {
-          tgOpen(url);
+        const url = user.communityChatLink || 'https://t.me/+TysMDnO3WbozOGMy';
+        const tg = window.Telegram?.WebApp;
+        if (url.startsWith('https://t.me/') && typeof tg?.openTelegramLink === 'function') {
+          tg.openTelegramLink(url);
+        } else if (typeof tg?.openLink === 'function') {
+          tg.openLink(url);
         } else {
           window.open(url, '_blank', 'noopener,noreferrer');
         }
@@ -486,6 +492,66 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-[#6F686C]" />
               </button>
+            </div>
+          </section>
+        )}
+        {/* 3.5. ХОРЕОГРАФИЯ МЕСЯЦА (показывается ТОЛЬКО если загружено хотя бы 1 видео) */}
+        {choreographyLessons.length > 0 && (
+          <section>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-[24px] leading-none uppercase text-[#111111]">
+                Хореография месяца
+              </h2>
+              {choreographyLessons.length > 1 && (
+                <StickerPill variant="pink" size="xs">
+                  {choreographyLessons.length} видео
+                </StickerPill>
+              )}
+            </div>
+            <div className="mt-3 divide-y divide-[#EAE3E6] overflow-hidden rounded-[16px] border border-[#E91E78]/25 bg-white">
+              {choreographyLessons.map((lesson, idx) => (
+                <button
+                  key={lesson.id}
+                  type="button"
+                  onClick={() =>
+                    canOpenChoreography ? onOpenLesson(lesson.id) : onNavigate('route')
+                  }
+                  className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors active:bg-[#FAF8F6]"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FCD6E7] text-[#E91E78]">
+                    {canOpenChoreography ? (
+                      <Play className="ml-0.5 h-4 w-4 fill-current" />
+                    ) : (
+                      <Lock className="h-4 w-4" />
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <span className="text-[11px] font-bold text-[#E91E78]">
+                        {choreographyLessons.length > 1
+                          ? `Хорео ${idx + 1} из ${choreographyLessons.length}`
+                          : 'Хорео месяца'}
+                      </span>
+                      <StickerPill variant="lime" size="xs">
+                        {lesson.durationMinutes} мин
+                      </StickerPill>
+                    </span>
+                    <span className="block truncate text-[14px] font-extrabold text-[#111111]">
+                      {lesson.title}
+                    </span>
+                    {lesson.subtitle ? (
+                      <span className="block truncate text-[12px] text-[#6F686C]">
+                        {lesson.subtitle}
+                      </span>
+                    ) : !canOpenChoreography ? (
+                      <span className="block text-[12px] text-[#6F686C]">
+                        Откроется {lessonsStartLabel}
+                      </span>
+                    ) : null}
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[#111111]" />
+                </button>
+              ))}
             </div>
           </section>
         )}

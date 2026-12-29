@@ -27,6 +27,7 @@ import {
   dispatchNotification,
   listNotificationLog,
   runScheduledNotifications,
+  sendDirectTelegramMessage,
 } from './_notifications.mjs';
 import { hasPostgresConfig } from './_pgStore.mjs';
 import { loadSubmissionsStore, saveSubmissionsStore, updateSubmissionRecord } from './_submissionsStore.mjs';
@@ -136,7 +137,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         const clubChannelLink =
           member?.clubChannelLink ||
           adminStore.chatSettings?.clubChannelLink ||
-          'https://t.me/highheelsclub_cohort1';
+          'https://t.me/+TysMDnO3WbozOGMy';
         res.status(200).json({
           ok: true,
           curatorName: member?.assignedCuratorName || defaultCurator?.name || 'Куратор клуба',
@@ -428,6 +429,14 @@ export default async function handler(req: VercelReq, res: VercelRes) {
             typeof body.initialScores === 'object' && body.initialScores !== null
               ? (body.initialScores as Record<string, number>)
               : undefined,
+          calculatedLevel:
+            body.calculatedLevel === 1 || body.calculatedLevel === 2 || body.calculatedLevel === 3
+              ? (body.calculatedLevel as 1 | 2 | 3)
+              : undefined,
+          selectedLevel:
+            body.selectedLevel === 1 || body.selectedLevel === 2 || body.selectedLevel === 3
+              ? (body.selectedLevel as 1 | 2 | 3)
+              : undefined,
         });
         await saveAdminStore(updated.store);
         res.status(200).json({ ok: true, member: updated.member });
@@ -573,7 +582,9 @@ export default async function handler(req: VercelReq, res: VercelRes) {
               ? body.publishStatus
               : undefined,
           accessType:
-            body.accessType === 'bonus' || body.accessType === 'route'
+            body.accessType === 'bonus' ||
+            body.accessType === 'route' ||
+            body.accessType === 'choreography'
               ? body.accessType
               : undefined,
         } as Partial<AdminLessonEntry> & { id?: string });
@@ -708,6 +719,127 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         return;
       }
 
+      if (action === 'broadcast_message') {
+        assertRole(actor, ['admin', 'owner', 'tech']);
+        const text = String(body.text || '').trim();
+        const audienceRaw = String(body.audience || 'active').trim();
+        const audience =
+          audienceRaw === 'all' ||
+          audienceRaw === 'waiting_point_a' ||
+          audienceRaw === 'test_self'
+            ? audienceRaw
+            : 'active';
+        const includeClubButton = body.includeClubButton !== false;
+        const dryRun = Boolean(body.dryRun);
+
+        if (!dryRun && !text) {
+          res.status(400).json({ ok: false, error: 'Введите текст сообщения для рассылки.' });
+          return;
+        }
+        if (text.length > 4000) {
+          res.status(400).json({
+            ok: false,
+            error: 'Текст сообщения не должен превышать 4000 символов (лимит Telegram).',
+          });
+          return;
+        }
+
+        const subStore: SubscriptionStoreData = await loadSubscriptionStore();
+        const recipientSet = new Set<string>();
+        const addNumericId = (raw?: string | null) => {
+          const clean = String(raw || '')
+            .replace(/^tg_/i, '')
+            .trim();
+          if (/^\d{5,}$/.test(clean)) recipientSet.add(clean);
+        };
+
+        if (audience === 'test_self') {
+          addNumericId(actor.telegramId);
+        } else if (audience === 'active') {
+          for (const rec of subStore.records || []) {
+            if (resolveEffectiveStatus(rec) === 'active') {
+              addNumericId(rec.telegramId);
+            }
+          }
+        } else if (audience === 'waiting_point_a') {
+          for (const m of adminStore.members || []) {
+            if (
+              m.pointAStatus === 'not_submitted' ||
+              m.pointAStatus === 'more_video_needed' ||
+              !m.pointAStatus
+            ) {
+              addNumericId(m.telegramId);
+            }
+          }
+        } else {
+          for (const m of adminStore.members || []) addNumericId(m.telegramId);
+          for (const rec of subStore.records || []) addNumericId(rec.telegramId);
+        }
+
+        const recipients = Array.from(recipientSet);
+        if (dryRun) {
+          res.status(200).json({
+            ok: true,
+            audience,
+            totalRecipients: recipients.length,
+            sentCount: 0,
+            failedCount: 0,
+          });
+          return;
+        }
+
+        if (audience === 'test_self' && recipients.length === 0) {
+          res.status(400).json({
+            ok: false,
+            error:
+              'У текущего входа нет числового Telegram ID. Войдите в кабинет через Telegram-аккаунт для теста себе.',
+          });
+          return;
+        }
+
+        let sentCount = 0;
+        let failedCount = 0;
+        const errorsSample: string[] = [];
+        const batchSize = 10;
+
+        for (let i = 0; i < recipients.length; i += batchSize) {
+          const batch = recipients.slice(i, i + batchSize);
+          const results = await Promise.all(
+            batch.map((chatId) =>
+              sendDirectTelegramMessage({
+                telegramId: chatId,
+                text,
+                includeOpenClubButton: includeClubButton,
+              })
+            )
+          );
+          for (let j = 0; j < results.length; j += 1) {
+            const r = results[j];
+            if (r.ok) {
+              sentCount += 1;
+            } else {
+              failedCount += 1;
+              if (errorsSample.length < 5) {
+                errorsSample.push(`${batch[j]}: ${r.error || r.skippedReason || 'failed'}`);
+              }
+            }
+          }
+          if (i + batchSize < recipients.length) {
+            await new Promise((r) => setTimeout(r, 80));
+          }
+        }
+
+        res.status(200).json({
+          ok: true,
+          audience,
+          totalRecipients: recipients.length,
+          sentCount,
+          failedCount,
+          errorsSample,
+        });
+        return;
+      }
+
       if (action === 'publish_diagnostic') {
         const memberTelegramId = String(body.memberTelegramId ?? '').trim();
         const checkpoint = body.checkpoint === 'point_b' ? 'point_b' : 'point_a';
@@ -779,8 +911,14 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         }
 
         const eventType = checkpoint === 'point_b' ? 'point_b_published' : 'route_confirmed';
+        const normTargetForEvent = normalizeStaffTgId(memberTelegramId);
+        const dayKey = diagnosticUpdatedAtIso.slice(0, 10);
+        const eventKey =
+          checkpoint === 'point_a'
+            ? `point_a_approved:${normTargetForEvent}:${dayKey}`
+            : `${eventType}:${memberTelegramId}:${diagnosticUpdatedAtIso}`;
         const notification = await dispatchNotification({
-          eventKey: `${eventType}:${memberTelegramId}:${diagnosticUpdatedAtIso}`,
+          eventKey,
           eventType,
           telegramId: memberTelegramId,
         }).catch(() => null);

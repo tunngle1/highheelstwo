@@ -202,6 +202,8 @@ export async function syncMemberProfileApi(payload: {
   routeStatus?: string;
   routeSummary?: string;
   initialScores?: Record<string, number>;
+  calculatedLevel?: 1 | 2 | 3;
+  selectedLevel?: 1 | 2 | 3;
 }): Promise<void> {
   if (typeof fetch === 'undefined') return;
   try {
@@ -593,6 +595,57 @@ export interface KinescopeUnassignedVideo {
   createdAt?: string;
   folderId?: string;
   projectId?: string;
+}
+
+export type BroadcastAudience = 'active' | 'all' | 'waiting_point_a' | 'test_self';
+
+export async function broadcastMessageApi(
+  passcode: string,
+  params: {
+    text: string;
+    audience: BroadcastAudience;
+    includeClubButton?: boolean;
+    dryRun?: boolean;
+  },
+  staffId?: string
+): Promise<{
+  ok: boolean;
+  audience?: BroadcastAudience;
+  totalRecipients?: number;
+  sentCount?: number;
+  failedCount?: number;
+  errorsSample?: string[];
+  error?: string;
+}> {
+  try {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: authHeaders(passcode, staffId),
+      body: JSON.stringify({ action: 'broadcast_message', ...params }),
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      audience?: BroadcastAudience;
+      totalRecipients?: number;
+      sentCount?: number;
+      failedCount?: number;
+      errorsSample?: string[];
+      error?: string;
+    };
+    if (!res.ok || !data.ok) {
+      return { ok: false, error: data.error || 'Не удалось выполнить рассылку.' };
+    }
+    return {
+      ok: true,
+      audience: data.audience,
+      totalRecipients: data.totalRecipients,
+      sentCount: data.sentCount,
+      failedCount: data.failedCount,
+      errorsSample: data.errorsSample,
+    };
+  } catch {
+    return { ok: false, error: 'Сервер недоступен.' };
+  }
 }
 
 export async function fetchUnassignedKinescopeVideosApi(

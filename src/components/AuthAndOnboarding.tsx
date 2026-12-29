@@ -217,6 +217,7 @@ interface SubscriptionPaywallProps {
     error?: string;
   }>;
   onSecretEnterApp?: () => void;
+  onBackToPreview?: () => void;
   onLogout: () => void;
 }
 
@@ -227,6 +228,7 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
   onClaimByEmail,
   onStartApiCheckout,
   onSecretEnterApp,
+  onBackToPreview,
   onLogout,
 }) => {
   const handleLogoTap = useSecretLogoTap(onSecretEnterApp);
@@ -325,9 +327,19 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
               HIGH HEELS CLUB
             </span>
           </div>
-          <span className="shrink-0 rounded-full border border-[#EAE3E6] bg-white px-2.5 py-1 text-[10.5px] font-bold text-[#6F686C] shadow-club-card">
-            Доступ в клуб
-          </span>
+          {onBackToPreview ? (
+            <button
+              type="button"
+              onClick={onBackToPreview}
+              className="shrink-0 rounded-full border border-[#EAE3E6] bg-white px-2.5 py-1 text-[10.5px] font-bold text-[#111111] shadow-club-card transition-colors hover:border-[#E91E78] hover:text-[#E91E78]"
+            >
+              ← К предпросмотру
+            </button>
+          ) : (
+            <span className="shrink-0 rounded-full border border-[#EAE3E6] bg-white px-2.5 py-1 text-[10.5px] font-bold text-[#6F686C] shadow-club-card">
+              Доступ в клуб
+            </span>
+          )}
         </div>
 
         {/* Main content */}
@@ -689,7 +701,8 @@ export const PreAccessCountdownScreen: React.FC<PreAccessCountdownProps> = ({
           </div>
 
           <h1 className="font-display mt-3.5 text-[38px] leading-[0.92] uppercase text-[#111111]">
-            ДОСТУП ОТКРОЕТСЯ{' '}
+            ДОСТУП ОТКРОЕТСЯ
+            <br />
             <span className="text-[#E91E78]">{appOpenLabel}</span>
           </h1>
           <p className="mt-2.5 text-xs leading-relaxed text-[#6F686C] sm:text-sm">

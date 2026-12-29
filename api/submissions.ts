@@ -350,6 +350,30 @@ export default async function handler(req: VercelReq, res: VercelRes) {
                 reason: sub.curatorFeedback,
               },
             }).catch(() => undefined);
+          } else if (sub.type === 'diagnostic' && sub.status === 'approved') {
+            // Точка А состоит из 2 видео (Хореография + Импровизация).
+            // Отправляем ОДНО сводное уведомление только после проверки последнего непроверенного видео Точки А.
+            const normTarget = String(sub.memberTelegramId || '')
+              .trim()
+              .replace(/^tg_/i, '')
+              .toLowerCase();
+            const remainingUnreviewedDiag = updated.store.submissions.some(
+              (item) =>
+                String(item.memberTelegramId || '')
+                  .trim()
+                  .replace(/^tg_/i, '')
+                  .toLowerCase() === normTarget &&
+                item.type === 'diagnostic' &&
+                (item.status === 'submitted' || item.status === 'in_review')
+            );
+            if (!remainingUnreviewedDiag) {
+              const dayKey = new Date().toISOString().slice(0, 10);
+              void dispatchNotification({
+                eventKey: `point_a_approved:${normTarget}:${dayKey}`,
+                eventType: 'route_confirmed',
+                telegramId: sub.memberTelegramId,
+              }).catch(() => undefined);
+            }
           } else if (sub.status === 'approved' || sub.status === 'revision_needed') {
             void dispatchNotification({
               eventKey: `reviewed:${sub.id}:${sub.updatedAtIso}`,

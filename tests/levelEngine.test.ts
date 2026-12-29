@@ -170,9 +170,9 @@ runTest('Изменение порогов через конфигурацию �
   assert.equal(classifyAverageToLevel(9.0, customConfig), 3);
 });
 
-// 6. Проверка рабочей формулы приоритетов РМ (ТЗ ред. 4, стр. 9):
+// 6. Проверка рабочей формулы приоритетов РМ (актуальная матрица весов из Excel «1 Цели и бонусы»):
 // P = W * (1 + (10 - S) / 10) + B, где B = 0.5 один раз при связи хотя бы с одним пожеланием
-runTest('Рабочая формула приоритета P = W*(1+(10-S)/10)+B совпадает с эталонным расчётом из ТЗ и B не суммируется', () => {
+runTest('Рабочая формула приоритета P = W*(1+(10-S)/10)+B совпадает с Excel и B не суммируется', () => {
   const scores = {
     technique: 6,
     musicality: 3,
@@ -182,43 +182,45 @@ runTest('Рабочая формула приоритета P = W*(1+(10-S)/10)+
     improvisation: 2,
   };
 
-  // Два пожелания оба связаны с Техникой (clean_choreo и clean_lines) -> B остаётся 0.5, не 1.0!
+  // casting weights из Excel: tech=3, mus=2, plas=2, str=2, exp=3, imp=1
+  // clean_choreo -> [technique, strength], clean_lines -> [technique, plasticity, strength, expression], stage_presence -> [expression]
+  // Два пожелания связаны с Техникой и два с Физухой -> B остаётся 0.5, не 1.0!
   const res = calculatePriorityScores({
     primaryGoalIdOrLabel: 'casting',
     scores,
     selectedWishes: ['clean_choreo', 'clean_lines', 'stage_presence'],
   });
 
-  assert.equal(res.scoresBySkill.technique, 4.7);
-  assert.equal(res.scoresBySkill.expression, 4.1);
-  assert.equal(res.scoresBySkill.musicality, 3.4);
-  assert.equal(res.scoresBySkill.plasticity, 2.25);
-  assert.equal(res.scoresBySkill.improvisation, 1.8);
-  assert.equal(res.scoresBySkill.strength, 1.6);
+  assert.equal(res.scoresBySkill.technique, 4.7); // 3 * 1.4 + 0.5
+  assert.equal(res.scoresBySkill.expression, 4.1); // 3 * 1.2 + 0.5
+  assert.equal(res.scoresBySkill.strength, 3.7); // 2 * 1.6 + 0.5
+  assert.equal(res.scoresBySkill.plasticity, 3.5); // 2 * 1.5 + 0.5
+  assert.equal(res.scoresBySkill.musicality, 3.4); // 2 * 1.7 + 0
+  assert.equal(res.scoresBySkill.improvisation, 1.8); // 1 * 1.8 + 0
 
   assert.deepEqual(res.orderedSkills, [
     'technique',
     'expression',
-    'musicality',
-    'plasticity',
-    'improvisation',
     'strength',
+    'plasticity',
+    'musicality',
+    'improvisation',
   ]);
 });
 
-// 7. Месячный маршрут: 4 недели (3 по 2 урока = 6 уникальных дисциплин + 4-я неделя контрольная)
-runTest('Месячный маршрут: 4 недели, 6 уникальных дисциплин (по 2 в ПН 1-3 нед.) и контроль на 4-й неделе', () => {
+// 7. Месячный маршрут 2+2+1+1: 4 урока на топ-2 приоритета по P + по 1 уроку на 2 самых слабых по S из оставшихся 4
+runTest('Месячный маршрут 2+2+1+1: 2x top1 + 2x top2 + 1x weakest1 + 1x weakest2 + контроль на 4-й неделе', () => {
   const route = generatePersonalRoute({
     directionId: 'artist',
     primaryGoalId: 'casting',
     selectedWishes: ['clean_choreo', 'stage_presence'],
     scores: {
       technique: 6,
-      musicality: 3,
-      plasticity: 5,
-      strength: 4,
+      musicality: 7,
+      plasticity: 6,
+      strength: 3, // самый слабый из оставшихся 4
       expression: 8,
-      improvisation: 2,
+      improvisation: 2, // самый слабый из оставшихся 4
     },
   });
 
@@ -232,12 +234,20 @@ runTest('Месячный маршрут: 4 недели, 6 уникальных
   assert.equal(route.weeks[3].isCheckpointWeek, true);
   assert.equal(route.weeks[3].assignedLessonIds.length, 0);
 
-  // Каждая из 6 дисциплин представлена ровно один раз; сложность по самооценке навыка
-  const weekSkills = route.weeks
-    .slice(0, 3)
-    .flatMap((w) => [w.focusSkillId, w.secondarySkillId]);
-  assert.equal(new Set(weekSkills).size, 6);
-  assert.equal(route.recommendedLevels.musicality, 1); // S=3 -> Уровень 1
+  // Пример: кастинг -> топ-2 по P это technique (4.7) и expression (4.1)
+  // из оставшихся 4 (strength=3, improvisation=2, musicality=7, plasticity=6) самые слабые по S: improvisation(2) и strength(3)
+  const counts = new Map<string, number>();
+  for (const w of route.weeks.slice(0, 3)) {
+    counts.set(w.focusSkillId, (counts.get(w.focusSkillId) ?? 0) + 1);
+    counts.set(w.secondarySkillId, (counts.get(w.secondarySkillId) ?? 0) + 1);
+  }
+  assert.equal(counts.get('technique'), 2);
+  assert.equal(counts.get('expression'), 2);
+  assert.equal(counts.get('improvisation'), 1);
+  assert.equal(counts.get('strength'), 1);
+  assert.equal(route.weeks[1].assignedLessonIds[0].endsWith('#2'), true);
+  assert.equal(route.weeks[2].assignedLessonIds[0].endsWith('#2'), true);
+  assert.equal(route.recommendedLevels.strength, 1); // S=3 -> Уровень 1
   assert.equal(route.recommendedLevels.technique, 2); // S=6 -> Уровень 2
   assert.equal(route.recommendedLevels.expression, 3); // S=8 -> Уровень 3
   assert.equal(route.isPreliminary, true);

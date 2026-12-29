@@ -86,12 +86,13 @@ const PREFIX_TO_SKILL_ID: Record<string, SkillId> = {
 
 export function parseLessonSlotId(
   id: string
-): { skillId: SkillId; level: DifficultyLevel } | null {
-  const m = /^(tech|mus|plas|str|exp|imp)-([123])$/.exec(String(id || '').trim());
+): { skillId: SkillId; level: DifficultyLevel; slotIndex: number } | null {
+  const m = /^(tech|mus|plas|str|exp|imp)-([123])(?:#(\d+))?$/.exec(String(id || '').trim());
   if (!m) return null;
   const skillId = PREFIX_TO_SKILL_ID[m[1]];
   if (!skillId) return null;
-  return { skillId, level: Number(m[2]) as DifficultyLevel };
+  const slotNum = m[3] ? Math.max(1, Number(m[3])) : 1;
+  return { skillId, level: Number(m[2]) as DifficultyLevel, slotIndex: slotNum - 1 };
 }
 
 export function resolveCatalogLesson(
@@ -105,14 +106,33 @@ export function resolveCatalogLesson(
   if (exact) return exact;
   const slot = parseLessonSlotId(lessonId);
   if (!slot) return null;
-  const match = catalogLessons.find(
-    (l) => l.skillId === slot.skillId && l.level === slot.level && l.issueCode !== 'BONUS'
+  const routePool = catalogLessons.filter(
+    (l) =>
+      l.accessType !== 'choreography' &&
+      l.accessType !== 'bonus' &&
+      l.issueCode !== 'BONUS' &&
+      l.issueCode !== 'ХОРЕО'
   );
-  return match ?? null;
+  const exactLevelMatches = routePool.filter(
+    (l) => l.skillId === slot.skillId && l.level === slot.level
+  );
+  if (exactLevelMatches.length > 0) {
+    return exactLevelMatches[slot.slotIndex] ?? exactLevelMatches[0] ?? null;
+  }
+  const sameSkillMatches = routePool.filter((l) => l.skillId === slot.skillId);
+  if (sameSkillMatches.length > 0) {
+    return sameSkillMatches[slot.slotIndex] ?? sameSkillMatches[0] ?? null;
+  }
+  return null;
 }
 
-export function findLessonBySkillAndLevel(skillId: SkillId, level: DifficultyLevel): string {
-  return `${SKILL_SLOT_PREFIX[skillId]}-${level}`;
+export function findLessonBySkillAndLevel(
+  skillId: SkillId,
+  level: DifficultyLevel,
+  slotNumber = 1
+): string {
+  const base = `${SKILL_SLOT_PREFIX[skillId]}-${level}`;
+  return slotNumber > 1 ? `${base}#${slotNumber}` : base;
 }
 
 /**
@@ -222,12 +242,12 @@ function buildWeeklyMission(
     return `Смотрим твой прогресс: запиши контрольное видео до пятницы, чтобы сравнить Точку Б со стартовой Точкой А.`;
   }
   if (weekNumber === 1) {
-    return `Открываются 2 первых урока в понедельник: фокус на «${SKILL_MAP[focusSkill].name}» и «${SKILL_MAP[secondarySkill].name}».`;
+    return `Открываются 2 урока в понедельник: «${SKILL_MAP[focusSkill].name}» (урок 1 из 2) и «${SKILL_MAP[secondarySkill].name}» (урок 1 из 2).`;
   }
   if (weekNumber === 2) {
-    return `В понедельник открываются следующие 2 дисциплины месяца: ${focusName} и ${secondaryName}.`;
+    return `В понедельник открываются: «${SKILL_MAP[focusSkill].name}» (урок 2 из 2) и «${SKILL_MAP[secondarySkill].name}».`;
   }
-  return `Завершаем все 6 дисциплин месяца: ${focusName} и ${secondaryName} перед контрольной неделей.`;
+  return `Завершаем 6 уроков месяца: «${SKILL_MAP[focusSkill].name}» (урок 2 из 2) и «${SKILL_MAP[secondarySkill].name}» перед контрольной неделей.`;
 }
 
 /**
@@ -353,28 +373,57 @@ export function generatePersonalRoute(params: {
     recommendedLevels[skill.id] = overridden ?? autoLevel;
   });
 
-  // Месячный маршрут: 6 уникальных дисциплин за 3 недели (по 2 в ПН), 4-я неделя — контроль (Точка Б)
-  const weekPairs: [number, number][] = [
-    [0, 1], // Неделя 1: 2 наивысших приоритета
-    [2, 3], // Неделя 2: следующие 2 навыка
-    [4, 5], // Неделя 3: оставшиеся 2 навыка
-    [0, 1], // Неделя 4: контрольное задание (0 уроков)
+  // Месячный маршрут по схеме 2 + 2 + 1 + 1:
+  // - 4 урока: по 2 на два самых приоритетных навыка по P (или ручному порядку куратора)
+  // - 2 урока: по 1 на два самых слабых по самооценке S навыка из оставшихся 4
+  const top1 = prioritySkills[0];
+  const top2 = prioritySkills[1];
+  const remaining4 = prioritySkills.slice(2);
+  const useManualCuratorOrder = Boolean(
+    curatorOverride && curatorOverride.priorityOrder.length === 6
+  );
+  const weakestFromRemaining = useManualCuratorOrder
+    ? remaining4.slice(0, 2)
+    : [...remaining4]
+        .sort((a, b) => {
+          const scoreA = effectiveScores[a] ?? 0;
+          const scoreB = effectiveScores[b] ?? 0;
+          if (scoreA !== scoreB) return scoreA - scoreB;
+          return prioritySkills.indexOf(a) - prioritySkills.indexOf(b);
+        })
+        .slice(0, 2);
+  const weak1 = weakestFromRemaining[0] ?? prioritySkills[2];
+  const weak2 = weakestFromRemaining[1] ?? prioritySkills[3];
+
+  const weekDefs: Array<{
+    focusSkillId: SkillId;
+    secondarySkillId: SkillId;
+    focusSlot: number;
+    secondarySlot: number;
+  }> = [
+    { focusSkillId: top1, secondarySkillId: top2, focusSlot: 1, secondarySlot: 1 }, // Неделя 1
+    { focusSkillId: top1, secondarySkillId: weak1, focusSlot: 2, secondarySlot: 1 }, // Неделя 2
+    { focusSkillId: top2, secondarySkillId: weak2, focusSlot: 2, secondarySlot: 1 }, // Неделя 3
+    { focusSkillId: top1, secondarySkillId: top2, focusSlot: 1, secondarySlot: 1 }, // Неделя 4 (контроль)
   ];
 
   const clampedCurrentWeek = Math.min(4, Math.max(1, currentWeek));
 
-  const weeks: RouteWeekPlan[] = weekPairs.map(([idxA, idxB], idx) => {
+  const weeks: RouteWeekPlan[] = weekDefs.map((def, idx) => {
     const weekNumber = idx + 1;
     const isCheckpointWeek = weekNumber === 4;
     const cal = MONTHLY_CALENDAR[weekNumber];
-    const focusSkillId = prioritySkills[idxA];
-    const secondarySkillId = prioritySkills[idxB];
+    const { focusSkillId, secondarySkillId, focusSlot, secondarySlot } = def;
 
     const focusLevel = clampLevel(recommendedLevels[focusSkillId]);
     const secondaryLevel = clampLevel(recommendedLevels[secondarySkillId]);
 
-    const primaryLessonId = findLessonBySkillAndLevel(focusSkillId, focusLevel);
-    const secondaryLessonId = findLessonBySkillAndLevel(secondarySkillId, secondaryLevel);
+    const primaryLessonId = findLessonBySkillAndLevel(focusSkillId, focusLevel, focusSlot);
+    const secondaryLessonId = findLessonBySkillAndLevel(
+      secondarySkillId,
+      secondaryLevel,
+      secondarySlot
+    );
 
     const assignedLessonIds = isCheckpointWeek ? [] : [primaryLessonId, secondaryLessonId];
 

@@ -103,7 +103,9 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
   canRetakeOnboarding = false,
   onOpenLegalDoc,
 }) => {
-  const [openPanel, setOpenPanel] = useState<ProfilePanel | null>(null);
+  const [openPanel, setOpenPanel] = useState<ProfilePanel | null>(() =>
+    state.route?.pointBScores ? 'skills' : null
+  );
 
   const togglePanel = (panel: ProfilePanel) =>
     setOpenPanel((prev) => (prev === panel ? null : panel));
@@ -234,9 +236,17 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
             <ChevronRight className="h-4 w-4 shrink-0 text-[#6F686C]" />
           </a>
           <a
-            href={user.communityChatLink || 'https://t.me/highheelsclub_cohort1'}
+            href={user.communityChatLink || 'https://t.me/+TysMDnO3WbozOGMy'}
             target="_blank"
             rel="noreferrer"
+            onClick={(e) => {
+              const url = user.communityChatLink || 'https://t.me/+TysMDnO3WbozOGMy';
+              const tg = window.Telegram?.WebApp;
+              if (url.startsWith('https://t.me/') && typeof tg?.openTelegramLink === 'function') {
+                e.preventDefault();
+                tg.openTelegramLink(url);
+              }
+            }}
             className="flex min-h-[54px] w-full items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors hover:bg-[#FAF8F6]"
           >
             <span className="flex min-w-0 items-center gap-3">
@@ -372,20 +382,27 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
             </span>
           </button>
 
-          {openPanel === 'skills' && (
+          {openPanel === 'skills' && (() => {
+            const baselineScores = route.pointBScores
+              ? route.curatorDiagnosticScores ?? onboarding.initialScores
+              : onboarding.initialScores;
+            const comparisonScores = route.pointBScores ?? confirmedScores;
+            return (
             <div className="space-y-4 border-t border-[#EAE3E6] bg-[#FAF8F6]/70 px-4 py-4">
               <div className="flex justify-center">
                 <SkillRadar
-                  startScores={onboarding.initialScores}
-                  currentScores={confirmedScores}
+                  startScores={baselineScores}
+                  currentScores={comparisonScores}
+                  startLabel={route.pointBScores ? 'Было (Точка А)' : 'Старт (Точка А)'}
+                  currentLabel={route.pointBScores ? 'Стало (Точка Б)' : 'Факт куратора'}
                   size={195}
                 />
               </div>
 
               <div className="space-y-2">
                 {SKILLS.map((skill) => {
-                  const startVal = onboarding.initialScores[skill.id] ?? 0;
-                  const nowVal = confirmedScores[skill.id] ?? 0;
+                  const startVal = baselineScores[skill.id] ?? 0;
+                  const nowVal = comparisonScores[skill.id] ?? 0;
                   const diff = nowVal - startVal;
                   return (
                     <div key={skill.id} className="space-y-1">
@@ -422,7 +439,8 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
                 Прогресс виден только тебе и куратору, отдельно от просмотров уроков.
               </p>
             </div>
-          )}
+            );
+          })()}
         </div>
 
         {/* Row 2: Мои цели и анкета (HOME-06) */}
@@ -468,13 +486,6 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
                   </p>
                 </div>
               </div>
-
-              {onboarding.selectedGoals.length > 0 && (
-                <div>
-                  <span className="font-bold text-[#6F686C]">Выбранные цели: </span>
-                  <span className="text-[#111111]">{onboarding.selectedGoals.join(' · ')}</span>
-                </div>
-              )}
 
               {(onboarding.selectedQualities?.length ?? 0) > 0 && (
                 <div className="flex flex-wrap gap-1.5">
@@ -529,9 +540,17 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
         </a>
 
         <a
-          href={user.communityChatLink || 'https://t.me/highheelsclub_cohort1'}
+          href={user.communityChatLink || 'https://t.me/+TysMDnO3WbozOGMy'}
           target="_blank"
           rel="noreferrer"
+          onClick={(e) => {
+            const url = user.communityChatLink || 'https://t.me/+TysMDnO3WbozOGMy';
+            const tg = window.Telegram?.WebApp;
+            if (url.startsWith('https://t.me/') && typeof tg?.openTelegramLink === 'function') {
+              e.preventDefault();
+              tg.openTelegramLink(url);
+            }
+          }}
           className="flex min-h-[54px] w-full items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors hover:bg-[#FAF8F6]"
         >
           <span className="flex min-w-0 items-center gap-3">

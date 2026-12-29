@@ -103,6 +103,7 @@ export default function App() {
   const [showPointAModal, setShowPointAModal] = useState(false);
   const [bypassCountdownPreview, setBypassCountdownPreview] = useState(false);
   const [secretAppBypass, setSecretAppBypass] = useState(false);
+  const [showPaywallModal, setShowPaywallModal] = useState(false);
   const [simulatedPaymentTest, setSimulatedPaymentTest] = useState(false);
   const [viewAsStudent, setViewAsStudent] = useState(false);
   const [overrideStaffSession, setOverrideStaffSession] = useState<{
@@ -211,11 +212,13 @@ export default function App() {
   );
 
   // 2. Проверка действующей подписки (команда получает доступ без оплаты; past_due пускаем в льготный период)
+  // После 4 января (!isAppLocked) пользователи без подписки видят размытый предпросмотр клуба с карточкой оформления подписки.
   const hasAppAccess =
     isStaffUser ||
     state.user.subscriptionStatus === 'active' ||
     state.user.subscriptionStatus === 'past_due';
-  if (!hasAppAccess && !secretAppBypass) {
+  const isBlurredPreview = !hasAppAccess && !secretAppBypass && !state.user.isAppLocked;
+  if (!hasAppAccess && !secretAppBypass && (state.user.isAppLocked || showPaywallModal)) {
     return (
       <SubscriptionGateScreen
         user={state.user}
@@ -223,15 +226,18 @@ export default function App() {
           if (status === 'active') {
             setSimulatedPaymentTest(true);
             setBypassCountdownPreview(false);
+            setShowPaywallModal(false);
           }
           setSubscriptionStatus(status);
         }}
         onRefreshSubscription={refreshSubscription}
         onClaimByEmail={claimSubscriptionByEmail}
         onStartApiCheckout={startApiCheckout}
+        onBackToPreview={!state.user.isAppLocked ? () => setShowPaywallModal(false) : undefined}
         onSecretEnterApp={() => {
           setSecretAppBypass(true);
           setBypassCountdownPreview(true);
+          setShowPaywallModal(false);
         }}
         onLogout={logout}
       />
@@ -500,7 +506,12 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-5xl px-4 pb-28 pt-3 sm:px-6 md:pb-12">
+      <main
+        className={`mx-auto max-w-5xl px-4 pb-28 pt-3 sm:px-6 md:pb-12 ${
+          isBlurredPreview ? 'pointer-events-none select-none opacity-85 blur-[5px]' : ''
+        }`}
+        aria-hidden={isBlurredPreview || undefined}
+      >
         {isStaffUser && viewAsStudent && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[16px] bg-[#111111] px-3.5 py-2.5 text-xs text-white shadow-sm">
             <div className="flex min-w-0 items-center gap-2">
@@ -627,6 +638,40 @@ export default function App() {
           />
         )}
       </main>
+
+      {isBlurredPreview && (
+        <div className="fixed inset-x-0 bottom-[90px] z-40 px-4 md:bottom-8">
+          <div className="mx-auto max-w-md rounded-[24px] border border-[#E91E78]/30 bg-white/95 p-5 shadow-[0_20px_50px_rgba(17,17,17,0.22)] backdrop-blur-xl">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center rounded-full bg-[#FCD6E7] px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#E91E78] uppercase">
+                Предпросмотр клуба
+              </span>
+            </div>
+            <h2 className="font-display mt-2 text-[28px] leading-[0.94] uppercase text-[#111111]">
+              ДОСТУП <span className="text-[#E91E78]">ПО ПОДПИСКЕ</span>
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#6F686C]">
+              Оформи подписку HIGH HEELS CLUB, чтобы открыть персональный маршрут, 6 уроков в месяц и разбор от куратора.
+            </p>
+            <div className="mt-3.5 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => setShowPaywallModal(true)}
+                className="flex min-h-[46px] w-full items-center justify-center rounded-full bg-[#E91E78] px-5 text-xs font-extrabold text-white uppercase shadow-club-card transition-colors hover:bg-[#111111]"
+              >
+                Оформить подписку · 2 990 ₽ / мес
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowPaywallModal(true)}
+                className="flex min-h-[38px] w-full items-center justify-center rounded-full border border-[#EAE3E6] bg-[#FAF8F6] px-4 text-[11.5px] font-bold text-[#111111] transition-colors hover:border-[#E91E78] hover:text-[#E91E78]"
+              >
+                Я уже оплатила по email
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Sculptural Wave Bottom Dock: 3 Primary Tabs (Главная · Мой путь · Профиль) */}
       <nav
