@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import {
   BarChart3,
   Compass,
+  Eye,
   Home,
   LifeBuoy,
   Menu,
@@ -37,7 +38,7 @@ import { LessonsScreen } from './screens/LessonsScreen';
 import { ProgressProfileScreen } from './screens/ProgressProfileScreen';
 import { RouteScreen } from './screens/RouteScreen';
 import { useClubStore } from './store/useClubStore';
-import { TabId } from './types/club';
+import { StaffRole, TabId } from './types/club';
 import { hapticNotification, hapticSelection } from './utils/haptics';
 
 const NAV_ITEMS: {
@@ -103,6 +104,11 @@ export default function App() {
   const [bypassCountdownPreview, setBypassCountdownPreview] = useState(false);
   const [secretAppBypass, setSecretAppBypass] = useState(false);
   const [simulatedPaymentTest, setSimulatedPaymentTest] = useState(false);
+  const [viewAsStudent, setViewAsStudent] = useState(false);
+  const [overrideStaffSession, setOverrideStaffSession] = useState<{
+    role: StaffRole;
+    passcode: string;
+  } | null>(null);
   const logoTapCountRef = useRef(0);
   const logoTapTimerRef = useRef<number | null>(null);
 
@@ -118,7 +124,11 @@ export default function App() {
 
   // Системная кнопка «Назад» в Telegram закрывает открытую модалку/дровер, а не сворачивает всё приложение
   useEffect(() => {
-    if (showOnboardingPreview) return;
+    const isStaffActive =
+      (overrideStaffSession?.role ?? state.user?.staffRole ?? 'member') !== 'member';
+    const isCabinetRoot =
+      isStaffActive && !viewAsStudent && !showOnboardingPreview && !showPointAModal;
+    if (showOnboardingPreview || isCabinetRoot) return;
     const backBtn = window.Telegram?.WebApp?.BackButton;
     if (!backBtn) return;
 
@@ -151,7 +161,17 @@ export default function App() {
       backBtn.offClick(handleBack);
       backBtn.hide();
     };
-  }, [showOnboardingPreview, showPointAModal, activeLegalDoc, selectedLessonId, curatorOpen, menuOpen]);
+  }, [
+    overrideStaffSession?.role,
+    state.user?.staffRole,
+    viewAsStudent,
+    showOnboardingPreview,
+    showPointAModal,
+    activeLegalDoc,
+    selectedLessonId,
+    curatorOpen,
+    menuOpen,
+  ]);
 
   // 1. Вход через Telegram
   if (!state.isAuthenticated || !state.user) {
@@ -163,20 +183,23 @@ export default function App() {
     );
   }
 
-  const staffRole = state.user.staffRole ?? 'member';
-  const isStaffUser = staffRole !== 'member';
+  const effectiveStaffRole: StaffRole =
+    overrideStaffSession?.role ?? state.user.staffRole ?? 'member';
+  const isStaffUser = effectiveStaffRole !== 'member';
   const isFullTestAccess =
     isStaffUser ||
     Boolean(state.user.studentTestAccessEnabled) ||
     Boolean(state.user.manualAccessGranted);
   const staffRoleLabel =
-    staffRole === 'tech'
+    effectiveStaffRole === 'tech'
       ? 'Тех. кабинет'
-      : staffRole === 'owner'
+      : effectiveStaffRole === 'owner'
       ? 'Владелец'
-      : staffRole === 'admin'
+      : effectiveStaffRole === 'admin'
       ? 'Админка'
       : 'Куратор';
+  const isFullPageCabinet =
+    isStaffUser && !viewAsStudent && !showOnboardingPreview && !showPointAModal;
   const canRetakeOnboarding = Boolean(
     !state.onboarding ||
       isFullTestAccess ||
@@ -299,13 +322,57 @@ export default function App() {
     );
   }
 
+  // 3.5. Отдельный полноэкранный кабинет для ролей команды (куратор / админ / владелец / тех. спец.)
+  if (isFullPageCabinet) {
+    return (
+      <CuratorDrawer
+        open={true}
+        displayMode="page"
+        initialMode={curatorMode}
+        allowStaffTabs={true}
+        overrideStaffSession={overrideStaffSession}
+        onStaffSessionChange={(session) => {
+          setOverrideStaffSession(session);
+          if (!session) {
+            setCuratorOpen(false);
+            setViewAsStudent(false);
+          }
+        }}
+        onSwitchToStudentView={() => setViewAsStudent(true)}
+        user={state.user}
+        onboarding={state.onboarding}
+        route={state.route}
+        supportPreference={state.onboarding?.supportPreference}
+        levelAssessment={state.onboarding?.levelAssessment ?? null}
+        initialScores={state.onboarding?.initialScores}
+        watchedLessonIds={state.watchedLessonIds}
+        lessonWatchMetrics={state.lessonWatchMetrics}
+        messages={state.curatorMessages}
+        submissions={state.submissions}
+        onClose={() => setViewAsStudent(true)}
+        onCatalogUpdated={() => void refreshCatalogLessons()}
+        onSyncSubmission={syncSubmissionFromServer}
+        onSendMessage={sendCuratorMessage}
+        onStartReview={curatorStartReview}
+        onReviewSubmission={curatorReviewSubmission}
+        onPublishExpertDiagnostic={curatorPublishExpertDiagnostic}
+        onUpdateRoute={curatorUpdateRoute}
+        onChangeMemberLevel={changeMemberLevel}
+      />
+    );
+  }
+
   const selectedLesson = selectedLessonId
     ? resolveCatalogLesson(selectedLessonId, catalogLessons)
     : null;
 
   const openCurator = (mode: 'chat' | 'studio' | 'stats' = 'chat') => {
     setCuratorMode(mode);
-    setCuratorOpen(true);
+    if (isStaffUser) {
+      setViewAsStudent(false);
+    } else {
+      setCuratorOpen(true);
+    }
     setMenuOpen(false);
   };
 
@@ -434,6 +501,24 @@ export default function App() {
 
       {/* Main Content */}
       <main className="mx-auto max-w-5xl px-4 pb-28 pt-3 sm:px-6 md:pb-12">
+        {isStaffUser && viewAsStudent && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[16px] bg-[#111111] px-3.5 py-2.5 text-xs text-white shadow-sm">
+            <div className="flex min-w-0 items-center gap-2">
+              <Eye className="h-4 w-4 shrink-0 text-[#FF8DC7]" />
+              <span className="truncate font-bold">
+                Режим просмотра: глазами ученицы · {staffRoleLabel}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setViewAsStudent(false)}
+              className="shrink-0 rounded-full bg-[#E91E78] px-3.5 py-1.5 text-[11px] font-extrabold text-white transition-colors hover:bg-[#ff3b93]"
+            >
+              ← В кабинет
+            </button>
+          </div>
+        )}
+
         {state.user.subscriptionStatus === 'past_due' && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-[#D94343]/30 bg-[#D94343]/10 px-3.5 py-2.5 text-xs">
             <div className="min-w-0 flex-1">
@@ -891,11 +976,24 @@ export default function App() {
         onSubmitPractice={submitVideo}
       />
 
-      {/* Curator Chat (& Staff Studio via role auto-login, ?staff=1 or PIN) */}
+      {/* Curator Chat (& Staff PIN Login modal via 10 logo taps or ?staff=1) */}
       <CuratorDrawer
         open={curatorOpen}
+        displayMode="modal"
         initialMode={curatorMode}
         allowStaffTabs={isStaffMode || isStaffUser}
+        overrideStaffSession={overrideStaffSession}
+        onStaffSessionChange={(session) => {
+          setOverrideStaffSession(session);
+          if (session) {
+            setCuratorOpen(false);
+            setViewAsStudent(false);
+          }
+        }}
+        onSwitchToStudentView={() => {
+          setCuratorOpen(false);
+          setViewAsStudent(true);
+        }}
         user={state.user}
         onboarding={state.onboarding}
         route={state.route}

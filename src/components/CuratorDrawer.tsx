@@ -75,8 +75,12 @@ import type {
 
 interface CuratorDrawerProps {
   open: boolean;
+  displayMode?: 'page' | 'modal';
   initialMode?: 'chat' | 'studio' | 'stats';
   allowStaffTabs?: boolean;
+  overrideStaffSession?: { role: StaffRole; passcode: string } | null;
+  onStaffSessionChange?: (session: { role: StaffRole; passcode: string } | null) => void;
+  onSwitchToStudentView?: () => void;
   user: TelegramUserProfile;
   onboarding?: OnboardingData | null;
   route: PersonalRoute | null;
@@ -141,6 +145,46 @@ const ROLE_LABELS: Record<StaffRole, string> = {
   admin: 'Администратор',
   curator: 'Куратор',
   member: 'Участница',
+};
+
+const ROLE_WORKSPACE_META: Record<
+  Exclude<StaffRole, 'member'>,
+  {
+    title: string;
+    subtitle: string;
+    defaultTab: StudioTab;
+    iconClass: string;
+    badgeClass: string;
+  }
+> = {
+  curator: {
+    title: 'Кабинет куратора',
+    subtitle: 'Мои ученицы · проверка видео · маршруты',
+    defaultTab: 'reviews',
+    iconClass: 'bg-[#E91E78] text-white',
+    badgeClass: 'bg-[#FCD6E7] text-[#B8135C]',
+  },
+  admin: {
+    title: 'Кабинет администратора',
+    subtitle: 'Участницы · уроки · кураторы и чаты',
+    defaultTab: 'members',
+    iconClass: 'bg-[#111111] text-[#FF8DC7]',
+    badgeClass: 'bg-[#F3E8FF] text-[#6B21A8]',
+  },
+  owner: {
+    title: 'Кабинет владельца',
+    subtitle: 'Показатели клуба · команда · управление',
+    defaultTab: 'metrics',
+    iconClass: 'bg-[#111111] text-[#FBBF24]',
+    badgeClass: 'bg-[#FEF3C7] text-[#92400E]',
+  },
+  tech: {
+    title: 'Тех. кабинет',
+    subtitle: 'Интеграции · бот · вебхуки · диагностика',
+    defaultTab: 'tech',
+    iconClass: 'bg-[#312E81] text-[#A5B4FC]',
+    badgeClass: 'bg-[#E0E7FF] text-[#3730A3]',
+  },
 };
 
 function normTg(raw?: string | null): string {
@@ -250,8 +294,12 @@ const ADJUSTMENT_REASON_CHIPS = [
 
 export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   open,
+  displayMode = 'modal',
   initialMode = 'studio',
   allowStaffTabs = false,
+  overrideStaffSession = null,
+  onStaffSessionChange,
+  onSwitchToStudentView,
   user,
   onboarding,
   route,
@@ -264,13 +312,16 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   onStartReview,
   onPublishExpertDiagnostic,
 }) => {
+  const isPage = displayMode === 'page';
   const autoStaffRole: StaffRole | null =
     user.staffRole && user.staffRole !== 'member' ? user.staffRole : null;
+  const effectiveAutoRole: StaffRole | null = overrideStaffSession?.role ?? autoStaffRole;
   const [passcode, setPasscode] = useState('');
-  const [authedCode, setAuthedCode] = useState('');
+  const [authedCode, setAuthedCode] = useState(overrideStaffSession?.passcode ?? '');
   const [staffRole, setStaffRole] = useState<StaffRole | null>(
-    autoStaffRole ?? (allowStaffTabs ? 'curator' : null)
+    effectiveAutoRole ?? (allowStaffTabs ? 'curator' : null)
   );
+  const [previewLessonId, setPreviewLessonId] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
 
@@ -370,6 +421,17 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   // Авто-вход и свежее обновление данных при каждом открытии панели (включая вход по PIN)
   useEffect(() => {
     if (!open) return;
+    if (overrideStaffSession) {
+      setActiveStaffContext(overrideStaffSession.passcode, user.telegramId);
+      if (authedCode !== overrideStaffSession.passcode) {
+        setAuthedCode(overrideStaffSession.passcode);
+      }
+      if (staffRole !== overrideStaffSession.role) {
+        setStaffRole(overrideStaffSession.role);
+      }
+      void loadStaffData(overrideStaffSession.passcode, overrideStaffSession.role, memberSearch);
+      return;
+    }
     const effectiveRole = autoStaffRole ?? staffRole;
     if (!effectiveRole) return;
     setActiveStaffContext(authedCode, user.telegramId);
@@ -377,16 +439,24 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
       setStaffRole(autoStaffRole);
     }
     void loadStaffData(authedCode, effectiveRole, memberSearch);
-  }, [open, autoStaffRole, staffRole, authedCode, user.telegramId]);
+  }, [
+    open,
+    autoStaffRole,
+    overrideStaffSession?.role,
+    overrideStaffSession?.passcode,
+    staffRole,
+    authedCode,
+    user.telegramId,
+  ]);
 
   useEffect(() => {
     if (!open || !staffRole) return;
-    if (staffRole === 'tech') {
-      setTab('tech');
-    } else if (initialMode === 'stats' && (staffRole === 'admin' || staffRole === 'owner')) {
+    const roleMeta =
+      staffRole !== 'member' ? ROLE_WORKSPACE_META[staffRole] : undefined;
+    if (initialMode === 'stats' && staffRole !== 'curator') {
       setTab('metrics');
-    } else if (staffRole === 'admin' || staffRole === 'owner') {
-      setTab('lessons');
+    } else if (roleMeta) {
+      setTab(roleMeta.defaultTab);
     } else {
       setTab('reviews');
     }
@@ -436,6 +506,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
       setAuthedCode(code);
       setStaffRole(res.actor.role);
       setPasscode('');
+      onStaffSessionChange?.({ role: res.actor.role, passcode: code });
       await loadStaffData(code, res.actor.role);
       return;
     }
@@ -450,8 +521,10 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
     setOverview(null);
     setMetricsReport(null);
     setEditorLesson(null);
+    setSelectedCuratorMemberId(null);
     setConfirmDeleteId(null);
     setAuthError(null);
+    onStaffSessionChange?.(null);
   };
 
   const handleSaveLesson = async (nextStatus?: 'draft' | 'published') => {
@@ -716,20 +789,42 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   ).length;
   const activeSub = pendingSubs.find((s) => s.id === activeSubId) ?? pendingSubs[0] ?? null;
 
+  const roleWorkspace =
+    staffRole && staffRole !== 'member' ? ROLE_WORKSPACE_META[staffRole] : null;
+
   const navTabs: Array<{ id: StudioTab; label: string; count?: number; icon: typeof Film }> =
-    isAdminOrOwner
+    staffRole === 'tech'
       ? [
-          ...(isTechOrOwner
-            ? [{ id: 'tech' as const, label: 'Тех. кабинет', icon: Server }]
-            : []),
+          { id: 'tech', label: 'Система и бот', icon: Server },
+          { id: 'members', label: 'Участницы и доступы', count: totalMembers || undefined, icon: Users },
+          { id: 'roles', label: 'Команда', count: overview?.staff?.length || undefined, icon: Shield },
+          { id: 'curators', label: 'Кураторы и чаты', count: overview?.curators?.length || undefined, icon: UserCheck },
           { id: 'lessons', label: 'Уроки', count: totalLessons || undefined, icon: Video },
+          { id: 'reviews', label: 'Проверка видео', count: pendingVideosCount || undefined, icon: Film },
+          { id: 'metrics', label: 'Метрики', icon: BarChart3 },
+        ]
+      : staffRole === 'owner'
+      ? [
+          { id: 'metrics', label: 'Метрики', icon: BarChart3 },
           { id: 'members', label: 'Участницы', count: totalMembers || undefined, icon: Users },
+          { id: 'lessons', label: 'Уроки', count: totalLessons || undefined, icon: Video },
+          { id: 'curators', label: 'Кураторы и чаты', count: overview?.curators?.length || undefined, icon: UserCheck },
+          { id: 'reviews', label: 'Проверка видео', count: pendingVideosCount || undefined, icon: Film },
+          { id: 'roles', label: 'Команда', count: overview?.staff?.length || undefined, icon: Shield },
+          { id: 'tech', label: 'Тех. кабинет', icon: Server },
+        ]
+      : staffRole === 'admin'
+      ? [
+          { id: 'members', label: 'Участницы', count: totalMembers || undefined, icon: Users },
+          { id: 'lessons', label: 'Уроки', count: totalLessons || undefined, icon: Video },
           { id: 'curators', label: 'Кураторы и чаты', count: overview?.curators?.length || undefined, icon: UserCheck },
           { id: 'reviews', label: 'Проверка видео', count: pendingVideosCount || undefined, icon: Film },
           { id: 'metrics', label: 'Метрики', icon: BarChart3 },
-          ...(isOwner ? [{ id: 'roles' as const, label: 'Команда', icon: Shield }] : []),
         ]
-      : [{ id: 'reviews', label: 'Проверка видео', count: pendingVideosCount || undefined, icon: Film }];
+      : [
+          { id: 'reviews', label: 'Проверка видео', count: pendingVideosCount || undefined, icon: Film },
+          { id: 'lessons', label: 'Каталог уроков', count: publishedCount || undefined, icon: Video },
+        ];
 
   const previewUrl = editorLesson
     ? resolvePreviewEmbedUrl(editorLesson.kinescopeVideoId, editorLesson.kinescopeEmbedUrl)
@@ -737,53 +832,122 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#111111]/65 backdrop-blur-xs sm:items-center sm:p-4"
-      style={{
-        paddingTop: 'calc(var(--hhc-top-inset, env(safe-area-inset-top, 0px)) + 12px)',
-      }}
+      className={
+        isPage
+          ? 'flex min-h-[100dvh] flex-col bg-[#F7F4F6] text-[#111111]'
+          : 'fixed inset-0 z-50 flex items-end justify-center bg-[#111111]/65 backdrop-blur-xs sm:items-center sm:p-4'
+      }
+      style={
+        isPage
+          ? undefined
+          : {
+              paddingTop: 'calc(var(--hhc-top-inset, env(safe-area-inset-top, 0px)) + 12px)',
+            }
+      }
     >
-      <div className="flex h-full max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-t-[28px] bg-[#F7F4F6] text-[#111111] shadow-2xl sm:h-[90dvh] sm:max-h-[90dvh] sm:rounded-[28px]">
+      <div
+        className={
+          isPage
+            ? 'flex min-h-[100dvh] w-full flex-1 flex-col bg-[#F7F4F6] text-[#111111]'
+            : 'flex h-full max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-t-[28px] bg-[#F7F4F6] text-[#111111] shadow-2xl sm:h-[90dvh] sm:max-h-[90dvh] sm:rounded-[28px]'
+        }
+      >
         {/* Header */}
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[#E5DEE2] bg-white px-5 py-3.5 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#111111] text-white">
-              <Sparkles className="h-5 w-5 text-[#FF8DC7]" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="truncate font-display text-[22px] leading-none uppercase text-[#111111]">
-                {staffRole ? 'Панель управления' : 'Вход для команды'}
-              </h2>
-              <div className="mt-1 flex items-center gap-2 text-xs text-[#6F686C]">
-                {staffRole ? (
-                  <span className="inline-flex items-center rounded-full bg-[#FCD6E7] px-2.5 py-0.5 text-[11px] font-bold text-[#B8135C]">
-                    {ROLE_LABELS[staffRole]}
-                  </span>
-                ) : (
-                  <span>Куратор · Администратор · Владелец · Тех. спец.</span>
-                )}
+        <header
+          className={
+            isPage
+              ? 'sticky top-0 z-30 shrink-0 border-b border-[#E5DEE2] bg-white/95 backdrop-blur-md'
+              : 'flex shrink-0 items-center justify-between gap-3 border-b border-[#E5DEE2] bg-white px-5 py-3.5 sm:px-6'
+          }
+          style={
+            isPage
+              ? { paddingTop: 'var(--hhc-top-inset, env(safe-area-inset-top, 0px))' }
+              : undefined
+          }
+        >
+          <div
+            className={
+              isPage
+                ? 'mx-auto flex w-full max-w-5xl items-center justify-between gap-2.5 px-4 py-3 sm:px-6'
+                : 'flex w-full items-center justify-between gap-3'
+            }
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <div
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
+                  roleWorkspace?.iconClass ?? 'bg-[#111111] text-[#FF8DC7]'
+                }`}
+              >
+                <Sparkles className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="truncate font-display text-[20px] leading-none uppercase text-[#111111] sm:text-[22px]">
+                  {roleWorkspace?.title ?? 'Вход для команды'}
+                </h2>
+                <div className="mt-1 flex min-w-0 items-center gap-2 text-xs text-[#6F686C]">
+                  {staffRole && roleWorkspace ? (
+                    <>
+                      <span
+                        className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${roleWorkspace.badgeClass}`}
+                      >
+                        {ROLE_LABELS[staffRole]}
+                      </span>
+                      <span className="hidden truncate sm:inline">{roleWorkspace.subtitle}</span>
+                    </>
+                  ) : (
+                    <span>Куратор · Администратор · Владелец · Тех. спец.</span>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2">
-            {staffRole && (
-              <button
-                type="button"
-                onClick={handleLogoutStaff}
-                className="hidden min-h-[36px] items-center gap-1.5 rounded-full border border-[#E5DEE2] bg-white px-3 text-xs font-bold text-[#5E575B] transition-colors hover:border-[#111111] hover:text-[#111111] sm:inline-flex"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span>Сменить роль</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F7F4F6] text-[#111111] transition-colors hover:bg-[#E5DEE2]"
-              aria-label="Закрыть панель"
-            >
-              <X className="h-5 w-5" />
-            </button>
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              {staffRole && isPage && (
+                <button
+                  type="button"
+                  onClick={() => void loadStaffData(authedCode, staffRole, memberSearch)}
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E5DEE2] bg-[#FAF8F6] text-[#5E575B] transition-colors hover:border-[#111111] hover:text-[#111111]"
+                  aria-label="Обновить данные"
+                  title="Обновить данные"
+                >
+                  <RefreshCw className={`h-4 w-4 ${overviewLoading ? 'animate-spin' : ''}`} />
+                </button>
+              )}
+              {staffRole && onSwitchToStudentView && (
+                <button
+                  type="button"
+                  onClick={onSwitchToStudentView}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#DDD5D9] bg-[#FAF8F6] px-3 text-[11px] font-bold text-[#111111] transition-colors hover:border-[#E91E78] hover:text-[#E91E78] sm:px-3.5 sm:text-xs"
+                >
+                  <Eye className="h-3.5 w-3.5 shrink-0" />
+                  <span className="whitespace-nowrap">Глазами ученицы</span>
+                </button>
+              )}
+              {staffRole && (!isPage || Boolean(overrideStaffSession)) && (
+                <button
+                  type="button"
+                  onClick={handleLogoutStaff}
+                  className={`${
+                    isPage ? 'inline-flex h-9 w-9 justify-center px-0 sm:w-auto sm:px-3' : 'hidden sm:inline-flex min-h-[36px] px-3'
+                  } items-center gap-1.5 rounded-full border border-[#E5DEE2] bg-white text-xs font-bold text-[#5E575B] transition-colors hover:border-[#111111] hover:text-[#111111]`}
+                  aria-label="Сменить роль"
+                  title="Сменить роль"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Сменить роль</span>
+                </button>
+              )}
+              {!isPage && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F7F4F6] text-[#111111] transition-colors hover:bg-[#E5DEE2]"
+                  aria-label="Закрыть панель"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              )}
+            </div>
           </div>
         </header>
 
@@ -866,64 +1030,261 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
         ) : (
           <>
             {/* Navigation Tabs */}
-            <nav className="shrink-0 overflow-x-auto border-b border-[#E5DEE2] bg-white px-4 py-2 sm:px-6">
-              <div className="flex min-w-max items-center gap-1.5">
-                {navTabs.map((item) => {
-                  const Icon = item.icon;
-                  const active = tab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setTab(item.id);
-                        setEditorLesson(null);
-                        setConfirmDeleteId(null);
-                        if (staffRole) {
-                          void loadStaffData(authedCode, staffRole, memberSearch);
-                        }
-                      }}
-                      className={`inline-flex min-h-[38px] items-center gap-2 rounded-full px-4 text-xs font-bold transition-colors ${
-                        active
-                          ? 'bg-[#111111] text-white'
-                          : 'text-[#5E575B] hover:bg-[#F7F4F6] hover:text-[#111111]'
-                      }`}
-                    >
-                      <Icon className="h-3.5 w-3.5" />
-                      <span>{item.label}</span>
-                      {item.count !== undefined && (
-                        <span
-                          className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
-                            active ? 'bg-white/20 text-white' : 'bg-[#F0EAED] text-[#5E575B]'
+            <nav
+              className={
+                isPage
+                  ? 'shrink-0 border-b border-[#E5DEE2] bg-white'
+                  : 'shrink-0 overflow-x-auto border-b border-[#E5DEE2] bg-white px-4 py-2 sm:px-6'
+              }
+            >
+              <div
+                className={
+                  isPage
+                    ? navTabs.length === 2
+                      ? 'mx-auto grid w-full max-w-5xl grid-cols-2 gap-2 px-4 py-2 sm:px-6'
+                      : 'mx-auto w-full max-w-5xl overflow-x-auto px-4 py-2 sm:px-6'
+                    : 'flex min-w-max items-center gap-1.5'
+                }
+              >
+                {navTabs.length === 2 && isPage ? (
+                  navTabs.map((item) => {
+                    const Icon = item.icon;
+                    const active = tab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setTab(item.id);
+                          setEditorLesson(null);
+                          setConfirmDeleteId(null);
+                          if (staffRole) {
+                            void loadStaffData(authedCode, staffRole, memberSearch);
+                          }
+                        }}
+                        className={`inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full px-3 text-xs font-bold transition-colors ${
+                          active
+                            ? 'bg-[#111111] text-white'
+                            : 'bg-[#F7F4F6] text-[#5E575B] hover:bg-[#EAE3E6] hover:text-[#111111]'
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{item.label}</span>
+                        {item.count !== undefined && (
+                          <span
+                            className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
+                              active ? 'bg-white/20 text-white' : 'bg-white text-[#5E575B]'
+                            }`}
+                          >
+                            {item.count}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })
+                ) : (
+                  <div className={isPage ? 'flex min-w-max items-center gap-1.5' : 'contents'}>
+                    {navTabs.map((item) => {
+                      const Icon = item.icon;
+                      const active = tab === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setTab(item.id);
+                            setEditorLesson(null);
+                            setConfirmDeleteId(null);
+                            if (staffRole) {
+                              void loadStaffData(authedCode, staffRole, memberSearch);
+                            }
+                          }}
+                          className={`inline-flex min-h-[38px] items-center gap-2 rounded-full px-4 text-xs font-bold whitespace-nowrap transition-colors ${
+                            active
+                              ? 'bg-[#111111] text-white'
+                              : 'text-[#5E575B] hover:bg-[#F7F4F6] hover:text-[#111111]'
                           }`}
                         >
-                          {item.count}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
+                          <Icon className="h-3.5 w-3.5 shrink-0" />
+                          <span>{item.label}</span>
+                          {item.count !== undefined && (
+                            <span
+                              className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
+                                active ? 'bg-white/20 text-white' : 'bg-[#F0EAED] text-[#5E575B]'
+                              }`}
+                            >
+                              {item.count}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </nav>
 
             {/* Toast Notification */}
             {toast && (
               <div
-                className={`mx-4 mt-3 flex items-center justify-between gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold sm:mx-6 ${
-                  toast.tone === 'error'
-                    ? 'bg-[#FEE2E2] text-[#991B1B]'
-                    : 'bg-[#E3F9E5] text-[#1E6B38]'
+                className={`${
+                  isPage ? 'mx-auto w-full max-w-5xl px-4 pt-3 sm:px-6' : 'mx-4 mt-3 sm:mx-6'
                 }`}
               >
-                <span>{toast.text}</span>
-                <button type="button" onClick={() => setToast(null)}>
-                  <X className="h-4 w-4" />
-                </button>
+                <div
+                  className={`flex items-center justify-between gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold ${
+                    toast.tone === 'error'
+                      ? 'bg-[#FEE2E2] text-[#991B1B]'
+                      : 'bg-[#E3F9E5] text-[#1E6B38]'
+                  }`}
+                >
+                  <span>{toast.text}</span>
+                  <button type="button" onClick={() => setToast(null)}>
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             )}
 
             {/* Main Content */}
-            <div className="flex-1 overflow-y-auto p-4 pb-safe sm:p-6">
+            <div
+              className={
+                isPage
+                  ? 'mx-auto w-full max-w-5xl flex-1 px-4 py-4 sm:px-6 sm:py-6'
+                  : 'flex-1 overflow-y-auto p-4 pb-safe sm:p-6'
+              }
+              style={
+                isPage
+                  ? {
+                      paddingBottom:
+                        'max(28px, var(--hhc-bottom-inset, env(safe-area-inset-bottom, 0px)))',
+                    }
+                  : undefined
+              }
+            >
+              {/* ============ TAB: КАТАЛОГ УРОКОВ (ТОЛЬКО ПРОСМОТР ДЛЯ КУРАТОРА) ============ */}
+              {tab === 'lessons' && staffRole === 'curator' && (
+                <div className="space-y-4">
+                  <div>
+                    <h3 className="text-base font-extrabold text-[#111111]">
+                      Каталог уроков (просмотр)
+                    </h3>
+                    <p className="text-xs text-[#6F686C]">
+                      Опубликованные уроки клуба, чтобы удобно ориентироваться при разборе видео учениц.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 rounded-2xl border border-[#E5DEE2] bg-white p-3">
+                    <div className="relative min-w-[200px] flex-1">
+                      <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6F686C]" />
+                      <input
+                        type="text"
+                        value={lessonSearch}
+                        onChange={(e) => setLessonSearch(e.target.value)}
+                        placeholder="Поиск по названию или описанию..."
+                        className="min-h-[40px] w-full rounded-xl border border-[#E5DEE2] bg-[#FAF8F6] pl-10 pr-3 text-xs focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <select
+                      value={lessonSkillFilter}
+                      onChange={(e) => setLessonSkillFilter(e.target.value)}
+                      className="min-h-[40px] rounded-xl border border-[#E5DEE2] bg-[#FAF8F6] px-3 text-xs font-semibold text-[#111111]"
+                    >
+                      <option value="all">Все навыки</option>
+                      {SKILLS.map((sk) => (
+                        <option key={sk.id} value={sk.id}>
+                          {sk.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {overviewLoading ? (
+                    <p className="rounded-2xl bg-white p-6 text-center text-xs text-[#6F686C]">
+                      Загружаем каталог уроков...
+                    </p>
+                  ) : (() => {
+                    const curatorLessons = filteredLessons.filter(
+                      (l) => l.publishStatus === 'published'
+                    );
+                    if (curatorLessons.length === 0) {
+                      return (
+                        <p className="rounded-2xl bg-white p-6 text-center text-xs text-[#6F686C]">
+                          Опубликованных уроков по выбранным фильтрам пока нет.
+                        </p>
+                      );
+                    }
+                    return (
+                      <div className="space-y-3">
+                        {curatorLessons.map((lesson) => {
+                          const embed = resolvePreviewEmbedUrl(
+                            lesson.kinescopeVideoId,
+                            lesson.kinescopeEmbedUrl
+                          );
+                          const isPreviewOpen = previewLessonId === lesson.id;
+                          const skillName =
+                            SKILL_MAP[lesson.skillId as SkillId]?.shortName || lesson.skillId;
+                          return (
+                            <div
+                              key={lesson.id}
+                              className="space-y-3 rounded-[20px] border border-[#E5DEE2] bg-white p-4"
+                            >
+                              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                                <div className="min-w-0 flex-1 space-y-1.5">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="inline-flex rounded-full bg-[#F3EFF1] px-2.5 py-0.5 text-[10.5px] font-bold text-[#3E393C]">
+                                      {skillName} · {LEVEL_LABELS[lesson.internalLevel] || lesson.internalLevel}
+                                    </span>
+                                    <span className="inline-flex rounded-full bg-[#FCD6E7]/55 px-2.5 py-0.5 text-[10.5px] font-bold text-[#B8135C]">
+                                      {lesson.accessType === 'bonus' ? 'Бонус' : 'Маршрут'}
+                                    </span>
+                                    <span className="text-[11px] font-semibold text-[#6F686C]">
+                                      {lesson.durationMinutes} мин
+                                    </span>
+                                  </div>
+                                  <h4 className="text-sm font-extrabold text-[#111111]">
+                                    {lesson.title}
+                                  </h4>
+                                  {lesson.description && (
+                                    <p className="text-xs leading-relaxed text-[#6F686C]">
+                                      {lesson.description}
+                                    </p>
+                                  )}
+                                </div>
+
+                                {embed && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setPreviewLessonId(isPreviewOpen ? null : lesson.id)
+                                    }
+                                    className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#111111] px-4 text-xs font-bold text-white transition-colors hover:bg-[#E91E78]"
+                                  >
+                                    <Video className="h-3.5 w-3.5" />
+                                    <span>{isPreviewOpen ? 'Скрыть видео' : 'Посмотреть видео'}</span>
+                                  </button>
+                                )}
+                              </div>
+
+                              {isPreviewOpen && embed && (
+                                <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black">
+                                  <iframe
+                                    src={embed}
+                                    title={lesson.title}
+                                    allow="autoplay; fullscreen; picture-in-picture"
+                                    allowFullScreen
+                                    className="h-full w-full"
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
               {/* ============ TAB: УРОКИ И ВИДЕО (LIST + FULL EDITOR) ============ */}
               {tab === 'lessons' && isAdminOrOwner && (
                 editorLesson ? (
