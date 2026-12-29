@@ -5,6 +5,7 @@ export interface ServerSubscriptionState {
   verified: boolean;
   staffRole?: StaffRole;
   studentTestAccessEnabled?: boolean;
+  manualAccessGranted?: boolean;
   subscriptionStatus: SubscriptionStatus;
   paidPeriodStartIso?: string | null;
   paidUntilIso: string | null;

@@ -383,6 +383,10 @@ function applyServerSubscriptionToUser(
       typeof sub.studentTestAccessEnabled === 'boolean'
         ? sub.studentTestAccessEnabled
         : user.studentTestAccessEnabled,
+    manualAccessGranted:
+      typeof sub.manualAccessGranted === 'boolean'
+        ? sub.manualAccessGranted
+        : user.manualAccessGranted,
   };
 }
 

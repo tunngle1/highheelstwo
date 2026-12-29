@@ -635,6 +635,7 @@ export function applyManualAccessOverride(store, { telegramId, mode, untilIso = 
   const nextStore = {
     records: Array.isArray(store?.records) ? [...store.records] : [],
     unmatchedPayments: Array.isArray(store?.unmatchedPayments) ? [...store.unmatchedPayments] : [],
+    webhookLogs: Array.isArray(store?.webhookLogs) ? [...store.webhookLogs] : [],
   };
 
   const existingIndex = nextStore.records.findIndex(

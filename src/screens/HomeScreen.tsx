@@ -42,7 +42,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   };
 
   const isFullAccess = Boolean(
-    (user.staffRole && user.staffRole !== 'member') || user.studentTestAccessEnabled
+    (user.staffRole && user.staffRole !== 'member') ||
+      user.studentTestAccessEnabled ||
+      user.manualAccessGranted
   );
   const hasRoute = Boolean(onboarding && route);
   const isPreLaunch = isFullAccess ? false : Boolean(user.isPreLaunch);

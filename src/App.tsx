@@ -165,7 +165,10 @@ export default function App() {
 
   const staffRole = state.user.staffRole ?? 'member';
   const isStaffUser = staffRole !== 'member';
-  const isFullTestAccess = isStaffUser || Boolean(state.user.studentTestAccessEnabled);
+  const isFullTestAccess =
+    isStaffUser ||
+    Boolean(state.user.studentTestAccessEnabled) ||
+    Boolean(state.user.manualAccessGranted);
   const staffRoleLabel =
     staffRole === 'tech'
       ? 'Тех. кабинет'

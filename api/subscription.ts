@@ -68,13 +68,18 @@ function buildSubscriptionResponse(params: {
       : 'https://kkulakovaa.online/user/my/profile';
 
   const effectiveStatus = record ? resolveEffectiveStatus(record) : 'none';
+  const hasActiveManualGrant = Boolean(
+    record?.manualAccessOverride?.mode === 'grant' && effectiveStatus === 'active'
+  );
   const exposedStatus = isStaff
     ? 'active'
     : !enforced && effectiveStatus === 'none'
       ? 'active'
       : effectiveStatus;
 
-  const accessUntilIso = record?.accessUntilIso ?? record?.paidUntilIso ?? (enforced ? null : cohort.accessUntilIso);
+  const accessUntilIso = hasActiveManualGrant && record?.manualAccessOverride?.untilIso
+    ? record.manualAccessOverride.untilIso
+    : record?.accessUntilIso ?? record?.paidUntilIso ?? (enforced ? null : cohort.accessUntilIso);
   const paidUntilIso = record?.paidUntilIso ?? (enforced ? null : cohort.paidPeriodEndIso);
   const paidPeriodStartIso = record?.paidPeriodStartIso ?? cohort.paidPeriodStartIso;
   const nextBillingIso = record?.nextBillingIso ?? (enforced ? null : cohort.nextBillingIso);
@@ -91,13 +96,14 @@ function buildSubscriptionResponse(params: {
           ? '1 марта 2027'
           : 'Доступ ограничен';
 
-  const bypassLocks = isStaff || studentTestAccessEnabled;
+  const bypassLocks = isStaff || studentTestAccessEnabled || hasActiveManualGrant;
 
   return {
     enforced,
     verified,
     staffRole,
     studentTestAccessEnabled,
+    manualAccessGranted: hasActiveManualGrant,
     subscriptionStatus: exposedStatus,
     paidPeriodStartIso,
     paidUntilIso,

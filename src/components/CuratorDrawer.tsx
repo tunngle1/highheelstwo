@@ -295,6 +295,10 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   const [memberManualDates, setMemberManualDates] = useState<Record<string, string>>({});
   const [memberChatEdits, setMemberChatEdits] = useState<Record<string, string>>({});
   const [memberClubChannelEdits, setMemberClubChannelEdits] = useState<Record<string, string>>({});
+  const [quickGrantTgId, setQuickGrantTgId] = useState('');
+  const [quickGrantName, setQuickGrantName] = useState('');
+  const [quickGrantUntil, setQuickGrantUntil] = useState('2027-03-01');
+  const [quickGrantSaving, setQuickGrantSaving] = useState(false);
 
   // Кураторы и чаты
   const [newCuratorName, setNewCuratorName] = useState('');
@@ -1481,6 +1485,72 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                       >
                         {unmatchedCount}
                       </p>
+                    </div>
+                  </div>
+
+                  <div className="rounded-[22px] border border-[#E5DEE2] bg-white p-4 space-y-3">
+                    <div>
+                      <h3 className="text-sm font-extrabold text-[#111111]">
+                        Выдать доступ вручную по Telegram ID
+                      </h3>
+                      <p className="mt-0.5 text-[11.5px] text-[#6F686C]">
+                        Сразу открывает приложение, уроки и Точку Б без оплаты и ожидания 4 / 11 января.
+                      </p>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-[1.2fr_1fr_1fr_auto]">
+                      <input
+                        type="text"
+                        value={quickGrantTgId}
+                        onChange={(e) => setQuickGrantTgId(e.target.value)}
+                        placeholder="Telegram ID (напр. 123456789)"
+                        className="min-h-[40px] rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3 text-xs focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={quickGrantName}
+                        onChange={(e) => setQuickGrantName(e.target.value)}
+                        placeholder="Имя (необязательно)"
+                        className="min-h-[40px] rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3 text-xs focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                      />
+                      <input
+                        type="date"
+                        value={quickGrantUntil}
+                        onChange={(e) => setQuickGrantUntil(e.target.value)}
+                        className="min-h-[40px] rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3 text-xs focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={quickGrantSaving}
+                        onClick={async () => {
+                          if (!staffRole || !quickGrantTgId.trim()) {
+                            showToast('Введите Telegram ID.', 'error');
+                            return;
+                          }
+                          setQuickGrantSaving(true);
+                          const res = await grantOrRevokeManualAccessApi(
+                            authedCode,
+                            {
+                              memberTelegramId: quickGrantTgId.trim(),
+                              name: quickGrantName.trim() || undefined,
+                              mode: 'grant',
+                              untilIso: `${quickGrantUntil}T23:59:59+03:00`,
+                            },
+                            user.telegramId
+                          );
+                          setQuickGrantSaving(false);
+                          if (res.ok) {
+                            setQuickGrantTgId('');
+                            setQuickGrantName('');
+                            await loadStaffData(authedCode, staffRole, memberSearch);
+                            showToast(`Полный доступ выдан до ${quickGrantUntil}.`);
+                          } else {
+                            showToast(res.error || 'Не удалось выдать доступ.', 'error');
+                          }
+                        }}
+                        className="min-h-[40px] rounded-full bg-[#1E6B38] px-4 text-xs font-extrabold text-white transition-colors hover:bg-[#16522a] disabled:opacity-50"
+                      >
+                        {quickGrantSaving ? 'Сохраняем...' : 'Выдать доступ'}
+                      </button>
                     </div>
                   </div>
 

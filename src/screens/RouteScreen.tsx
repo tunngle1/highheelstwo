@@ -58,7 +58,9 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   const { route, onboarding, submissions, watchedLessonIds, confirmedScores, user } = state;
   const findLesson = (id: string) => resolveCatalogLesson(id, catalogLessons);
   const isFullAccess = Boolean(
-    (user?.staffRole && user.staffRole !== 'member') || user?.studentTestAccessEnabled
+    (user?.staffRole && user.staffRole !== 'member') ||
+      user?.studentTestAccessEnabled ||
+      user?.manualAccessGranted
   );
   const isPreLaunch = isFullAccess ? false : Boolean(user?.isPreLaunch);
   const lessonsStartLabel = user?.lessonsStartLabel || user?.cohortStartLabel || '11 января';

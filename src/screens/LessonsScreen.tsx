@@ -35,7 +35,8 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
   const currentWeek = Math.min(4, Math.max(1, state.route?.currentWeek ?? 1));
   const isFullAccess = Boolean(
     (state.user?.staffRole && state.user.staffRole !== 'member') ||
-      state.user?.studentTestAccessEnabled
+      state.user?.studentTestAccessEnabled ||
+      state.user?.manualAccessGranted
   );
   const isPreLaunch = isFullAccess ? false : Boolean(state.user?.isPreLaunch);
   const isRouteConfirmed = Boolean(

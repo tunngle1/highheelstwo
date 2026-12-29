@@ -350,6 +350,15 @@ export default async function handler(req: VercelReq, res: VercelRes) {
           note,
         });
         await saveSubscriptionStore(nextSubStore, record);
+        if (mode === 'grant') {
+          const memberName =
+            typeof body.name === 'string' && body.name.trim() ? body.name.trim() : undefined;
+          const synced = upsertMemberProfile(adminStore, {
+            telegramId: record.telegramId || tgId,
+            ...(memberName ? { name: memberName } : {}),
+          });
+          await saveAdminStore(synced.store);
+        }
         res.status(200).json({
           ok: true,
           record,

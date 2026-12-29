@@ -8,6 +8,7 @@ import {
 } from '../api/_getcourseApi.mjs';
 import {
   applyGetCourseEvent,
+  applyManualAccessOverride,
   buildGetCourseCheckoutUrl,
   claimRecordForTelegram,
   computeCohortAccess,
@@ -442,6 +443,37 @@ test('Auto-renew accepts string query values and toggles disabled/enabled on sam
   );
   assert.equal(off2.duplicate, false);
   assert.equal(off2.record.autoRenewStatus, 'disabled');
+});
+
+test('Manual access grant activates user immediately and preserves webhookLogs', () => {
+  const store = {
+    records: [],
+    unmatchedPayments: [],
+    webhookLogs: [
+      {
+        id: 'whl_keep_1',
+        receivedAtIso: '2026-12-29T10:00:00.000Z',
+        method: 'GET',
+        statusCode: 200,
+        ok: true,
+        event: 'subscribed',
+      },
+    ],
+  };
+  const granted = applyManualAccessOverride(
+    store,
+    {
+      telegramId: '555666',
+      mode: 'grant',
+      untilIso: '2027-03-01T23:59:59+03:00',
+      actorId: 'tech_staff',
+    },
+    new Date('2026-12-29T10:30:00+03:00')
+  );
+  assert.equal(granted.record.manualAccessOverride?.mode, 'grant');
+  assert.equal(resolveEffectiveStatus(granted.record, new Date('2026-12-29T10:30:00+03:00')), 'active');
+  assert.equal(granted.store.webhookLogs?.length, 1);
+  assert.equal(granted.store.webhookLogs?.[0].id, 'whl_keep_1');
 });
 
 console.log('ALL GETCOURSE SUBSCRIPTION & TELEGRAM AUTH TESTS PASSED');

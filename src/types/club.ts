@@ -461,6 +461,7 @@ export interface TelegramUserProfile {
   subscriptionEnforced?: boolean;
   staffRole?: StaffRole;
   studentTestAccessEnabled?: boolean;
+  manualAccessGranted?: boolean;
   assignedCuratorId?: string;
   assignedCuratorName?: string;
   curatorName: string;

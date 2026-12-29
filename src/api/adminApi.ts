@@ -198,7 +198,13 @@ export async function syncMemberProfileApi(payload: {
 
 export async function grantOrRevokeManualAccessApi(
   passcode: string,
-  params: { memberTelegramId: string; mode: 'grant' | 'revoke'; untilIso?: string; note?: string },
+  params: {
+    memberTelegramId: string;
+    name?: string;
+    mode: 'grant' | 'revoke';
+    untilIso?: string;
+    note?: string;
+  },
   staffId?: string
 ): Promise<{ ok: boolean; error?: string }> {
   try {
