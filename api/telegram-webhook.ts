@@ -1,4 +1,15 @@
+import { loadAdminStore } from './_adminStore.mjs';
 import { dispatchNotification } from './_notifications.mjs';
+import {
+  claimRecordForTelegram,
+  findSubscriptionByTelegramId,
+  formatRuDateLabel,
+  loadSubscriptionStore,
+  normalizeTelegramId,
+  registerPendingCheckout,
+  resolveEffectiveStatus,
+  saveSubscriptionStore,
+} from './_subscriptionStore.mjs';
 
 interface VercelReq {
   method?: string;
@@ -58,12 +69,84 @@ export default async function handler(req: VercelReq, res: VercelRes) {
 
     if (chatId && chatType === 'private' && /^(?:\/start(?:\s|$|@)|старт$)/i.test(text)) {
       const firstName = String(msg?.from?.first_name || '').trim();
+      const startPayload =
+        text.match(/^\/start(?:@\S+)?(?:\s+(\S+))?/i)?.[1]?.trim() || '';
+      const tgId = normalizeTelegramId(String(chatId)) || `tg_${chatId}`;
+      const baseMiniAppUrl = (
+        process.env.CLUB_MINIAPP_URL?.trim() || 'https://t.me/high_heels_club_app/club'
+      ).replace(/\?.*$/, '');
+      const deepMiniAppUrl =
+        startPayload && startPayload.startsWith('gc_')
+          ? `${baseMiniAppUrl}?startapp=${encodeURIComponent(startPayload)}`
+          : baseMiniAppUrl;
+      const msgKey = msg?.message_id ?? update.update_id ?? Date.now();
+
+      if (startPayload.startsWith('gc_')) {
+        const subStore = await loadSubscriptionStore();
+        const adminStore = await loadAdminStore().catch(() => null);
+        const claimed = claimRecordForTelegram(subStore, {
+          telegramId: tgId,
+          claimCode: startPayload,
+        });
+
+        if (claimed.claimed && claimed.record) {
+          await saveSubscriptionStore(claimed.store, claimed.record);
+          if (resolveEffectiveStatus(claimed.record) === 'active') {
+            await dispatchNotification({
+              eventKey: `payment:${claimed.record.lastEvent || 'subscribed'}:${claimed.record.orderId || claimed.record.id}`,
+              eventType: 'payment_confirmed',
+              telegramId: tgId,
+              context: {
+                memberName: firstName || undefined,
+                accessUntilLabel: formatRuDateLabel(
+                  claimed.record.accessUntilIso ?? claimed.record.paidUntilIso
+                ),
+                clubChannelUrl: adminStore?.chatSettings?.clubChannelLink,
+                miniAppUrl: deepMiniAppUrl,
+              },
+            }).catch(() => undefined);
+            res.status(200).json({ ok: true });
+            return;
+          }
+        } else {
+          const existing = findSubscriptionByTelegramId(subStore, tgId);
+          if (existing && resolveEffectiveStatus(existing) === 'active') {
+            await dispatchNotification({
+              eventKey: `start_paid:${tgId}:${msgKey}`,
+              eventType: 'payment_confirmed',
+              telegramId: tgId,
+              context: {
+                memberName: firstName || undefined,
+                accessUntilLabel: formatRuDateLabel(
+                  existing.accessUntilIso ?? existing.paidUntilIso
+                ),
+                clubChannelUrl: adminStore?.chatSettings?.clubChannelLink,
+                miniAppUrl: deepMiniAppUrl,
+              },
+            }).catch(() => undefined);
+            res.status(200).json({ ok: true });
+            return;
+          }
+
+          const rawGcUid = startPayload.slice(3).trim();
+          if (rawGcUid && !rawGcUid.includes('{') && !rawGcUid.includes('}')) {
+            const pending = registerPendingCheckout(subStore, {
+              telegramId: tgId,
+              gcUserId: rawGcUid,
+              name: firstName,
+            });
+            await saveSubscriptionStore(pending.store, pending.record).catch(() => undefined);
+          }
+        }
+      }
+
       await dispatchNotification({
-        eventKey: `welcome:${chatId}:${msg?.message_id ?? update.update_id ?? Date.now()}`,
+        eventKey: `welcome:${chatId}:${msgKey}`,
         eventType: 'welcome',
         telegramId: String(chatId),
         context: {
           memberName: firstName || undefined,
+          miniAppUrl: deepMiniAppUrl,
         },
       }).catch(() => undefined);
     }

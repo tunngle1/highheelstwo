@@ -476,4 +476,19 @@ test('Manual access grant activates user immediately and preserves webhookLogs',
   assert.equal(granted.store.webhookLogs?.[0].id, 'whl_keep_1');
 });
 
+test('Bot /start gc_{uid} pre-links telegramId before GetCourse webhook arrives', () => {
+  const pending = registerPendingCheckout(createEmptyStore(), {
+    telegramId: 'tg_777',
+    gcUserId: '888999',
+    name: 'Катя',
+  });
+  const afterWebhook = applyGetCourseEvent(pending.store, {
+    event: 'subscribed',
+    gc_user_id: '888999',
+    order_id: 'ORD-777',
+  });
+  assert.equal(afterWebhook.record.telegramId, 'tg_777');
+  assert.equal(afterWebhook.record.status, 'active');
+});
+
 console.log('ALL GETCOURSE SUBSCRIPTION & TELEGRAM AUTH TESTS PASSED');
