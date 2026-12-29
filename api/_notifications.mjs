@@ -9,7 +9,7 @@ export function createEmptyNotificationStore() {
   return { events: [] };
 }
 
-const DEFAULT_MINIAPP_URL = 'https://t.me/Hight_heels_club_app/club';
+const DEFAULT_MINIAPP_URL = 'https://t.me/high_heels_club_app/club';
 const DEFAULT_SUPPORT_URL = 'https://t.me/kkulakova_bot';
 const DEFAULT_CLUB_CHANNEL_URL = 'https://t.me/highheelsclub_cohort1';
 const DEFAULT_MANAGE_SUB_URL = 'https://kkulakovaa.online/user/my/profile';
