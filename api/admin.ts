@@ -21,7 +21,11 @@ import {
 import type { AdminLessonEntry, AdminStoreData, StaffRole } from './_adminStore.d.ts';
 import type { SubscriptionStoreData } from './_subscriptionStore.d.ts';
 import { loadMetricsStore } from './_metricsStore.mjs';
-import { dispatchNotification, listNotificationLog } from './_notifications.mjs';
+import {
+  dispatchNotification,
+  listNotificationLog,
+  runScheduledNotifications,
+} from './_notifications.mjs';
 import { hasPostgresConfig } from './_pgStore.mjs';
 import { loadSubmissionsStore, saveSubmissionsStore, updateSubmissionRecord } from './_submissionsStore.mjs';
 import {
@@ -496,6 +500,54 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         });
         await saveAdminStore(resApp.store);
         res.status(200).json({ ok: true, appSettings: resApp.appSettings });
+        return;
+      }
+
+      if (action === 'setup_telegram_webhook') {
+        assertRole(actor, ['owner', 'tech']);
+        const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim() || '';
+        if (!botToken) {
+          res.status(503).json({ ok: false, error: 'TELEGRAM_BOT_TOKEN не задан на сервере.' });
+          return;
+        }
+        const origin = String(body.origin || '').trim().replace(/\/$/, '');
+        if (!origin.startsWith('https://')) {
+          res.status(400).json({ ok: false, error: 'Нужен https:// адрес сервера для вебхука.' });
+          return;
+        }
+        const webhookUrl = `${origin}/api/telegram-webhook`;
+        const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim() || '';
+        const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/setWebhook`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            url: webhookUrl,
+            allowed_updates: ['message'],
+            ...(webhookSecret ? { secret_token: webhookSecret } : {}),
+          }),
+        });
+        const tgData = (await tgRes.json().catch(() => ({}))) as { ok?: boolean; description?: string };
+        if (!tgRes.ok || !tgData.ok) {
+          res.status(502).json({
+            ok: false,
+            error: tgData.description || 'Telegram отклонил установку вебхука.',
+          });
+          return;
+        }
+        res.status(200).json({ ok: true, webhookUrl });
+        return;
+      }
+
+      if (action === 'run_scheduled_notifications') {
+        assertRole(actor, ['owner', 'tech']);
+        const subStore: SubscriptionStoreData = await loadSubscriptionStore();
+        const summary = await runScheduledNotifications({
+          subscriptions: subStore.records,
+          members: adminStore.members,
+          resolveEffectiveStatus: (r, now) =>
+            resolveEffectiveStatus(r as Parameters<typeof resolveEffectiveStatus>[0], now),
+        });
+        res.status(200).json({ ok: true, summary });
         return;
       }
 

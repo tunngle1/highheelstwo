@@ -1,6 +1,8 @@
 export type NotificationEventType =
+  | 'welcome'
   | 'payment_confirmed'
   | 'renewal_confirmed'
+  | 'autorenew_disabled'
   | 'early_access_opened'
   | 'point_a_uploaded_member'
   | 'point_a_uploaded_curator'
@@ -9,6 +11,7 @@ export type NotificationEventType =
   | 'lesson_reviewed'
   | 'route_confirmed'
   | 'learning_opened'
+  | 'point_b_due'
   | 'point_b_published'
   | 'upcoming_autocharge'
   | 'access_expiring_soon'
@@ -40,6 +43,10 @@ export interface NotificationContext {
   videoLink?: string;
   reason?: string;
   decision?: 'approved' | 'revision_needed' | 'more_video_needed';
+  miniAppUrl?: string;
+  supportUrl?: string;
+  clubChannelUrl?: string;
+  manageSubscriptionUrl?: string;
   now?: Date;
 }
 
@@ -57,6 +64,10 @@ export function buildNotificationText(
   eventType: NotificationEventType,
   context?: NotificationContext
 ): string;
+export function buildNotificationButtons(
+  eventType: NotificationEventType,
+  context?: NotificationContext
+): Array<Array<{ text: string; url: string }>>;
 export function recordNotificationEvent(
   store: NotificationStoreData,
   params: DispatchNotificationParams,
@@ -78,3 +89,14 @@ export function dispatchNotification(params: DispatchNotificationParams): Promis
   entry: NotificationLogEntry;
 }>;
 export function listNotificationLog(): Promise<NotificationLogEntry[]>;
+export function runScheduledNotifications(params: {
+  subscriptions: Array<unknown>;
+  members: Array<unknown>;
+  resolveEffectiveStatus: (record: unknown, now?: Date) => string;
+  now?: Date;
+}): Promise<{
+  pointBDueSent: number;
+  upcomingAutochargeSent: number;
+  accessEndedSent: number;
+  skippedDuplicates: number;
+}>;

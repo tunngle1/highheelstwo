@@ -156,6 +156,16 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         });
         await saveAdminStore(upserted.store);
 
+        // Сообщение #3 участнице (дедуплицируется на день, чтобы при загрузке 2 видео Точки А ушло 1 раз)
+        if (submission.type === 'diagnostic') {
+          const dayKey = new Date().toISOString().slice(0, 10);
+          void dispatchNotification({
+            eventKey: `point_a_uploaded:${submission.memberTelegramId}:${dayKey}`,
+            eventType: 'point_a_uploaded_member',
+            telegramId: submission.memberTelegramId,
+          }).catch(() => undefined);
+        }
+
         const assignedCuratorId = upserted.member?.assignedCuratorId;
         const assignedCurator = assignedCuratorId
           ? upserted.store.curators.find((c) => c.id === assignedCuratorId)

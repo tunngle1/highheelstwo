@@ -1,6 +1,7 @@
 import { loadAdminStore, resolveStaffActor } from './_adminStore.mjs';
 import type { StaffRole } from './_adminStore.d.ts';
 import { isGetCourseApiConfigured } from './_getcourseApi.mjs';
+import { dispatchNotification } from './_notifications.mjs';
 import {
   buildGetCourseCheckoutUrl,
   claimRecordForTelegram,
@@ -242,6 +243,19 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         }
 
         await saveSubscriptionStore(claimed.store, claimed.record);
+        if (resolveEffectiveStatus(claimed.record) === 'active') {
+          void dispatchNotification({
+            eventKey: `payment:${claimed.record.lastEvent || 'subscribed'}:${claimed.record.orderId || claimed.record.id}`,
+            eventType: 'payment_confirmed',
+            telegramId,
+            context: {
+              accessUntilLabel: formatRuDateLabel(
+                claimed.record.accessUntilIso ?? claimed.record.paidUntilIso
+              ),
+              clubChannelUrl: adminStore?.chatSettings?.clubChannelLink,
+            },
+          }).catch(() => undefined);
+        }
         res.status(200).json(
           buildSubscriptionResponse({
             record: claimed.record,

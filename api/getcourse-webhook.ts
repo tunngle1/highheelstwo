@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { loadAdminStore } from './_adminStore.mjs';
 import { loadMetricsStore, saveMetricsStore } from './_metricsStore.mjs';
 import { dispatchNotification } from './_notifications.mjs';
 import {
@@ -157,13 +158,16 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       const eventKey =
         readSingle(payload.event_id ?? payload.eventId) ||
         `${record.lastEvent}:${record.orderId || record.id}:${record.updatedAtIso.slice(0, 10)}`;
+      const accessUntilLabel = formatRuDateLabel(record.accessUntilIso ?? record.paidUntilIso);
       if (record.lastEvent === 'subscribed') {
+        const adminStore = await loadAdminStore().catch(() => null);
         await dispatchNotification({
-          eventKey: `payment:${eventKey}`,
+          eventKey: `payment:${record.lastEvent}:${record.orderId || record.id}`,
           eventType: 'payment_confirmed',
           telegramId: record.telegramId,
           context: {
-            accessUntilLabel: formatRuDateLabel(record.accessUntilIso ?? record.paidUntilIso),
+            accessUntilLabel,
+            clubChannelUrl: adminStore?.chatSettings?.clubChannelLink,
           },
         }).catch(() => undefined);
       } else if (record.lastEvent === 'renewed') {
@@ -172,8 +176,23 @@ export default async function handler(req: VercelReq, res: VercelRes) {
           eventType: 'renewal_confirmed',
           telegramId: record.telegramId,
           context: {
-            accessUntilLabel: formatRuDateLabel(record.accessUntilIso ?? record.paidUntilIso),
+            accessUntilLabel,
           },
+        }).catch(() => undefined);
+      } else if (record.lastEvent === 'autorenew_disabled') {
+        await dispatchNotification({
+          eventKey: `autorenew_disabled:${record.telegramId}:${record.updatedAtIso.slice(0, 10)}`,
+          eventType: 'autorenew_disabled',
+          telegramId: record.telegramId,
+          context: {
+            accessUntilLabel,
+          },
+        }).catch(() => undefined);
+      } else if (record.lastEvent === 'expired') {
+        await dispatchNotification({
+          eventKey: `access_ended:${record.telegramId}:${String(record.accessUntilIso || record.paidUntilIso || record.updatedAtIso).slice(0, 10)}`,
+          eventType: 'access_ended',
+          telegramId: record.telegramId,
         }).catch(() => undefined);
       } else if (record.lastEvent === 'payment_failed') {
         await dispatchNotification({

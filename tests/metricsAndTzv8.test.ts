@@ -27,6 +27,7 @@ import {
   mergeWatchedIntervals,
 } from '../api/_metricsStore.mjs';
 import {
+  buildNotificationButtons,
   buildNotificationText,
   createEmptyNotificationStore,
   recordNotificationEvent,
@@ -595,13 +596,45 @@ test('Tech role, curator<->staff auto-sync, normalized tg_id matching, appSettin
   assert.equal(visible.length, 1);
   assert.equal(visible[0].name, 'Марина');
 
-  // Новые шаблоны уведомлений бота
+  // Новые шаблоны уведомлений бота (1–9)
+  const welcomeText = buildNotificationText('welcome', { memberName: 'Алина' });
+  assert.match(welcomeText, /Приветик, Алина!/);
+  assert.match(welcomeText, /2 990 ₽/);
+  const welcomeBtns = buildNotificationButtons('welcome');
+  assert.equal(welcomeBtns[0][0].text, 'Заглянуть в клуб! 👠');
+  assert.equal(welcomeBtns[1][0].text, 'Техподдержка 💬');
+
+  const payText = buildNotificationText('payment_confirmed');
+  assert.match(payText, /Ура, ты в HIGH HEELS CLUB!/);
+  const payBtns = buildNotificationButtons('payment_confirmed', {
+    clubChannelUrl: 'https://t.me/my_club_channel',
+  });
+  assert.equal(payBtns[0][0].text, 'Открыть клуб 💋');
+  assert.equal(payBtns[1][0].url, 'https://t.me/my_club_channel');
+
+  assert.match(buildNotificationText('point_a_uploaded_member'), /Первый этап пройден!/);
+  assert.match(buildNotificationText('route_confirmed'), /Ну что, начинаем тренить\?/);
+  assert.equal(buildNotificationButtons('route_confirmed')[0][0].text, 'Начать тренить ❤️‍🔥');
+
   const reuploadText = buildNotificationText('video_reupload_requested', {
     videoLabel: 'Точки А',
     reason: 'Сними ближе к свету',
   });
-  assert.match(reuploadText, /повторно/);
+  assert.match(reuploadText, /перезаписать видео точки А/);
   assert.match(reuploadText, /Сними ближе к свету/);
+  assert.equal(buildNotificationButtons('video_reupload_requested')[0][0].text, 'Загрузить новое видео 🎥');
+
+  assert.match(buildNotificationText('point_b_due'), /как изменился твой танец/);
+  assert.equal(buildNotificationButtons('point_b_due')[0][0].text, 'Показать, как я выросла ⭐️');
+
+  assert.match(buildNotificationText('upcoming_autocharge'), /Через 3 дня/);
+  assert.match(
+    buildNotificationText('autorenew_disabled', { accessUntilLabel: '1 марта 2027' }),
+    /до 1 марта 2027 включительно/
+  );
+  assert.match(buildNotificationText('renewal_confirmed'), /Ещё месяц танцуем вместе!/);
+  assert.match(buildNotificationText('access_ended'), /Срок действия твоей подписки/);
+  assert.equal(buildNotificationButtons('access_ended')[0][0].text, 'Вернуться в клуб 🩷');
 
   const reviewedText = buildNotificationText('lesson_reviewed', {
     decision: 'approved',

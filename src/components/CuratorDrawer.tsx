@@ -39,7 +39,9 @@ import {
   fetchAdminOverviewApi,
   grantOrRevokeManualAccessApi,
   publishDiagnosticApi,
+  runScheduledNotificationsApi,
   setStaffRoleApi,
+  setupTelegramWebhookApi,
   staffLoginApi,
   updateAppSettingsApi,
   updateChatSettingsApi,
@@ -3343,6 +3345,60 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                         }`}
                       >
                         {overview?.appSettings?.studentTestAccessEnabled ? 'ВКЛ · выключить' : 'ВЫКЛ · включить'}
+                      </button>
+                    </div>
+                  </section>
+
+                  {/* 1.5. Telegram-бот уведомлений (/start и плановые напоминания) */}
+                  <section className="rounded-[22px] border border-[#E5DEE2] bg-white p-4 space-y-3">
+                    <div>
+                      <h3 className="text-sm font-extrabold text-[#111111]">
+                        Telegram-бот уведомлений (1–9)
+                      </h3>
+                      <p className="mt-0.5 text-[11.5px] text-[#6F686C]">
+                        Нажмите один раз «Подключить /start вебхук», чтобы бот отправлял приветствие
+                        при запуске. Напоминания (Точка Б, 3 дня до списания, окончание подписки)
+                        проверяются автоматически раз в час.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await setupTelegramWebhookApi(
+                            authedCode,
+                            window.location.origin,
+                            user.telegramId
+                          );
+                          if (res.ok) {
+                            showToast(`Вебхук /start подключён: ${res.webhookUrl}`);
+                          } else {
+                            showToast(res.error || 'Не удалось подключить вебхук.', 'error');
+                          }
+                        }}
+                        className="min-h-[40px] rounded-full bg-[#111111] px-4 text-xs font-bold text-white hover:bg-[#E91E78]"
+                      >
+                        Подключить /start вебхук бота
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await runScheduledNotificationsApi(
+                            authedCode,
+                            user.telegramId
+                          );
+                          if (res.ok && res.summary && staffRole) {
+                            await loadStaffData(authedCode, staffRole, memberSearch);
+                            showToast(
+                              `Готово: Точка Б (${res.summary.pointBDueSent}), 3 дня (${res.summary.upcomingAutochargeSent}), истекла (${res.summary.accessEndedSent})`
+                            );
+                          } else {
+                            showToast(res.error || 'Не удалось запустить проверку.', 'error');
+                          }
+                        }}
+                        className="min-h-[40px] rounded-full border border-[#E5DEE2] bg-[#FAF8F6] px-4 text-xs font-bold text-[#111111] hover:border-[#E91E78]"
+                      >
+                        Проверить плановые уведомления сейчас
                       </button>
                     </div>
                   </section>

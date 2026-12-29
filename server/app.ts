@@ -22,6 +22,7 @@ import metricsHandler from '../api/metrics.ts';
 import playbackHandler from '../api/playback.ts';
 import submissionsHandler from '../api/submissions.ts';
 import subscriptionHandler from '../api/subscription.ts';
+import telegramWebhookHandler from '../api/telegram-webhook.ts';
 import {
   checkPgConnection,
   hasPostgresConfig,
@@ -686,6 +687,7 @@ export function createApiApp(options?: { mountRootAlias?: boolean }): express.Ex
   api.all('/submissions', wrapAsyncHandler(submissionsHandler));
   api.all('/admin', wrapAsyncHandler(adminHandler));
   api.all('/metrics', wrapAsyncHandler(metricsHandler));
+  api.all('/telegram-webhook', wrapAsyncHandler(telegramWebhookHandler));
 
   api.use((_req, res) => {
     res.status(404).json({ ok: false, error: 'API endpoint not found.' });

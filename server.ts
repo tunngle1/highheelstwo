@@ -2,7 +2,10 @@ import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
+import { loadAdminStore } from './api/_adminStore.mjs';
+import { runScheduledNotifications } from './api/_notifications.mjs';
 import { closePgPool } from './api/_pgStore.mjs';
+import { loadSubscriptionStore, resolveEffectiveStatus } from './api/_subscriptionStore.mjs';
 import { createApiApp } from './server/app.ts';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -58,8 +61,30 @@ async function startServer() {
     );
   });
 
+  const runReminderSweep = async () => {
+    try {
+      const [subStore, adminStore] = await Promise.all([
+        loadSubscriptionStore(),
+        loadAdminStore(),
+      ]);
+      await runScheduledNotifications({
+        subscriptions: subStore.records,
+        members: adminStore.members,
+        resolveEffectiveStatus: (r, now) =>
+          resolveEffectiveStatus(r as Parameters<typeof resolveEffectiveStatus>[0], now),
+      });
+    } catch {
+      // Non-blocking background reminder check
+    }
+  };
+  const reminderTimer = setInterval(() => {
+    void runReminderSweep();
+  }, 60 * 60 * 1000);
+  reminderTimer.unref();
+
   const shutdown = (signal: string) => {
     console.log(`[HIGH HEELS CLUB] Получен ${signal}, завершаем работу...`);
+    clearInterval(reminderTimer);
     server.close(() => {
       void closePgPool().finally(() => {
         process.exit(0);

@@ -377,6 +377,63 @@ export async function updateAppSettingsApi(
   }
 }
 
+export async function setupTelegramWebhookApi(
+  passcode: string,
+  origin: string,
+  staffId?: string
+): Promise<{ ok: boolean; webhookUrl?: string; error?: string }> {
+  try {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: authHeaders(passcode, staffId),
+      body: JSON.stringify({ action: 'setup_telegram_webhook', origin }),
+    });
+    const data = (await res.json()) as { ok?: boolean; webhookUrl?: string; error?: string };
+    return res.ok && data.ok
+      ? { ok: true, webhookUrl: data.webhookUrl }
+      : { ok: false, error: data.error || 'Не удалось подключить вебхук.' };
+  } catch {
+    return { ok: false, error: 'Сервер недоступен.' };
+  }
+}
+
+export async function runScheduledNotificationsApi(
+  passcode: string,
+  staffId?: string
+): Promise<{
+  ok: boolean;
+  summary?: {
+    pointBDueSent: number;
+    upcomingAutochargeSent: number;
+    accessEndedSent: number;
+    skippedDuplicates: number;
+  };
+  error?: string;
+}> {
+  try {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: authHeaders(passcode, staffId),
+      body: JSON.stringify({ action: 'run_scheduled_notifications' }),
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      summary?: {
+        pointBDueSent: number;
+        upcomingAutochargeSent: number;
+        accessEndedSent: number;
+        skippedDuplicates: number;
+      };
+      error?: string;
+    };
+    return res.ok && data.ok
+      ? { ok: true, summary: data.summary }
+      : { ok: false, error: data.error || 'Не удалось проверить уведомления.' };
+  } catch {
+    return { ok: false, error: 'Сервер недоступен.' };
+  }
+}
+
 export async function fetchMemberChatLinksApi(telegramId: string): Promise<{
   ok: boolean;
   curatorName?: string;

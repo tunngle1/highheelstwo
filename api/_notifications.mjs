@@ -9,8 +9,13 @@ export function createEmptyNotificationStore() {
   return { events: [] };
 }
 
+const DEFAULT_MINIAPP_URL = 'https://t.me/Hight_heels_club_app/club';
+const DEFAULT_SUPPORT_URL = 'https://t.me/kkulakova_bot';
+const DEFAULT_CLUB_CHANNEL_URL = 'https://t.me/highheelsclub_cohort1';
+const DEFAULT_MANAGE_SUB_URL = 'https://kkulakovaa.online/user/my/profile';
+
 /**
- * Генерирует безопасный текст для 10 событий уведомлений Telegram-бота (§ 1.6 NOT-01–05 + биллинг).
+ * Генерирует официальный текст уведомлений Telegram-бота (сообщения 1–9 + служебные).
  * Формат «В своём ритме» (ONB-16) НЕ отключает эти уведомления.
  *
  * @param {import('./_notifications.d.ts').NotificationEventType} eventType
@@ -18,36 +23,107 @@ export function createEmptyNotificationStore() {
  * @returns {string}
  */
 export function buildNotificationText(eventType, context = {}) {
+  const cleanName = String(context.memberName || '').trim();
   const now = context.now ?? new Date();
   const learningStartDate = context.learningStartDate || process.env.CLUB_LESSONS_START_DATE || '2027-01-11';
   const learningStartMs = Date.parse(`${learningStartDate}T00:00:00+03:00`);
   const isBeforeLearningStart = Number.isFinite(learningStartMs) && now.getTime() < learningStartMs;
 
   switch (eventType) {
+    case 'welcome':
+      return [
+        cleanName ? `Приветик, ${cleanName}! 🩷` : 'Приветик! 🩷',
+        '',
+        'Давно хотела создать пространство, в котором мы сможем регулярно заниматься вместе, где бы мы ни находились.',
+        'И вот он — HIGH HEELS CLUB 👠',
+        '',
+        'Здесь у каждой хилщицы свой маршрут тренировок, который мы выстраиваем относительно её уровня, сильных и слабых сторон и, главное, того, к чему она сама хочет прийти в танце.',
+        '',
+        'Каждый месяц тебя ждут 6 уроков по твоему персональному маршруту, работа с куратором, оценка твоего прогресса и, конечно, общение внутри нашего High Heels-комьюнити!',
+        '',
+        'Стоимость участия 2 990 ₽ в месяц.',
+        'В приложении можешь подробнее познакомиться с клубом и присоединиться к нам 🫦',
+      ].join('\n');
     case 'payment_confirmed':
-      return `Оплата подтверждена! Доступ в High Heels Club открыт${context.accessUntilLabel ? ` до ${context.accessUntilLabel}` : ''}.`;
+      return [
+        'Ура, ты в HIGH HEELS CLUB! ❤️‍🔥',
+        '',
+        'В приложении тебя ждёт всё необходимое для развития в танце, а в закрытом канале клуба будем делиться новостями, анонсами и всей важной информацией.',
+      ].join('\n');
+    case 'point_a_uploaded_member':
+      return [
+        'Первый этап пройден! 🩷',
+        '',
+        'Анкетка заполнена, видео точки А загружено - теперь дело за куратором.',
+        'Как только куратор проверит твою диагностику и согласует персональный маршрут, мы пришлём тебе уведомление!',
+      ].join('\n');
+    case 'route_confirmed':
+      return [
+        'Ну что, начинаем тренить? 👠',
+        '',
+        'Куратор проверил твою диагностику, и твой персональный маршрут уже доступен в приложении!',
+        isBeforeLearningStart
+          ? 'Уроки первой недели откроются 11 января — заглядывай, знакомься с маршрутом и готовься к старту.'
+          : 'Заглядывай, знакомься с уроками и приступай к тренировкам.',
+      ].join('\n');
+    case 'video_reupload_requested': {
+      const customReason = String(context.reason || '').trim();
+      const showReason =
+        customReason &&
+        customReason !== 'Пожалуйста, запиши и загрузи видео повторно.';
+      return [
+        'Чтобы куратор мог точнее оценить твои танцевальные навыки и подобрать уроки под твой уровень, нужно перезаписать видео точки А.',
+        'Пожалуйста, ещё раз ознакомься с требованиями к видео в приложении и загрузи новую запись 🩷',
+        ...(showReason ? ['', `Комментарий куратора: ${customReason}`] : []),
+      ].join('\n');
+    }
+    case 'point_b_due':
+      return [
+        'Ну что, посмотрим, как изменился твой танец за этот месяц? 🥹',
+        '',
+        'Пришло время записать и загрузить видео точки Б, чтобы куратор мог оценить твой прогресс и дать обратную связь.',
+      ].join('\n');
+    case 'upcoming_autocharge':
+      return [
+        'Через 3 дня твоя подписка на HIGH HEELS CLUB будет автоматически продлена.',
+        'Сумма: 2 990 ₽',
+        '',
+        'Посмотреть информацию о подписке или отключить автопродление можно в профиле.',
+      ].join('\n');
+    case 'autorenew_disabled': {
+      const untilPart = context.accessUntilLabel ? ` до ${context.accessUntilLabel} включительно` : '';
+      return [
+        'Автопродление подписки отключено. Следующего автоматического списания не будет.',
+        `Ты можешь продолжать заниматься и пользоваться всеми возможностями клуба${untilPart}.`,
+      ].join('\n');
+    }
     case 'renewal_confirmed':
-      return `Подписка успешно продлена${context.accessUntilLabel ? ` до ${context.accessUntilLabel}` : ''}.`;
+      return [
+        'Ещё месяц танцуем вместе! ❤️‍🔥',
+        'Твоя подписка на HIGH HEELS CLUB успешно продлена.',
+        'Продолжаем тренить и двигаться к твоим танцевальным целям!',
+      ].join('\n');
+    case 'access_ended':
+      return [
+        'Срок действия твоей подписки на HIGH HEELS CLUB закончился.',
+        'Ты по-прежнему можешь заходить в приложение, но тренировки и другие материалы клуба пока недоступны.',
+        'Если захочешь продолжить заниматься вместе с нами, возобновить подписку можно в приложении.',
+        '',
+        'Будем рады видеть тебя снова! 🩷',
+      ].join('\n');
     case 'early_access_opened':
       return 'Открыт ранний доступ: можно пройти онбординг, увидеть предварительный маршрут и загрузить видео Точки А.';
-    case 'point_a_uploaded_member':
-      return 'Твоё видео Точки А получено и отправлено куратору на проверку. Мы уведомим тебя, когда маршрут будет подтверждён.';
     case 'point_a_uploaded_curator':
-      return `Участница ${context.memberName || ''} загрузила видео Точки А — проверь его в кабинете куратора.`.trim();
+      return `Участница ${cleanName} загрузила видео Точки А — проверь его в кабинете куратора.`.trim();
     case 'curator_new_video': {
       const parts = [
         `🎬 Новое видео на проверку (${context.videoLabel || 'Видео'})`,
-        context.memberName ? `Участница: ${context.memberName}` : '',
+        cleanName ? `Участница: ${cleanName}` : '',
         context.videoTitle ? `Файл: ${context.videoTitle}` : '',
         context.videoLink ? `Kinescope: ${context.videoLink}` : '',
         'Открой кабинет куратора в мини-приложении, чтобы посмотреть и оценить.',
       ].filter(Boolean);
       return parts.join('\n');
-    }
-    case 'video_reupload_requested': {
-      const label = context.videoLabel || 'Точки А';
-      const reasonLine = context.reason ? `\nКомментарий куратора: ${context.reason}` : '';
-      return `Куратор попросила загрузить видео ${label} повторно.${reasonLine}\nОткрой мини-приложение — кнопка загрузки снова доступна.`;
     }
     case 'lesson_reviewed': {
       const label = context.videoTitle || context.videoLabel || 'твою работу';
@@ -58,25 +134,71 @@ export function buildNotificationText(eventType, context = {}) {
       const feedbackLine = context.reason ? `\nКомментарий: ${context.reason}` : '';
       return `${decisionText} ${label}.${feedbackLine}\nПодробности ждут тебя в мини-приложении.`;
     }
-    case 'route_confirmed':
-      if (isBeforeLearningStart) {
-        return 'Куратор проверил Точку А и подтвердил твой персональный маршрут! Основные уроки откроются 11 января — мы дополнительно напишем в день старта.';
-      }
-      return 'Куратор проверил Точку А и подтвердил твой персональный маршрут! Уроки первой недели уже доступны в приложении.';
     case 'learning_opened':
       return 'Стартуем! Сегодня, 11 января, открыты уроки первой недели по твоему подтверждённому маршруту.';
     case 'point_b_published':
       return 'Куратор оценил твою Точку Б и опубликовал итоговый разбор месяца. Загляни в профиль, чтобы увидеть динамику навыков.';
-    case 'upcoming_autocharge':
-      return `Напоминание: ${context.nextBillingLabel || 'скоро'} запланировано автоматическое продление подписки клуба.`;
     case 'access_expiring_soon':
       return `Срок твоего доступа в клуб заканчивается${context.accessUntilLabel ? ` ${context.accessUntilLabel}` : ' скоро'}.`;
     case 'autocharge_failed':
       return 'Не удалось провести автоматическое продление подписки. Проверь карту в личном кабинете GetCourse, чтобы сохранить доступ.';
-    case 'access_ended':
-      return 'Срок доступа в High Heels Club завершился. Вернуться в клуб можно после оформления или продления подписки.';
     default:
       return 'Обновление в High Heels Club.';
+  }
+}
+
+/**
+ * Возвращает точные inline-кнопки Telegram для каждого типа уведомления (сообщения 1–9).
+ *
+ * @param {import('./_notifications.d.ts').NotificationEventType} eventType
+ * @param {import('./_notifications.d.ts').NotificationContext} [context]
+ * @returns {Array<Array<{ text: string; url: string }>>}
+ */
+export function buildNotificationButtons(eventType, context = {}) {
+  const miniAppUrl =
+    context.miniAppUrl?.trim() || process.env.CLUB_MINIAPP_URL?.trim() || DEFAULT_MINIAPP_URL;
+  const supportUrl =
+    context.supportUrl?.trim() || process.env.CLUB_SUPPORT_URL?.trim() || DEFAULT_SUPPORT_URL;
+  const clubChannelUrl =
+    context.clubChannelUrl?.trim() ||
+    process.env.CLUB_CHANNEL_URL?.trim() ||
+    DEFAULT_CLUB_CHANNEL_URL;
+  const manageUrl =
+    context.manageSubscriptionUrl?.trim() ||
+    (process.env.GETCOURSE_MANAGE_SUBSCRIPTION_URL?.trim() &&
+    !process.env.GETCOURSE_MANAGE_SUBSCRIPTION_URL.includes('/sales/control/userProduct/my')
+      ? process.env.GETCOURSE_MANAGE_SUBSCRIPTION_URL.trim()
+      : DEFAULT_MANAGE_SUB_URL);
+
+  switch (eventType) {
+    case 'welcome':
+      return [
+        [{ text: 'Заглянуть в клуб! 👠', url: miniAppUrl }],
+        [{ text: 'Техподдержка 💬', url: supportUrl }],
+      ];
+    case 'payment_confirmed':
+      return [
+        [{ text: 'Открыть клуб 💋', url: miniAppUrl }],
+        [{ text: 'Канал для участниц 💌', url: clubChannelUrl }],
+      ];
+    case 'point_a_uploaded_member':
+      return [[{ text: 'Открыть приложение', url: miniAppUrl }]];
+    case 'route_confirmed':
+      return [[{ text: 'Начать тренить ❤️‍🔥', url: miniAppUrl }]];
+    case 'video_reupload_requested':
+      return [[{ text: 'Загрузить новое видео 🎥', url: miniAppUrl }]];
+    case 'point_b_due':
+      return [[{ text: 'Показать, как я выросла ⭐️', url: miniAppUrl }]];
+    case 'upcoming_autocharge':
+      return [[{ text: 'Управление подпиской', url: manageUrl }]];
+    case 'autorenew_disabled':
+      return [[{ text: 'Управление подпиской', url: manageUrl }]];
+    case 'renewal_confirmed':
+      return [[{ text: 'Открыть клуб 💋', url: miniAppUrl }]];
+    case 'access_ended':
+      return [[{ text: 'Вернуться в клуб 🩷', url: miniAppUrl }]];
+    default:
+      return [[{ text: 'Открыть High Heels Club', url: miniAppUrl }]];
   }
 }
 
@@ -280,15 +402,15 @@ export async function dispatchNotification(params) {
   }
 
   try {
-    const miniAppUrl = process.env.CLUB_MINIAPP_URL?.trim() || 'https://t.me/Hight_heels_club_app/club';
+    const inlineKeyboard = buildNotificationButtons(params.eventType, params.context);
     const payload = {
       chat_id: rawChatId,
       text,
       disable_web_page_preview: true,
-      ...(miniAppUrl
+      ...(inlineKeyboard.length > 0
         ? {
             reply_markup: {
-              inline_keyboard: [[{ text: 'Открыть High Heels Club', url: miniAppUrl }]],
+              inline_keyboard: inlineKeyboard,
             },
           }
         : {}),
@@ -311,4 +433,94 @@ export async function dispatchNotification(params) {
 export async function listNotificationLog() {
   const store = await loadNotificationStore();
   return store.events;
+}
+
+/**
+ * Проверяет и отправляет отложенные уведомления (с дедупликацией):
+ * - #5 point_b_due (наступила 4-я неделя / CLUB_POINT_B_START_DATE)
+ * - #6 upcoming_autocharge (за 3 дня до nextBillingIso при включённом автопродлении)
+ * - #9 access_ended (подписка завершилась)
+ *
+ * @param {{
+ *   subscriptions: Array<any>;
+ *   members: Array<any>;
+ *   resolveEffectiveStatus: (r: any, now?: Date) => string;
+ *   now?: Date;
+ * }} params
+ */
+export async function runScheduledNotifications({
+  subscriptions = [],
+  members = [],
+  resolveEffectiveStatus,
+  now = new Date(),
+}) {
+  const nowMs = now.getTime();
+  const pointBDateStr = (process.env.CLUB_POINT_B_START_DATE || '2027-02-01').trim();
+  const pointBStartMs = Date.parse(`${pointBDateStr}T09:00:00+03:00`);
+  const isPointBDueNow = Number.isFinite(pointBStartMs) && nowMs >= pointBStartMs;
+
+  const summary = {
+    pointBDueSent: 0,
+    upcomingAutochargeSent: 0,
+    accessEndedSent: 0,
+    skippedDuplicates: 0,
+  };
+
+  for (const sub of subscriptions) {
+    const tgId = String(sub?.telegramId || '').trim();
+    if (!tgId) continue;
+    const status = resolveEffectiveStatus(sub, now);
+
+    // #6: За 3 дня до автосписания (окно 0..3.5 дней)
+    if (
+      status === 'active' &&
+      sub.autoRenewStatus !== 'disabled' &&
+      sub.nextBillingIso
+    ) {
+      const billingMs = Date.parse(sub.nextBillingIso);
+      const daysUntil = (billingMs - nowMs) / 86_400_000;
+      if (Number.isFinite(daysUntil) && daysUntil > 0 && daysUntil <= 3.5) {
+        const res = await dispatchNotification({
+          eventKey: `upcoming_autocharge:${tgId}:${String(sub.nextBillingIso).slice(0, 10)}`,
+          eventType: 'upcoming_autocharge',
+          telegramId: tgId,
+        });
+        if (res.sent) summary.upcomingAutochargeSent += 1;
+        else if (res.deduplicated) summary.skippedDuplicates += 1;
+      }
+    }
+
+    // #9: Подписка завершилась
+    if (status === 'expired' && (sub.accessUntilIso || sub.paidUntilIso)) {
+      const endIso = String(sub.accessUntilIso || sub.paidUntilIso);
+      const endMs = Date.parse(endIso);
+      if (Number.isFinite(endMs) && nowMs > endMs) {
+        const res = await dispatchNotification({
+          eventKey: `access_ended:${tgId}:${endIso.slice(0, 10)}`,
+          eventType: 'access_ended',
+          telegramId: tgId,
+        });
+        if (res.sent) summary.accessEndedSent += 1;
+        else if (res.deduplicated) summary.skippedDuplicates += 1;
+      }
+    }
+
+    // #5: Пора загрузить Точку Б
+    if (isPointBDueNow && status === 'active') {
+      const member = members.find(
+        (m) => String(m?.telegramId || '').replace(/^tg_/i, '') === tgId.replace(/^tg_/i, '')
+      );
+      if (!member || member.pointBStatus === 'not_submitted') {
+        const res = await dispatchNotification({
+          eventKey: `point_b_due:${tgId}:${pointBDateStr}`,
+          eventType: 'point_b_due',
+          telegramId: tgId,
+        });
+        if (res.sent) summary.pointBDueSent += 1;
+        else if (res.deduplicated) summary.skippedDuplicates += 1;
+      }
+    }
+  }
+
+  return summary;
 }
