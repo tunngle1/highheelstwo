@@ -1,6 +1,8 @@
 import type { CuratorStructuredFeedback, PracticeSubmission, SkillId } from '../types/club';
 
-const TUS_CHUNK_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+const TUS_CHUNK_SIZE_SMALL_BYTES = 5 * 1024 * 1024; // 5 MB
+const TUS_CHUNK_SIZE_LARGE_BYTES = 10 * 1024 * 1024; // 10 MB для файлов > 200 МБ
+const TUS_MAX_RETRIES = 5;
 
 export interface KinescopeUploadResult {
   ok: boolean;
@@ -126,14 +128,16 @@ export async function uploadVideoToKinescope(params: {
     const { videoId, uploadEndpoint } = initData;
     onProgress?.(5, 'Загружаем видео в Kinescope...');
 
+    const chunkSize =
+      file.size > 200 * 1024 * 1024 ? TUS_CHUNK_SIZE_LARGE_BYTES : TUS_CHUNK_SIZE_SMALL_BYTES;
     let offset = 0;
     while (offset < file.size) {
-      const end = Math.min(file.size, offset + TUS_CHUNK_SIZE_BYTES);
+      const end = Math.min(file.size, offset + chunkSize);
       const chunk = file.slice(offset, end);
 
       let uploaded = false;
       let lastErr: Error | null = null;
-      for (let attempt = 0; attempt < 3 && !uploaded; attempt++) {
+      for (let attempt = 0; attempt < TUS_MAX_RETRIES && !uploaded; attempt++) {
         try {
           offset = await sendTusPatchChunk({
             endpoint: uploadEndpoint,
@@ -145,8 +149,8 @@ export async function uploadVideoToKinescope(params: {
           uploaded = true;
         } catch (err) {
           lastErr = err instanceof Error ? err : new Error('Ошибка загрузки');
-          if (attempt < 2) {
-            await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
+          if (attempt < TUS_MAX_RETRIES - 1) {
+            await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
             offset = await queryTusOffset(uploadEndpoint, offset);
           }
         }

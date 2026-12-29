@@ -324,6 +324,21 @@ export function resolveEffectiveStatus(record, now = new Date()) {
   return 'expired';
 }
 
+function parseBooleanLike(raw) {
+  if (typeof raw === 'boolean') return raw;
+  if (typeof raw === 'number') {
+    if (raw === 1) return true;
+    if (raw === 0) return false;
+    return undefined;
+  }
+  if (typeof raw === 'string') {
+    const s = raw.trim().toLowerCase();
+    if (['true', '1', 'yes', 'on', 'enabled', 'да'].includes(s)) return true;
+    if (['false', '0', 'no', 'off', 'disabled', 'нет'].includes(s)) return false;
+  }
+  return undefined;
+}
+
 function normalizeGetCourseEventType(raw) {
   const s = String(raw || 'subscribed').trim().toLowerCase();
   if (['renewed', 'renewal', 'prolonged', 'recurring_success'].includes(s)) return 'renewed';
@@ -332,6 +347,9 @@ function normalizeGetCourseEventType(raw) {
   }
   if (['autorenew_disabled', 'subscription_cancelled', 'subscription_canceled', 'cancel_autorenew'].includes(s)) {
     return 'autorenew_disabled';
+  }
+  if (['autorenew_enabled', 'subscription_resumed', 'enable_autorenew'].includes(s)) {
+    return 'autorenew_enabled';
   }
   if (['expired', 'cancelled', 'canceled', 'revoked', 'ended', 'stop'].includes(s)) {
     return 'expired';
@@ -417,9 +435,11 @@ export function applyGetCourseEvent(store, rawPayload, now = new Date()) {
 
   const rawEventId = rawPayload?.event_id ?? rawPayload?.eventId;
   const cleanEventId = cleanGcString(rawEventId);
+  const isAutoRenewToggleEvent =
+    eventType === 'autorenew_disabled' || eventType === 'autorenew_enabled';
   const eventKey = cleanEventId
     ? cleanEventId
-    : orderId
+    : orderId && !isAutoRenewToggleEvent
       ? `${eventType}:${orderId}`
       : '';
 
@@ -467,10 +487,9 @@ export function applyGetCourseEvent(store, rawPayload, now = new Date()) {
   let autoRenewStatus = existing?.autoRenewStatus ?? 'unknown';
   let lastPaymentFailedAtIso = existing?.lastPaymentFailedAtIso;
 
-  if (typeof rawPayload?.auto_renew === 'boolean') {
-    autoRenewStatus = rawPayload.auto_renew ? 'enabled' : 'disabled';
-  } else if (typeof rawPayload?.autoRenew === 'boolean') {
-    autoRenewStatus = rawPayload.autoRenew ? 'enabled' : 'disabled';
+  const parsedAutoRenew = parseBooleanLike(rawPayload?.auto_renew ?? rawPayload?.autoRenew);
+  if (parsedAutoRenew !== undefined) {
+    autoRenewStatus = parsedAutoRenew ? 'enabled' : 'disabled';
   }
 
   if (eventType === 'subscribed' || eventType === 'renewed') {
@@ -514,17 +533,16 @@ export function applyGetCourseEvent(store, rawPayload, now = new Date()) {
       }
     }
 
-    if (
-      rawPayload?.auto_renew === undefined &&
-      rawPayload?.autoRenew === undefined &&
-      autoRenewStatus === 'unknown'
-    ) {
+    if (parsedAutoRenew === undefined && autoRenewStatus === 'unknown') {
       autoRenewStatus = 'enabled';
     }
     graceUntilIso = undefined;
   } else if (eventType === 'autorenew_disabled') {
     // Отмена автопродления НЕ забирает уже оплаченный/выданный доступ (PAY-04)
     autoRenewStatus = 'disabled';
+  } else if (eventType === 'autorenew_enabled') {
+    // Повторное включение автопродления
+    autoRenewStatus = 'enabled';
   } else if (eventType === 'payment_failed') {
     // Неудачный платёж НИКОГДА не продлевает оплаченный срок или фактический доступ
     status = 'past_due';

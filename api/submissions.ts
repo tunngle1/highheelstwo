@@ -1,5 +1,11 @@
-import { loadAdminStore, resolveStaffActor } from './_adminStore.mjs';
+import {
+  loadAdminStore,
+  resolveStaffActor,
+  saveAdminStore,
+  upsertMemberProfile,
+} from './_adminStore.mjs';
 import { fetchKinescopeVideoInfo } from './_kinescopeSubmissions.mjs';
+import { dispatchNotification } from './_notifications.mjs';
 import {
   addSubmissionRecord,
   listSubmissions,
@@ -132,6 +138,53 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       });
 
       await saveSubmissionsStore(nextStore, submission);
+
+      // Гарантируем, что карточка участницы и статус Точки А / Б сразу видны куратору и админке
+      try {
+        const adminStore = await loadAdminStore();
+        const statusPatch =
+          submission.type === 'diagnostic'
+            ? { pointAStatus: 'submitted' }
+            : submission.type === 'point_b'
+              ? { pointBStatus: 'submitted' }
+              : {};
+        const upserted = upsertMemberProfile(adminStore, {
+          telegramId: submission.memberTelegramId,
+          name: submission.memberName,
+          username: submission.memberUsername,
+          ...statusPatch,
+        });
+        await saveAdminStore(upserted.store);
+
+        const assignedCuratorId = upserted.member?.assignedCuratorId;
+        const assignedCurator = assignedCuratorId
+          ? upserted.store.curators.find((c) => c.id === assignedCuratorId)
+          : undefined;
+        if (assignedCurator?.telegramId) {
+          const videoLabel =
+            submission.type === 'diagnostic'
+              ? 'Точка А'
+              : submission.type === 'point_b'
+                ? 'Точка Б'
+                : submission.type === 'checkpoint'
+                  ? `Контроль Нед. ${submission.weekNumber ?? 4}`
+                  : 'Практика';
+          void dispatchNotification({
+            eventKey: `curator_new_video:${submission.id}`,
+            eventType: 'curator_new_video',
+            telegramId: assignedCurator.telegramId,
+            context: {
+              memberName: submission.memberName,
+              videoLabel,
+              videoTitle: submission.videoTitle,
+              videoLink: submission.kinescopePlayUrl || submission.kinescopeEmbedUrl,
+            },
+          }).catch(() => undefined);
+        }
+      } catch {
+        // Non-blocking sync to adminStore
+      }
+
       void notifyCuratorTelegram(submission);
       res.status(200).json({ ok: true, submission });
       return;
@@ -224,6 +277,61 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       }
 
       await saveSubmissionsStore(updated.store, updated.submission);
+
+      if (action === 'review') {
+        const sub = updated.submission;
+        try {
+          if (sub.type === 'diagnostic' || sub.type === 'point_b') {
+            const adminStore = await loadAdminStore();
+            const statusPatch =
+              sub.type === 'diagnostic'
+                ? { pointAStatus: sub.status }
+                : { pointBStatus: sub.status };
+            const synced = upsertMemberProfile(adminStore, {
+              telegramId: sub.memberTelegramId,
+              name: sub.memberName,
+              ...statusPatch,
+            });
+            await saveAdminStore(synced.store);
+          }
+
+          const videoLabel =
+            sub.type === 'diagnostic'
+              ? 'Точки А'
+              : sub.type === 'point_b'
+                ? 'Точки Б'
+                : sub.type === 'checkpoint'
+                  ? `недели ${sub.weekNumber ?? 4}`
+                  : 'практики';
+
+          if (sub.status === 'more_video_needed') {
+            void dispatchNotification({
+              eventKey: `reupload:${sub.id}:${sub.updatedAtIso}`,
+              eventType: 'video_reupload_requested',
+              telegramId: sub.memberTelegramId,
+              context: {
+                videoLabel,
+                reason: sub.curatorFeedback,
+              },
+            }).catch(() => undefined);
+          } else if (sub.status === 'approved' || sub.status === 'revision_needed') {
+            void dispatchNotification({
+              eventKey: `reviewed:${sub.id}:${sub.updatedAtIso}`,
+              eventType: 'lesson_reviewed',
+              telegramId: sub.memberTelegramId,
+              context: {
+                decision: sub.status,
+                videoTitle: sub.videoTitle,
+                videoLabel,
+                reason: sub.curatorFeedback,
+              },
+            }).catch(() => undefined);
+          }
+        } catch {
+          // Non-blocking notification / status sync
+        }
+      }
+
       res.status(200).json({ ok: true, submission: updated.submission });
       return;
     }

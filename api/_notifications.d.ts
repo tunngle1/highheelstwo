@@ -4,6 +4,9 @@ export type NotificationEventType =
   | 'early_access_opened'
   | 'point_a_uploaded_member'
   | 'point_a_uploaded_curator'
+  | 'curator_new_video'
+  | 'video_reupload_requested'
+  | 'lesson_reviewed'
   | 'route_confirmed'
   | 'learning_opened'
   | 'point_b_published'
@@ -32,6 +35,11 @@ export interface NotificationContext {
   accessUntilLabel?: string;
   nextBillingLabel?: string;
   learningStartDate?: string;
+  videoLabel?: string;
+  videoTitle?: string;
+  videoLink?: string;
+  reason?: string;
+  decision?: 'approved' | 'revision_needed' | 'more_video_needed';
   now?: Date;
 }
 

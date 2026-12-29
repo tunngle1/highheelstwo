@@ -44,6 +44,7 @@ interface RouteScreenProps {
   }) => void;
   onOpenCuratorStudio: () => void;
   onStartOnboarding?: () => void;
+  onOpenPointAUpload?: () => void;
 }
 
 export const RouteScreen: React.FC<RouteScreenProps> = ({
@@ -52,15 +53,19 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   onOpenLesson,
   onSubmitDiagnostic,
   onStartOnboarding,
+  onOpenPointAUpload,
 }) => {
   const { route, onboarding, submissions, watchedLessonIds, confirmedScores, user } = state;
   const findLesson = (id: string) => resolveCatalogLesson(id, catalogLessons);
-  const isPreLaunch = Boolean(user?.isPreLaunch);
+  const isFullAccess = Boolean(
+    (user?.staffRole && user.staffRole !== 'member') || user?.studentTestAccessEnabled
+  );
+  const isPreLaunch = isFullAccess ? false : Boolean(user?.isPreLaunch);
   const lessonsStartLabel = user?.lessonsStartLabel || user?.cohortStartLabel || '11 января';
   const isRouteConfirmed = Boolean(
     route && route.methodologyStatus === 'curator_confirmed' && !route.isPreliminary
   );
-  const canOpenLessons = !isPreLaunch && isRouteConfirmed;
+  const canOpenLessons = isFullAccess || (!isPreLaunch && isRouteConfirmed);
   const [selectedWeek, setSelectedWeek] = useState<number>(
     Math.min(4, Math.max(1, route?.currentWeek ?? 1))
   );
@@ -185,7 +190,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   }
 
   const weekPlan = route.weeks.find((w) => w.weekNumber === selectedWeek) ?? route.weeks[0];
-  const isFutureWeek = weekPlan.weekNumber > route.currentWeek || !canOpenLessons;
+  const isFutureWeek = isFullAccess ? false : weekPlan.weekNumber > route.currentWeek || !canOpenLessons;
 
   const diagnosticSubmissions = submissions.filter((s) => s.type === 'diagnostic');
   const latestDiag = diagnosticSubmissions[0];
@@ -197,6 +202,11 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
   const isPreliminaryRoute = route.isPreliminary ?? latestDiag?.status !== 'approved';
 
   const currentWeekNum = Math.min(4, Math.max(1, route.currentWeek));
+  const needsPointAUpload =
+    !latestDiag ||
+    latestDiag.status === 'more_video_needed' ||
+    latestDiag.status === 'revision_needed';
+  const canSubmitPointB = isFullAccess || currentWeekNum >= 4;
 
   const openVideoForm = (mode: 'diagnostic' | 'point_b' | 'checkpoint') => {
     setDiagMode(mode);
@@ -483,7 +493,7 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
           {route.weeks.map((week) => {
             const isSelected = week.weekNumber === selectedWeek;
             const isCurrent = week.weekNumber === currentWeekNum;
-            const locked = week.weekNumber > currentWeekNum;
+            const locked = !isFullAccess && week.weekNumber > currentWeekNum;
             const doneCount = week.assignedLessonIds.filter((id) =>
               watchedLessonIds.includes(id)
             ).length;
@@ -609,12 +619,12 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
               </p>
               <button
                 type="button"
-                onClick={() => openVideoForm(weekPlan.weekNumber === 12 ? 'point_b' : 'checkpoint')}
+                onClick={() => openVideoForm(weekPlan.weekNumber === 4 ? 'point_b' : 'checkpoint')}
                 className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#111111] px-5 text-xs font-extrabold text-white uppercase hover:bg-[#E91E78]"
               >
                 <CalendarClock className="h-4 w-4" />
                 <span>
-                  {weekPlan.weekNumber === 12
+                  {weekPlan.weekNumber === 4
                     ? 'Сдать финальное видео Точки Б →'
                     : 'Отправить контрольное видео →'}
                 </span>
@@ -739,20 +749,40 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                 </p>
 
                 <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => openVideoForm('diagnostic')}
-                    className="min-h-[42px] flex-1 rounded-full bg-[#111111] px-4 text-xs font-extrabold text-white uppercase transition-colors hover:bg-[#E91E78]"
-                  >
-                    {latestDiag ? 'Отправить дубль Точки А' : 'Сдать видео Точки А'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openVideoForm('point_b')}
-                    className="min-h-[42px] flex-1 rounded-full border border-[#111111] bg-white px-4 text-xs font-extrabold text-[#111111] uppercase transition-colors hover:bg-[#111111] hover:text-white"
-                  >
-                    {pointBSub ? 'Обновить видео Точки Б' : 'Сдать финал Точки Б'}
-                  </button>
+                  {needsPointAUpload ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onOpenPointAUpload ? onOpenPointAUpload() : openVideoForm('diagnostic')
+                      }
+                      className="min-h-[42px] flex-1 rounded-full bg-[#111111] px-4 text-xs font-extrabold text-white uppercase transition-colors hover:bg-[#E91E78]"
+                    >
+                      {!latestDiag ? 'Загрузить видео Точки А' : 'Загрузить видео повторно'}
+                    </button>
+                  ) : (
+                    <div className="flex min-h-[42px] flex-1 items-center justify-center rounded-full border border-[#EAE3E6] bg-[#FAF8F6] px-4 text-xs font-bold text-[#111111]">
+                      Точка А: {diagStatus.text}
+                    </div>
+                  )}
+
+                  {canSubmitPointB ? (
+                    <button
+                      type="button"
+                      onClick={() => openVideoForm('point_b')}
+                      className="min-h-[42px] flex-1 rounded-full border border-[#111111] bg-white px-4 text-xs font-extrabold text-[#111111] uppercase transition-colors hover:bg-[#111111] hover:text-white"
+                    >
+                      {pointBSub?.status === 'more_video_needed'
+                        ? 'Загрузить Точку Б повторно'
+                        : pointBSub
+                        ? 'Точка Б загружена'
+                        : 'Сдать финал Точки Б'}
+                    </button>
+                  ) : (
+                    <div className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-full border border-[#EAE3E6] bg-[#FAF8F6] px-4 text-center text-[11px] font-semibold text-[#6F686C]">
+                      <Lock className="h-3.5 w-3.5 shrink-0 text-[#8E8589]" />
+                      <span>Точка Б откроется на 4-й неделе</span>
+                    </div>
+                  )}
                 </div>
 
                 {route.curatorDiagnosticScores && (
@@ -808,10 +838,12 @@ export const RouteScreen: React.FC<RouteScreenProps> = ({
                     )}
                     <button
                       type="button"
-                      onClick={() => openVideoForm('diagnostic')}
+                      onClick={() =>
+                        onOpenPointAUpload ? onOpenPointAUpload() : openVideoForm('diagnostic')
+                      }
                       className="mt-2.5 min-h-[38px] rounded-full bg-[#D94343] px-4 text-xs font-bold text-white"
                     >
-                      Отправить дополнительное видео →
+                      Загрузить видео повторно →
                     </button>
                   </div>
                 )}

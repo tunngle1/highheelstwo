@@ -1,4 +1,4 @@
-const MAX_UPLOAD_BYTES = 500 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024;
 const SUBMISSIONS_FOLDER_NAME = 'Работы учениц (ДЗ и Точка А)';
 
 /** @type {string | null} */
@@ -123,7 +123,7 @@ export async function initKinescopeTusUpload({
     return {
       ok: false,
       statusCode: 400,
-      error: 'Размер видео должен быть больше 0 и не превышать 500 МБ.',
+      error: 'Размер видео должен быть больше 0 и не превышать 2 ГБ.',
     };
   }
 

@@ -33,7 +33,11 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
   const assignedMap = useMemo(() => getAssignedLessonWeekMap(state.route), [state.route]);
   const assignedIds = useMemo(() => Object.keys(assignedMap), [assignedMap]);
   const currentWeek = Math.min(4, Math.max(1, state.route?.currentWeek ?? 1));
-  const isPreLaunch = Boolean(state.user?.isPreLaunch);
+  const isFullAccess = Boolean(
+    (state.user?.staffRole && state.user.staffRole !== 'member') ||
+      state.user?.studentTestAccessEnabled
+  );
+  const isPreLaunch = isFullAccess ? false : Boolean(state.user?.isPreLaunch);
   const isRouteConfirmed = Boolean(
     state.route &&
       state.route.methodologyStatus === 'curator_confirmed' &&
@@ -42,8 +46,9 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
   const lessonsStartLabel =
     state.user?.lessonsStartLabel || state.user?.cohortStartLabel || '11 января';
 
-  // ROUTE-06–07: Основные уроки открываются ТОЛЬКО при активном доступе ПОСЛЕ 11 января И подтверждённом куратором маршруте
+  // ROUTE-06–07: Основные уроки открываются после 11 января и подтверждения маршрута (либо в режиме команды/теста)
   const isLessonUnlocked = (lessonId: string, level: number) => {
+    if (isFullAccess) return true;
     if (isPreLaunch) return false;
     if (!isRouteConfirmed) return false;
     const weeks = assignedMap[lessonId] ?? [];
@@ -215,7 +220,7 @@ export const LessonsScreen: React.FC<LessonsScreenProps> = ({
             {unlocked ? (
               <>
                 <span className="font-semibold text-[#6F686C] tabular-nums">
-                  Досмотр {watchPct}%
+                  Просмотрено {watchPct}%
                 </span>
                 <span className="text-[#EAE3E6]">·</span>
                 {isWatched ? (

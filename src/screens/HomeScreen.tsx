@@ -21,6 +21,7 @@ interface HomeScreenProps {
   onOpenLesson: (lessonId: string) => void;
   onOpenCurator: (mode?: 'chat' | 'studio' | 'stats') => void;
   onOpenOnboarding?: () => void;
+  onOpenPointAUpload?: () => void;
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
@@ -30,6 +31,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onNavigate,
   onOpenLesson,
   onOpenOnboarding,
+  onOpenPointAUpload,
 }) => {
   const { user, onboarding, route, submissions } = state;
   if (!user) return null;
@@ -39,13 +41,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     return resolveCatalogLesson(id, catalogLessons);
   };
 
+  const isFullAccess = Boolean(
+    (user.staffRole && user.staffRole !== 'member') || user.studentTestAccessEnabled
+  );
   const hasRoute = Boolean(onboarding && route);
-  const isPreLaunch = Boolean(user.isPreLaunch);
+  const isPreLaunch = isFullAccess ? false : Boolean(user.isPreLaunch);
   const lessonsStartLabel = user.lessonsStartLabel || user.cohortStartLabel || '11 января';
   const isRouteConfirmed = Boolean(
     route && route.methodologyStatus === 'curator_confirmed' && !route.isPreliminary
   );
-  const canOpenLessons = !isPreLaunch && isRouteConfirmed;
+  const canOpenLessons = isFullAccess || (!isPreLaunch && isRouteConfirmed);
 
   const currentWeekPlan = route
     ? route.weeks.find((w) => w.weekNumber === route.currentWeek) ?? route.weeks[0]
@@ -130,6 +135,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     ? 'Сверка прогресса на контрольной неделе 4'
     : 'Куратор проверит видео и подтвердит доступ к урокам';
 
+  const needsPointAUpload =
+    !diagnosticSub ||
+    diagnosticSub.status === 'more_video_needed' ||
+    diagnosticSub.status === 'revision_needed';
+  const openPointA = () => {
+    if (needsPointAUpload && onOpenPointAUpload) {
+      onOpenPointAUpload();
+      return;
+    }
+    onNavigate('route');
+  };
+
   const pointBSub = submissions.find((s) => s.type === 'point_b');
   const nextMilestone = !hasRoute
     ? {
@@ -140,12 +157,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         badge: 'Старт',
         onClick: () => (onOpenOnboarding ? onOpenOnboarding() : onNavigate('route')),
       }
-    : !diagnosticSub
+    : needsPointAUpload
     ? {
-        title: 'Загрузка точки А',
-        subtitle: 'Отправь 2 коротких видео, чтобы куратор определил маршрут',
+        title: !diagnosticSub ? 'Загрузка точки А' : 'Повторная загрузка точки А',
+        subtitle: !diagnosticSub
+          ? 'Отправь 2 коротких видео, чтобы куратор определил маршрут'
+          : 'Куратор попросила загрузить видео точки А повторно',
         badge: 'Точка А',
-        onClick: () => onNavigate('route'),
+        onClick: openPointA,
       }
     : isPreLaunch || !isRouteConfirmed
     ? {
@@ -193,9 +212,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       fillIcon: false,
       onClick: () => {
         const url = user.curatorChatLink || 'https://t.me/kkulakova_bot';
-        const tgOpen = window.Telegram?.WebApp?.openLink;
-        if (typeof tgOpen === 'function') {
-          tgOpen(url);
+        const tg = window.Telegram?.WebApp;
+        if (url.startsWith('https://t.me/') && typeof tg?.openTelegramLink === 'function') {
+          tg.openTelegramLink(url);
+        } else if (typeof tg?.openLink === 'function') {
+          tg.openLink(url);
         } else {
           window.open(url, '_blank', 'noopener,noreferrer');
         }
@@ -438,9 +459,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
               <button
                 type="button"
-                onClick={() => onNavigate('route')}
+                onClick={openPointA}
                 className={`flex w-full items-center gap-3.5 px-4 py-3 text-left transition-colors active:bg-[#FAF8F6] ${
-                  !diagnosticSub ? 'bg-[#FCD6E7]/45' : ''
+                  needsPointAUpload ? 'bg-[#FCD6E7]/45' : ''
                 }`}
               >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#111111] text-[11px] font-extrabold text-white">

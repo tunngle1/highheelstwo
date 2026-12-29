@@ -680,7 +680,7 @@ export const PreAccessCountdownScreen: React.FC<PreAccessCountdownProps> = ({
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FCD6E7]/75 px-3 py-1 text-[10.5px] font-extrabold tracking-[0.06em] text-[#E91E78] uppercase">
               <Sparkles className="h-3 w-3 text-[#E91E78]" />
-              <span>Подписка активна · добро пожаловать</span>
+              <span>Подписка активна</span>
             </span>
             <PrintStar
               variant="chrome-burst"
@@ -1752,6 +1752,247 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         setStep(9);
       }}
       onCancel={onCancel}
+    />
+  );
+};
+
+interface PointAUploadModalProps {
+  user: TelegramUserProfile;
+  onSubmitVideo: (video: DiagnosticVideoPayload) => void;
+  onClose: () => void;
+}
+
+/**
+ * Отдельный экран загрузки Точки А (переиспользует 10-й экран онбординга один в один).
+ */
+export const PointAUploadModal: React.FC<PointAUploadModalProps> = ({
+  user,
+  onSubmitVideo,
+  onClose,
+}) => {
+  const [choreoVideoFile, setChoreoVideoFile] = useState<File | null>(null);
+  const [choreoFileName, setChoreoFileName] = useState('');
+  const [choreoDurationLabel, setChoreoDurationLabel] = useState<string | undefined>(undefined);
+  const [choreoError, setChoreoError] = useState<string | null>(null);
+  const [choreoPreviewUrl, setChoreoPreviewUrl] = useState<string | undefined>(undefined);
+  const [choreoLink, setChoreoLink] = useState('');
+
+  const [improvVideoFile, setImprovVideoFile] = useState<File | null>(null);
+  const [improvFileName, setImprovFileName] = useState('');
+  const [improvDurationLabel, setImprovDurationLabel] = useState<string | undefined>(undefined);
+  const [improvError, setImprovError] = useState<string | null>(null);
+  const [improvPreviewUrl, setImprovPreviewUrl] = useState<string | undefined>(undefined);
+  const [improvLink, setImprovLink] = useState('');
+
+  const [videoUploadError, setVideoUploadError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadStage, setUploadStage] = useState('');
+  const [videoComment, setVideoComment] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+
+  const handleFileChange = async (
+    kind: 'choreo' | 'improv',
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setVideoUploadError(null);
+    const check = await validateVideoFileDuration(file, MAX_POINT_A_CLIP_SECONDS);
+    if (kind === 'choreo') {
+      if (!check.valid) {
+        hapticNotification('warning');
+        setChoreoError(check.error || 'Видео длиннее 1 минуты.');
+        setChoreoVideoFile(null);
+        setChoreoFileName('');
+        setChoreoPreviewUrl(undefined);
+        setChoreoDurationLabel(undefined);
+        return;
+      }
+      setChoreoError(null);
+      setChoreoVideoFile(file);
+      setChoreoFileName(file.name);
+      setChoreoDurationLabel(check.durationLabel);
+      setChoreoPreviewUrl(URL.createObjectURL(file));
+      return;
+    }
+    if (!check.valid) {
+      hapticNotification('warning');
+      setImprovError(check.error || 'Видео длиннее 1 минуты.');
+      setImprovVideoFile(null);
+      setImprovFileName('');
+      setImprovPreviewUrl(undefined);
+      setImprovDurationLabel(undefined);
+      return;
+    }
+    setImprovError(null);
+    setImprovVideoFile(file);
+    setImprovFileName(file.name);
+    setImprovDurationLabel(check.durationLabel);
+    setImprovPreviewUrl(URL.createObjectURL(file));
+  };
+
+  const finalize = (
+    choreoMeta?: {
+      videoId?: string;
+      embedUrl?: string;
+      playUrl?: string;
+      status?: string;
+      posterUrl?: string;
+    },
+    improvMeta?: {
+      videoId?: string;
+      embedUrl?: string;
+      playUrl?: string;
+      status?: string;
+      posterUrl?: string;
+    }
+  ) => {
+    const noteText =
+      videoComment.trim() || 'Стартовые видео Точки А для проверки маршрута куратором.';
+    if (choreoFileName || choreoLink.trim()) {
+      onSubmitVideo({
+        title: `Точка А · Хореография${choreoFileName ? ` (${choreoFileName})` : ''}`,
+        sourceType: choreoFileName ? 'file' : 'link',
+        videoUrl:
+          choreoMeta?.playUrl ||
+          choreoMeta?.embedUrl ||
+          choreoPreviewUrl ||
+          choreoLink.trim() ||
+          undefined,
+        kinescopeVideoId: choreoMeta?.videoId,
+        kinescopeEmbedUrl: choreoMeta?.embedUrl,
+        kinescopePlayUrl: choreoMeta?.playUrl,
+        kinescopeStatus: choreoMeta?.status,
+        posterUrl: choreoMeta?.posterUrl,
+        durationLabel: choreoDurationLabel || '01:00',
+        comment: noteText,
+      });
+    }
+    if (improvFileName || improvLink.trim()) {
+      onSubmitVideo({
+        title: `Точка А · Импровизация${improvFileName ? ` (${improvFileName})` : ''}`,
+        sourceType: improvFileName ? 'file' : 'link',
+        videoUrl:
+          improvMeta?.playUrl ||
+          improvMeta?.embedUrl ||
+          improvPreviewUrl ||
+          improvLink.trim() ||
+          undefined,
+        kinescopeVideoId: improvMeta?.videoId,
+        kinescopeEmbedUrl: improvMeta?.embedUrl,
+        kinescopePlayUrl: improvMeta?.playUrl,
+        kinescopeStatus: improvMeta?.status,
+        posterUrl: improvMeta?.posterUrl,
+        durationLabel: improvDurationLabel || '01:00',
+        comment: noteText,
+      });
+    }
+    setSubmitted(true);
+    hapticNotification('success');
+  };
+
+  const handleSubmit = async (skipCloud = false) => {
+    const hasChoreo = Boolean(choreoFileName || choreoLink.trim());
+    const hasImprov = Boolean(improvFileName || improvLink.trim());
+    if (!hasChoreo || !hasImprov) {
+      setVideoUploadError('Добавь оба видео (хореографию и импровизацию) или ссылки на них.');
+      return;
+    }
+    if (uploading) return;
+    setVideoUploadError(null);
+
+    const filesToUpload = [
+      ...(choreoVideoFile ? [{ kind: 'choreo' as const, file: choreoVideoFile, label: 'Хореография' }] : []),
+      ...(improvVideoFile ? [{ kind: 'improv' as const, file: improvVideoFile, label: 'Импровизация' }] : []),
+    ];
+
+    if (!skipCloud && filesToUpload.length > 0) {
+      setUploading(true);
+      setUploadProgress(2);
+      const metas: Partial<
+        Record<
+          'choreo' | 'improv',
+          { videoId?: string; embedUrl?: string; playUrl?: string; status?: string; posterUrl?: string }
+        >
+      > = {};
+      for (let i = 0; i < filesToUpload.length; i += 1) {
+        const item = filesToUpload[i];
+        const basePct = Math.round((i / filesToUpload.length) * 100);
+        const spanPct = 100 / filesToUpload.length;
+        setUploadStage(`Загружаем «${item.label}» (${i + 1}/${filesToUpload.length})...`);
+        const res = await uploadVideoToKinescope({
+          file: item.file,
+          title: `${user.firstName} · Точка А · ${item.label} · ${item.file.name}`,
+          description: videoComment.trim(),
+          onProgress: (pct, stage) => {
+            setUploadProgress(Math.min(100, Math.round(basePct + (pct / 100) * spanPct)));
+            if (stage) setUploadStage(`${item.label}: ${stage}`);
+          },
+        });
+        if (!res.ok) {
+          setUploading(false);
+          setVideoUploadError(res.error || `Не удалось загрузить видео «${item.label}».`);
+          return;
+        }
+        metas[item.kind] = {
+          videoId: res.videoId,
+          embedUrl: res.embedUrl,
+          playUrl: res.playUrl,
+          status: res.status,
+          posterUrl: res.posterUrl,
+        };
+      }
+      setUploading(false);
+      finalize(metas.choreo, metas.improv);
+      return;
+    }
+
+    finalize();
+  };
+
+  return (
+    <DiagnosticVideoOrganicStep
+      curatorName={user.curatorName}
+      choreoClip={{
+        fileName: choreoFileName,
+        durationLabel: choreoDurationLabel,
+        error: choreoError,
+        previewUrl: choreoPreviewUrl,
+        link: choreoLink,
+      }}
+      improvClip={{
+        fileName: improvFileName,
+        durationLabel: improvDurationLabel,
+        error: improvError,
+        previewUrl: improvPreviewUrl,
+        link: improvLink,
+      }}
+      videoUploadError={videoUploadError}
+      uploading={uploading}
+      uploadProgress={uploadProgress}
+      uploadStage={uploadStage}
+      videoComment={videoComment}
+      submitted={submitted}
+      stepIndexLabel="ТОЧКА А"
+      canCancel={true}
+      onChoreoFileChange={(e) => void handleFileChange('choreo', e)}
+      onImprovFileChange={(e) => void handleFileChange('improv', e)}
+      onChangeChoreoLink={(val) => {
+        setChoreoLink(val);
+        setChoreoError(null);
+      }}
+      onChangeImprovLink={(val) => {
+        setImprovLink(val);
+        setImprovError(null);
+      }}
+      onChangeVideoComment={setVideoComment}
+      onSubmitVideo={() => void handleSubmit(false)}
+      onFallbackLocalSubmit={() => void handleSubmit(true)}
+      onFinishToRoute={onClose}
+      onSkipToRoute={onClose}
+      onBack={onClose}
+      onCancel={onClose}
     />
   );
 };

@@ -1,6 +1,7 @@
 import type {
   AdminLessonEntry,
   AdminMemberRecord,
+  AppSettings,
   ChatSettings,
   CuratorEntry,
   CuratorWorkloadRow,
@@ -8,9 +9,49 @@ import type {
   StaffRole,
   StaffRosterEntry,
 } from '../../api/_adminStore.d.ts';
+import type { NotificationLogEntry } from '../../api/_notifications.d.ts';
 import type { UnmatchedPaymentRecord, WebhookLogEntry } from '../../api/_subscriptionStore.d.ts';
 
 import type { PracticeSubmission } from '../types/club';
+
+export interface TechDiagnosticsPayload {
+  storageBackend: 'postgres' | 'local_json';
+  serverTimeIso: string;
+  nodeVersion: string;
+  envFlags: {
+    databaseUrl: boolean;
+    telegramBotToken: boolean;
+    getcourseApiKey: boolean;
+    getcourseWebhookSecret: boolean;
+    kinescopeApiToken: boolean;
+    kinescopeProjectId: boolean;
+    enforceSubscription: boolean;
+    enforceCohortStart: boolean;
+    studentTestAccessEnv: boolean;
+  };
+  counts: {
+    members: number;
+    curators: number;
+    staff: number;
+    lessonsPublished: number;
+    lessonsDraft: number;
+    submissionsTotal: number;
+    submissionsPending: number;
+    subscriptionsTotal: number;
+    subscriptionsActive: number;
+    unmatchedPayments: number;
+    notificationsSent: number;
+    notificationsFailed: number;
+    errorEvents: number;
+  };
+  recentNotifications: NotificationLogEntry[];
+  recentErrors: Array<{
+    id?: string;
+    timestampIso?: string;
+    telegramId?: string;
+    payload?: Record<string, unknown>;
+  }>;
+}
 
 export interface StaffMemberWithSub extends AdminMemberRecord {
   subscription: {
@@ -45,6 +86,8 @@ export interface AdminOverviewResponse {
   staff: StaffRosterEntry[];
   lessons: AdminLessonEntry[];
   chatSettings?: ChatSettings;
+  appSettings?: AppSettings;
+  techDiagnostics?: TechDiagnosticsPayload;
   unmatchedPayments: UnmatchedPaymentRecord[];
   webhookLogs?: WebhookLogEntry[];
   error?: string;
@@ -287,6 +330,9 @@ export async function publishDiagnosticApi(
     memberTelegramId: string;
     checkpoint: 'point_a' | 'point_b';
     expertScores: Record<string, number | null>;
+    overrideLevel?: 1 | 2 | 3;
+    priorityOrder?: string[];
+    levelOverrides?: Record<string, 1 | 2 | 3>;
   },
   staffId?: string
 ): Promise<{ ok: boolean; error?: string }> {
@@ -305,11 +351,40 @@ export async function publishDiagnosticApi(
   }
 }
 
+export async function updateAppSettingsApi(
+  passcode: string,
+  params: { studentTestAccessEnabled: boolean },
+  staffId?: string
+): Promise<{ ok: boolean; appSettings?: AppSettings; error?: string }> {
+  try {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: authHeaders(passcode, staffId),
+      body: JSON.stringify({ action: 'update_app_settings', ...params }),
+    });
+    const data = (await res.json()) as { ok?: boolean; appSettings?: AppSettings; error?: string };
+    return res.ok && data.ok
+      ? { ok: true, appSettings: data.appSettings }
+      : { ok: false, error: data.error || 'Не удалось обновить настройку.' };
+  } catch {
+    return { ok: false, error: 'Сервер недоступен.' };
+  }
+}
+
 export async function fetchMemberChatLinksApi(telegramId: string): Promise<{
   ok: boolean;
   curatorName?: string;
   curatorChatLink?: string;
   clubChannelLink?: string;
+  pointAStatus?: string;
+  pointBStatus?: string;
+  routeStatus?: string;
+  expertScores?: Record<string, number | null>;
+  pointBScores?: Record<string, number | null>;
+  overrideLevel?: 1 | 2 | 3;
+  priorityOrder?: string[];
+  levelOverrides?: Record<string, 1 | 2 | 3>;
+  diagnosticUpdatedAtIso?: string;
 }> {
   if (typeof fetch === 'undefined' || !telegramId) return { ok: false };
   try {
@@ -322,6 +397,15 @@ export async function fetchMemberChatLinksApi(telegramId: string): Promise<{
       curatorName?: string;
       curatorChatLink?: string;
       clubChannelLink?: string;
+      pointAStatus?: string;
+      pointBStatus?: string;
+      routeStatus?: string;
+      expertScores?: Record<string, number | null>;
+      pointBScores?: Record<string, number | null>;
+      overrideLevel?: 1 | 2 | 3;
+      priorityOrder?: string[];
+      levelOverrides?: Record<string, 1 | 2 | 3>;
+      diagnosticUpdatedAtIso?: string;
     };
     return data.ok ? { ok: true, ...data } : { ok: false };
   } catch {

@@ -408,4 +408,40 @@ test('Unexpanded GetCourse placeholders do not overwrite telegramId, order_id fa
   assert.equal(afterPending.webhookLogs?.length, 1);
 });
 
+test('Auto-renew accepts string query values and toggles disabled/enabled on same order_id', () => {
+  let store = createEmptyStore();
+  const now = new Date('2027-01-12T10:00:00+03:00');
+  store = applyGetCourseEvent(
+    store,
+    { event: 'subscribed', order_id: 'ORD-AR-1', telegram_id: 'tg_333444', email: 'ar@club.ru' },
+    now
+  ).store;
+  assert.equal(findSubscriptionByTelegramId(store, 'tg_333444')?.autoRenewStatus, 'enabled');
+
+  const off1 = applyGetCourseEvent(
+    store,
+    { event: 'autorenew_disabled', auto_renew: 'false', order_id: 'ORD-AR-1', email: 'ar@club.ru' },
+    now
+  );
+  assert.equal(off1.duplicate, false);
+  assert.equal(off1.record.autoRenewStatus, 'disabled');
+  assert.equal(off1.record.status, 'active');
+
+  const onAgain = applyGetCourseEvent(
+    off1.store,
+    { event: 'autorenew_enabled', auto_renew: 'true', order_id: 'ORD-AR-1', email: 'ar@club.ru' },
+    now
+  );
+  assert.equal(onAgain.duplicate, false);
+  assert.equal(onAgain.record.autoRenewStatus, 'enabled');
+
+  const off2 = applyGetCourseEvent(
+    onAgain.store,
+    { event: 'autorenew_disabled', auto_renew: '0', order_id: 'ORD-AR-1', email: 'ar@club.ru' },
+    now
+  );
+  assert.equal(off2.duplicate, false);
+  assert.equal(off2.record.autoRenewStatus, 'disabled');
+});
+
 console.log('ALL GETCOURSE SUBSCRIPTION & TELEGRAM AUTH TESTS PASSED');

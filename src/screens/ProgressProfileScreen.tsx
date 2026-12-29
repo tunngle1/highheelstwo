@@ -49,6 +49,7 @@ interface ProgressProfileScreenProps {
   }) => void;
   onFinishCycle: () => void;
   onStartOnboarding?: () => void;
+  canRetakeOnboarding?: boolean;
   onResetOnboardingPreview?: () => void;
   onOpenLegalDoc?: (docId: LegalDocId) => void;
   onLogout: () => void;
@@ -76,11 +77,30 @@ function formatIsoRu(iso: string): string {
   }
 }
 
+function formatShortDateDot(raw?: string): string {
+  if (!raw) return '';
+  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
+    const d = new Date(raw);
+    if (!Number.isNaN(d.getTime())) {
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const yy = String(d.getFullYear()).slice(-2);
+      return `${dd}.${mm}.${yy}`;
+    }
+  }
+  const m = raw.match(/(\d{1,2})\.(\d{1,2})\.(\d{2,4})/);
+  if (m) {
+    return `${m[1].padStart(2, '0')}.${m[2].padStart(2, '0')}.${m[3].slice(-2)}`;
+  }
+  return raw;
+}
+
 export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
   state,
   catalogLessons,
   onOpenLesson,
   onStartOnboarding,
+  canRetakeOnboarding = false,
   onOpenLegalDoc,
 }) => {
   const [openPanel, setOpenPanel] = useState<ProfilePanel | null>(null);
@@ -133,7 +153,6 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
           watchMetricValues.reduce((s, m) => s + m.maxWatchPercent, 0) / watchMetricValues.length
         )
       : 0;
-  const approvedSubmissions = submissions.filter((s) => s.status === 'approved');
   const tariffShort = user.tariffLabel.split('·')[0].trim();
 
   // Compact empty state before onboarding
@@ -301,7 +320,7 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
           </div>
         </div>
 
-        <div className="relative z-10 mt-3.5 grid grid-cols-3 divide-x divide-[#EAE3E6] rounded-[14px] border border-[#EAE3E6] bg-[#FAF8F6] py-2.5 text-center">
+        <div className="relative z-10 mt-3.5 grid grid-cols-2 divide-x divide-[#EAE3E6] rounded-[14px] border border-[#EAE3E6] bg-[#FAF8F6] py-2.5 text-center">
           <div className="px-2">
             <p className="text-[19px] font-extrabold leading-none text-[#111111] tabular-nums">
               {watchedLessonIds.length}
@@ -312,13 +331,7 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
             <p className="text-[19px] font-extrabold leading-none text-[#E91E78] tabular-nums">
               {avgWatchPercent}%
             </p>
-            <p className="mt-1 text-[10.5px] font-semibold text-[#6F686C]">досмотр</p>
-          </div>
-          <div className="px-2">
-            <p className="text-[19px] font-extrabold leading-none text-[#111111] tabular-nums">
-              {approvedSubmissions.length}
-            </p>
-            <p className="mt-1 text-[10.5px] font-semibold text-[#6F686C]">зачтено</p>
+            <p className="mt-1 text-[10.5px] font-semibold text-[#6F686C]">просмотрено</p>
           </div>
         </div>
       </section>
@@ -480,13 +493,13 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
                 <span className="text-[11px] text-[#6F686C]">
                   Заполнено {onboarding.completedAt}
                 </span>
-                {onStartOnboarding && (
+                {canRetakeOnboarding && onStartOnboarding && (
                   <button
                     type="button"
                     onClick={onStartOnboarding}
                     className="rounded-full bg-[#111111] px-4 py-2 text-[11px] font-bold text-white transition-colors hover:bg-[#E91E78]"
                   >
-                    Изменить анкету
+                    Пройти анкету за новый месяц
                   </button>
                 )}
               </div>
@@ -574,25 +587,41 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
                     const lesson = sub.lessonId
                       ? resolveCatalogLesson(sub.lessonId, catalogLessons)
                       : null;
+                    const typeLabel =
+                      sub.type === 'diagnostic'
+                        ? 'Точка А'
+                        : sub.type === 'point_b'
+                        ? 'Точка Б'
+                        : sub.type === 'checkpoint'
+                        ? `Контроль · Нед. ${sub.weekNumber ?? 4}`
+                        : 'Практика';
+                    const dateLabel = formatShortDateDot(
+                      (sub as { updatedAtIso?: string }).updatedAtIso || sub.reviewedAt || sub.submittedAt
+                    );
+                    const shortStatus =
+                      sub.status === 'approved'
+                        ? 'Проверено'
+                        : sub.status === 'more_video_needed'
+                        ? 'Повторная загрузка'
+                        : sub.status === 'revision_needed'
+                        ? 'На доработке'
+                        : sub.status === 'in_review'
+                        ? 'На проверке'
+                        : 'Отправлено';
                     return (
                       <div
                         key={sub.id}
                         className="rounded-xl border border-[#EAE3E6] bg-white p-3"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="truncate font-bold text-[#111111]">{sub.videoTitle}</span>
-                          <span className={`shrink-0 font-bold ${st.colorClass}`}>{st.text}</span>
+                          <span className="truncate font-bold text-[#111111]">
+                            {typeLabel}
+                            {dateLabel ? ` · ${dateLabel}` : ''}
+                          </span>
+                          <span className={`shrink-0 font-bold ${st.colorClass}`}>
+                            {shortStatus}
+                          </span>
                         </div>
-                        {(sub.kinescopePlayUrl || sub.kinescopeEmbedUrl) && (
-                          <a
-                            href={sub.kinescopePlayUrl || sub.kinescopeEmbedUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-[#E91E78] underline underline-offset-2"
-                          >
-                            Видео в Kinescope ↗
-                          </a>
-                        )}
                         {sub.curatorFeedback && (
                           <p className="mt-1 line-clamp-2 text-[#6F686C]">{sub.curatorFeedback}</p>
                         )}
@@ -695,8 +724,10 @@ export const ProgressProfileScreen: React.FC<ProgressProfileScreenProps> = ({
           type="button"
           onClick={() => {
             const url =
-              user.manageSubscriptionUrl ||
-              'https://kkulakovaa.online/sales/control/userProduct/my';
+              user.manageSubscriptionUrl &&
+              !user.manageSubscriptionUrl.includes('/sales/control/userProduct/my')
+                ? user.manageSubscriptionUrl
+                : 'https://kkulakovaa.online/user/my/profile';
             const tgOpen = window.Telegram?.WebApp?.openLink;
             if (typeof tgOpen === 'function') {
               tgOpen(url);

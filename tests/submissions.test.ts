@@ -175,4 +175,38 @@ await test('Submissions queue handles student submission -> refresh_video -> cur
   );
 });
 
+await test('Kinescope upload init supports >500 MB (750 MB) and rejects >2 GB', async () => {
+  const okLarge = await initKinescopeTusUpload({
+    filename: 'big-choreo.mp4',
+    filesize: 750 * 1024 * 1024,
+    title: 'Большое видео',
+    env: {
+      KINESCOPE_API_TOKEN: 'TEST_TOKEN',
+      KINESCOPE_SUBMISSIONS_PARENT_ID: 'proj-folder-uuid-123',
+    },
+    fetchImpl: (async () =>
+      ({
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            data: { id: 'vid-big-1', endpoint: 'https://uploader.kinescope.io/v2/upload/big-1' },
+          }),
+      }) as unknown as Response) as typeof fetch,
+  });
+  assert.equal(okLarge.ok, true);
+  assert.equal(okLarge.videoId, 'vid-big-1');
+
+  const tooBig = await initKinescopeTusUpload({
+    filename: 'huge.mp4',
+    filesize: 3 * 1024 * 1024 * 1024,
+    env: {
+      KINESCOPE_API_TOKEN: 'TEST_TOKEN',
+      KINESCOPE_SUBMISSIONS_PARENT_ID: 'proj-folder-uuid-123',
+    },
+  });
+  assert.equal(tooBig.ok, false);
+  assert.match(tooBig.error || '', /2 ГБ/);
+});
+
 console.log('ALL KINESCOPE & SUBMISSIONS PIPELINE TESTS PASSED');

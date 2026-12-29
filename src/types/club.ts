@@ -47,7 +47,7 @@ export type SubmissionStatus =
 
 export type TabId = 'home' | 'route' | 'lessons' | 'club' | 'profile';
 
-export type StaffRole = 'member' | 'curator' | 'admin' | 'owner';
+export type StaffRole = 'member' | 'curator' | 'admin' | 'owner' | 'tech';
 
 export type SupportPreference = 'support' | 'self_paced';
 
@@ -460,6 +460,7 @@ export interface TelegramUserProfile {
   isPreLaunch?: boolean;
   subscriptionEnforced?: boolean;
   staffRole?: StaffRole;
+  studentTestAccessEnabled?: boolean;
   assignedCuratorId?: string;
   assignedCuratorName?: string;
   curatorName: string;

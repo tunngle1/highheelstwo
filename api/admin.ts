@@ -9,17 +9,21 @@ import {
   getCuratorWorkload,
   listMembersForActor,
   loadAdminStore,
+  normalizeStaffTgId,
   resolveStaffActor,
   saveAdminStore,
   setStaffRole,
+  updateAppSettings,
   updateChatSettings,
   upsertLesson,
   upsertMemberProfile,
 } from './_adminStore.mjs';
 import type { AdminLessonEntry, AdminStoreData, StaffRole } from './_adminStore.d.ts';
 import type { SubscriptionStoreData } from './_subscriptionStore.d.ts';
+import { loadMetricsStore } from './_metricsStore.mjs';
 import { dispatchNotification, listNotificationLog } from './_notifications.mjs';
-import { loadSubmissionsStore } from './_submissionsStore.mjs';
+import { hasPostgresConfig } from './_pgStore.mjs';
+import { loadSubmissionsStore, saveSubmissionsStore, updateSubmissionRecord } from './_submissionsStore.mjs';
 import {
   applyManualAccessOverride,
   listUnmatchedPayments,
@@ -84,10 +88,13 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         return;
       }
 
-      // Публичный эндпоинт 2 актуальных ссылок чатов для конкретной участницы
+      // Публичный эндпоинт ссылок чатов и синхронизированных оценок/уровня для конкретной участницы
       if (resource === 'member_chats') {
         const tgId = readQuery(req.query, 'telegramId');
-        const member = tgId ? adminStore.members.find((m) => m.telegramId === tgId) : undefined;
+        const normTg = normalizeStaffTgId(tgId);
+        const member = normTg
+          ? adminStore.members.find((m) => normalizeStaffTgId(m.telegramId) === normTg)
+          : undefined;
         const defaultCurator = adminStore.curators[0];
         const clubChannelLink =
           member?.clubChannelLink ||
@@ -101,6 +108,15 @@ export default async function handler(req: VercelReq, res: VercelRes) {
             defaultCurator?.telegramChatLink ||
             'https://t.me/kkulakova_bot',
           clubChannelLink,
+          pointAStatus: member?.pointAStatus,
+          pointBStatus: member?.pointBStatus,
+          routeStatus: member?.routeStatus,
+          expertScores: member?.expertScores,
+          pointBScores: member?.pointBScores,
+          overrideLevel: member?.overrideLevel,
+          priorityOrder: member?.priorityOrder,
+          levelOverrides: member?.levelOverrides,
+          diagnosticUpdatedAtIso: member?.diagnosticUpdatedAtIso,
         });
         return;
       }
@@ -111,7 +127,8 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       }
 
       if (resource === 'lessons') {
-        const includeDrafts = actor.role === 'admin' || actor.role === 'owner';
+        const includeDrafts =
+          actor.role === 'admin' || actor.role === 'owner' || actor.role === 'tech';
         const lessons = includeDrafts
           ? adminStore.lessons
           : adminStore.lessons.filter((l) => l.publishStatus === 'published');
@@ -123,7 +140,10 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       const submissionsStore = await loadSubmissionsStore();
       const searchQuery = readQuery(req.query, 'q');
       const members = listMembersForActor(adminStore, actor, searchQuery).map((m) => {
-        const sub = subStore.records.find((r) => r.telegramId === m.telegramId);
+        const normMemberTg = normalizeStaffTgId(m.telegramId);
+        const sub = subStore.records.find(
+          (r) => normalizeStaffTgId(r.telegramId) === normMemberTg
+        );
         return {
           ...m,
           subscription: sub
@@ -151,7 +171,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       }
 
       if (resource === 'curators') {
-        assertRole(actor, ['admin', 'owner']);
+        assertRole(actor, ['admin', 'owner', 'tech']);
         res.status(200).json({
           ok: true,
           curators: adminStore.curators,
@@ -161,24 +181,90 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       }
 
       if (resource === 'unmatched') {
-        assertRole(actor, ['admin', 'owner']);
+        assertRole(actor, ['admin', 'owner', 'tech']);
         res.status(200).json({ ok: true, unmatchedPayments: listUnmatchedPayments(subStore) });
         return;
       }
 
       if (resource === 'notifications') {
-        assertRole(actor, ['admin', 'owner']);
+        assertRole(actor, ['admin', 'owner', 'tech']);
         const notifications = await listNotificationLog();
         res.status(200).json({ ok: true, notifications });
         return;
       }
 
       // Overview (role-scoped)
-      const isAdminOrOwner = actor.role === 'admin' || actor.role === 'owner';
-      const visibleMemberIds = new Set(members.map((m) => m.telegramId));
+      const isAdminOrOwner =
+        actor.role === 'admin' || actor.role === 'owner' || actor.role === 'tech';
+      const canManageTech = actor.role === 'owner' || actor.role === 'tech';
+      const visibleMemberIds = new Set(members.map((m) => normalizeStaffTgId(m.telegramId)));
       const scopedSubmissions = submissionsStore.submissions.filter(
-        (s) => isAdminOrOwner || visibleMemberIds.has(s.memberTelegramId)
+        (s) => isAdminOrOwner || visibleMemberIds.has(normalizeStaffTgId(s.memberTelegramId))
       );
+
+      let techDiagnostics: Record<string, unknown> | undefined;
+      if (canManageTech) {
+        const [notifications, metricsStore] = await Promise.all([
+          listNotificationLog().catch(() => []),
+          loadMetricsStore().catch(() => ({ events: [] })),
+        ]);
+        const recentErrors = (metricsStore.events || [])
+          .filter((ev: { eventType?: string }) => ev.eventType === 'error_logged')
+          .slice(0, 20);
+        const activeSubsCount = subStore.records.filter(
+          (r) => resolveEffectiveStatus(r) === 'active'
+        ).length;
+        const pendingSubsCount = submissionsStore.submissions.filter(
+          (s) => s.status === 'submitted' || s.status === 'in_review'
+        ).length;
+        techDiagnostics = {
+          storageBackend: hasPostgresConfig() ? 'postgres' : 'local_json',
+          serverTimeIso: new Date().toISOString(),
+          nodeVersion: process.version,
+          envFlags: {
+            databaseUrl: Boolean(process.env.DATABASE_URL?.trim()),
+            telegramBotToken: Boolean(process.env.TELEGRAM_BOT_TOKEN?.trim()),
+            getcourseApiKey: Boolean(process.env.GETCOURSE_API_KEY?.trim()),
+            getcourseWebhookSecret: Boolean(process.env.GETCOURSE_WEBHOOK_SECRET?.trim()),
+            kinescopeApiToken: Boolean(process.env.KINESCOPE_API_TOKEN?.trim()),
+            kinescopeProjectId: Boolean(
+              process.env.KINESCOPE_PROJECT_ID?.trim() ||
+                process.env.KINESCOPE_SUBMISSIONS_PARENT_ID?.trim()
+            ),
+            enforceSubscription: process.env.ENFORCE_SUBSCRIPTION_GATE === 'true',
+            enforceCohortStart: process.env.ENFORCE_COHORT_START !== 'false',
+            studentTestAccessEnv: process.env.ENABLE_STUDENT_TEST_ACCESS === 'true',
+          },
+          counts: {
+            members: adminStore.members.length,
+            curators: adminStore.curators.length,
+            staff: adminStore.staff.length,
+            lessonsPublished: adminStore.lessons.filter((l) => l.publishStatus === 'published')
+              .length,
+            lessonsDraft: adminStore.lessons.filter((l) => l.publishStatus === 'draft').length,
+            submissionsTotal: submissionsStore.submissions.length,
+            submissionsPending: pendingSubsCount,
+            subscriptionsTotal: subStore.records.length,
+            subscriptionsActive: activeSubsCount,
+            unmatchedPayments: listUnmatchedPayments(subStore).length,
+            notificationsSent: notifications.filter((n: { status?: string }) => n.status === 'sent').length,
+            notificationsFailed: notifications.filter((n: { status?: string }) => n.status === 'failed').length,
+            errorEvents: (metricsStore.events || []).filter(
+              (ev: { eventType?: string }) => ev.eventType === 'error_logged'
+            ).length,
+          },
+          recentNotifications: notifications.slice(0, 30),
+          recentErrors,
+        };
+      }
+
+      const appSettings = {
+        studentTestAccessEnabled: Boolean(
+          adminStore.appSettings?.studentTestAccessEnabled ||
+            process.env.ENABLE_STUDENT_TEST_ACCESS === 'true'
+        ),
+      };
+
       res.status(200).json({
         ok: true,
         actor,
@@ -188,11 +274,13 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         workload: isAdminOrOwner
           ? getCuratorWorkload(adminStore, submissionsStore.submissions)
           : [],
-        staff: actor.role === 'owner' ? adminStore.staff : [],
+        staff: canManageTech ? adminStore.staff : [],
         lessons: isAdminOrOwner
           ? adminStore.lessons
           : adminStore.lessons.filter((l) => l.publishStatus === 'published'),
         chatSettings: isAdminOrOwner ? adminStore.chatSettings : undefined,
+        appSettings,
+        techDiagnostics,
         unmatchedPayments: isAdminOrOwner ? listUnmatchedPayments(subStore) : [],
         webhookLogs: isAdminOrOwner ? listWebhookLogs(subStore) : [],
       });
@@ -248,7 +336,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       }
 
       if (action === 'manual_access') {
-        assertRole(actor, ['admin', 'owner']);
+        assertRole(actor, ['admin', 'owner', 'tech']);
         const tgId = String(body.memberTelegramId ?? body.telegramId ?? '').trim();
         const mode = body.mode === 'revoke' ? 'revoke' : 'grant';
         const untilIso = typeof body.untilIso === 'string' ? body.untilIso : null;
@@ -390,6 +478,18 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         return;
       }
 
+      if (action === 'update_app_settings') {
+        const resApp = updateAppSettings(adminStore, actor, {
+          studentTestAccessEnabled:
+            typeof body.studentTestAccessEnabled === 'boolean'
+              ? body.studentTestAccessEnabled
+              : undefined,
+        });
+        await saveAdminStore(resApp.store);
+        res.status(200).json({ ok: true, appSettings: resApp.appSettings });
+        return;
+      }
+
       if (action === 'publish_diagnostic') {
         const memberTelegramId = String(body.memberTelegramId ?? '').trim();
         const checkpoint = body.checkpoint === 'point_b' ? 'point_b' : 'point_a';
@@ -399,7 +499,19 @@ export default async function handler(req: VercelReq, res: VercelRes) {
           typeof body.expertScores === 'object' && body.expertScores !== null
             ? (body.expertScores as Record<string, number | null>)
             : undefined;
+        const overrideLevel =
+          body.overrideLevel === 1 || body.overrideLevel === 2 || body.overrideLevel === 3
+            ? (body.overrideLevel as 1 | 2 | 3)
+            : undefined;
+        const priorityOrder = Array.isArray(body.priorityOrder)
+          ? (body.priorityOrder.filter((s) => typeof s === 'string') as string[])
+          : undefined;
+        const levelOverrides =
+          typeof body.levelOverrides === 'object' && body.levelOverrides !== null
+            ? (body.levelOverrides as Record<string, 1 | 2 | 3>)
+            : undefined;
 
+        const diagnosticUpdatedAtIso = new Date().toISOString();
         const updated = upsertMemberProfile(adminStore, {
           telegramId: memberTelegramId,
           pointAStatus: checkpoint === 'point_a' ? 'approved' : undefined,
@@ -407,13 +519,50 @@ export default async function handler(req: VercelReq, res: VercelRes) {
           routeStatus: checkpoint === 'point_a' ? 'curator_confirmed' : undefined,
           expertScores: checkpoint === 'point_a' ? expertScores : undefined,
           pointBScores: checkpoint === 'point_b' ? expertScores : undefined,
+          overrideLevel,
+          priorityOrder,
+          levelOverrides,
+          diagnosticUpdatedAtIso,
         });
         adminStore = updated.store;
         await saveAdminStore(adminStore);
 
+        if (checkpoint === 'point_a') {
+          try {
+            const subStore = await loadSubmissionsStore();
+            const normTarget = normalizeStaffTgId(memberTelegramId);
+            const pendingDiags = subStore.submissions.filter(
+              (s) =>
+                normalizeStaffTgId(s.memberTelegramId) === normTarget &&
+                s.type === 'diagnostic' &&
+                (s.status === 'submitted' || s.status === 'in_review')
+            );
+            let curStore = subStore;
+            let changed = false;
+            for (const d of pendingDiags) {
+              const r = updateSubmissionRecord(curStore, {
+                submissionId: d.id,
+                action: 'review',
+                decision: 'approved',
+                curatorName: actor.name,
+                feedback: 'Точка А проверена, маршрут подтверждён.',
+              });
+              if (r.found) {
+                curStore = r.store;
+                changed = true;
+              }
+            }
+            if (changed) {
+              await saveSubmissionsStore(curStore);
+            }
+          } catch {
+            // Non-blocking submission sync
+          }
+        }
+
         const eventType = checkpoint === 'point_b' ? 'point_b_published' : 'route_confirmed';
         const notification = await dispatchNotification({
-          eventKey: `${eventType}:${memberTelegramId}:${new Date().toISOString().slice(0, 10)}`,
+          eventKey: `${eventType}:${memberTelegramId}:${diagnosticUpdatedAtIso}`,
           eventType,
           telegramId: memberTelegramId,
         }).catch(() => null);

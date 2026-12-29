@@ -18,6 +18,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Server,
   Shield,
   Sparkles,
   Trash2,
@@ -40,6 +41,7 @@ import {
   publishDiagnosticApi,
   setStaffRoleApi,
   staffLoginApi,
+  updateAppSettingsApi,
   updateChatSettingsApi,
   upsertLessonApi,
   type AdminOverviewResponse,
@@ -101,6 +103,7 @@ interface CuratorDrawerProps {
       priorityOrder?: SkillId[];
       levelOverrides?: Partial<Record<SkillId, DifficultyLevel>>;
       adjustmentReasons?: string[];
+      overrideLevel?: DifficultyLevel;
     }
   ) => void;
   onUpdateRoute?: (params: {
@@ -121,7 +124,7 @@ interface CuratorDrawerProps {
   }) => void;
 }
 
-type StudioTab = 'lessons' | 'members' | 'curators' | 'reviews' | 'metrics' | 'roles';
+type StudioTab = 'lessons' | 'members' | 'curators' | 'reviews' | 'metrics' | 'roles' | 'tech';
 
 const LEVEL_LABELS: Record<1 | 2 | 3, string> = {
   1: 'Новичок',
@@ -131,10 +134,15 @@ const LEVEL_LABELS: Record<1 | 2 | 3, string> = {
 
 const ROLE_LABELS: Record<StaffRole, string> = {
   owner: 'Владелец',
+  tech: 'Тех. специалист',
   admin: 'Администратор',
   curator: 'Куратор',
   member: 'Участница',
 };
+
+function normTg(raw?: string | null): string {
+  return String(raw || '').trim().replace(/^tg_/i, '').toLowerCase();
+}
 
 const SUB_STATUS_LABELS: Record<string, { label: string; className: string }> = {
   active: { label: 'Активна', className: 'bg-[#E3F9E5] text-[#1E6B38]' },
@@ -253,9 +261,13 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   onStartReview,
   onPublishExpertDiagnostic,
 }) => {
+  const autoStaffRole: StaffRole | null =
+    user.staffRole && user.staffRole !== 'member' ? user.staffRole : null;
   const [passcode, setPasscode] = useState('');
   const [authedCode, setAuthedCode] = useState('');
-  const [staffRole, setStaffRole] = useState<StaffRole | null>(allowStaffTabs ? 'curator' : null);
+  const [staffRole, setStaffRole] = useState<StaffRole | null>(
+    autoStaffRole ?? (allowStaffTabs ? 'curator' : null)
+  );
   const [authError, setAuthError] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
 
@@ -286,6 +298,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
 
   // Кураторы и чаты
   const [newCuratorName, setNewCuratorName] = useState('');
+  const [newCuratorTgId, setNewCuratorTgId] = useState('');
   const [newCuratorLink, setNewCuratorLink] = useState('https://t.me/');
   const [curatorChatEdits, setCuratorChatEdits] = useState<Record<string, string>>({});
   const [clubChannelDraft, setClubChannelDraft] = useState('');
@@ -315,6 +328,11 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   const [selectedReasons, setSelectedReasons] = useState<string[]>([]);
   const [activeSubId, setActiveSubId] = useState<string | null>(null);
   const [refreshingVideoId, setRefreshingVideoId] = useState<string | null>(null);
+  const [reuploadSubId, setReuploadSubId] = useState<string | null>(null);
+  const [reuploadReason, setReuploadReason] = useState('');
+  const [reuploadSending, setReuploadSending] = useState(false);
+  const [curatorOverrideLevel, setCuratorOverrideLevel] = useState<DifficultyLevel | null>(null);
+  const [testAccessSaving, setTestAccessSaving] = useState(false);
 
   const showToast = (text: string, tone: 'success' | 'error' = 'success') => {
     setToast({ text, tone });
@@ -330,15 +348,25 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
     if (ov.ok) {
       setOverview(ov);
     }
-    if (role === 'admin' || role === 'owner') {
+    if (role === 'admin' || role === 'owner' || role === 'tech') {
       const mr = await fetchMetricsReport({ passcode: code, staffId: user.telegramId });
       if (mr.ok && mr.report) setMetricsReport(mr.report);
     }
   };
 
+  // Авто-вход зарегистрированных сотрудников по telegramId без ввода PIN-кода (#5)
+  useEffect(() => {
+    if (!open || !autoStaffRole) return;
+    setActiveStaffContext(authedCode, user.telegramId);
+    setStaffRole(autoStaffRole);
+    void loadStaffData(authedCode, autoStaffRole, memberSearch);
+  }, [open, autoStaffRole, user.telegramId]);
+
   useEffect(() => {
     if (!open || !staffRole) return;
-    if (initialMode === 'stats' && (staffRole === 'admin' || staffRole === 'owner')) {
+    if (staffRole === 'tech') {
+      setTab('tech');
+    } else if (initialMode === 'stats' && (staffRole === 'admin' || staffRole === 'owner')) {
       setTab('metrics');
     } else if (staffRole === 'admin' || staffRole === 'owner') {
       setTab('lessons');
@@ -373,8 +401,9 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
 
   if (!open) return null;
 
-  const isAdminOrOwner = staffRole === 'admin' || staffRole === 'owner';
-  const isOwner = staffRole === 'owner';
+  const isAdminOrOwner = staffRole === 'admin' || staffRole === 'owner' || staffRole === 'tech';
+  const isOwner = staffRole === 'owner' || staffRole === 'tech';
+  const isTechOrOwner = staffRole === 'owner' || staffRole === 'tech';
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -409,7 +438,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   };
 
   const handleSaveLesson = async (nextStatus?: 'draft' | 'published') => {
-    if (!editorLesson || !authedCode) return;
+    if (!editorLesson || !staffRole) return;
     if (!editorLesson.title.trim()) {
       showToast('Укажите название урока перед сохранением.', 'error');
       return;
@@ -452,7 +481,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   };
 
   const handleQuickTogglePublish = async (lesson: AdminLessonEntry) => {
-    if (!authedCode) return;
+    if (!staffRole) return;
     const nextStatus = lesson.publishStatus === 'published' ? 'draft' : 'published';
     const res = await upsertLessonApi(
       authedCode,
@@ -476,7 +505,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   };
 
   const handleDeleteLesson = async (lessonId: string) => {
-    if (!authedCode || !lessonId) return;
+    if (!staffRole || !lessonId) return;
     const res = await deleteLessonApi(authedCode, lessonId, user.telegramId);
     setConfirmDeleteId(null);
     if (!res.ok) {
@@ -529,37 +558,75 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
       (Object.keys(manualLevelOverrides).length > 0 ||
         (route?.prioritySkills && manualPriorityOrder.join(',') !== route.prioritySkills.join(',')) ||
         selectedReasons.length > 0);
-    onPublishExpertDiagnostic?.(expertScores, {
-      targetCheckpoint: selectedCheckpoint,
-      ...(hasManualOverride
-        ? {
-            priorityOrder: manualPriorityOrder,
-            levelOverrides: manualLevelOverrides,
-            adjustmentReasons: selectedReasons.length > 0 ? selectedReasons : ['По видео Точки А'],
-          }
-        : {}),
-    });
-    if (authedCode) {
+    const shouldSendOverride = Boolean(
+      selectedCheckpoint === 'point_a' && (hasManualOverride || curatorOverrideLevel)
+    );
+    if (normTg(memberTgId) === normTg(user.telegramId)) {
+      onPublishExpertDiagnostic?.(expertScores, {
+        targetCheckpoint: selectedCheckpoint,
+        overrideLevel: curatorOverrideLevel ?? undefined,
+        ...(hasManualOverride
+          ? {
+              priorityOrder: manualPriorityOrder,
+              levelOverrides: manualLevelOverrides,
+              adjustmentReasons: selectedReasons.length > 0 ? selectedReasons : ['По видео Точки А'],
+            }
+          : {}),
+      });
+    }
+    if (staffRole) {
       const apiRes = await publishDiagnosticApi(
         authedCode,
         {
           memberTelegramId: memberTgId,
           checkpoint: selectedCheckpoint,
           expertScores: expertScores as Record<string, number | null>,
+          overrideLevel: curatorOverrideLevel ?? undefined,
+          ...(shouldSendOverride
+            ? {
+                priorityOrder: manualPriorityOrder,
+                levelOverrides: manualLevelOverrides as Record<string, 1 | 2 | 3>,
+              }
+            : {}),
         },
         user.telegramId
       );
       if (!apiRes.ok) {
-        showToast(`Сохранено локально (${apiRes.error})`, 'error');
+        showToast(`Не удалось сохранить на сервере (${apiRes.error})`, 'error');
         return;
       }
-      await loadStaffData(authedCode, staffRole || 'curator', memberSearch);
+      await loadStaffData(authedCode, staffRole, memberSearch);
     }
     showToast(
       selectedCheckpoint === 'point_a'
-        ? 'Оценки Точки А опубликованы — маршрут пересчитан.'
-        : 'Итоговые оценки Точки Б опубликованы (новый месяц не запускается автоматически).'
+        ? 'Оценки, уровень и маршрут сохранены и отправлены ученице!'
+        : 'Итоговые оценки Точки Б опубликованы.'
     );
+  };
+
+  const handleRequestReupload = async (sub: PracticeSubmission) => {
+    setReuploadSending(true);
+    const reason =
+      reuploadReason.trim() || 'Пожалуйста, запиши и загрузи видео повторно.';
+    const updated = await updateSubmissionOnServer({
+      submissionId: sub.id,
+      action: 'review',
+      curatorName: user.firstName || 'Куратор клуба',
+      decision: 'more_video_needed',
+      feedback: reason,
+    });
+    setReuploadSending(false);
+    setReuploadSubId(null);
+    setReuploadReason('');
+    if (updated) {
+      onSyncSubmission?.(updated);
+      if (staffRole) {
+        await loadStaffData(authedCode, staffRole, memberSearch);
+      }
+      showToast('Отправлено на повторную загрузку — ученица получила уведомление.');
+    } else {
+      showToast('Не удалось отправить запрос на повторную загрузку.', 'error');
+    }
   };
 
   const handleRefreshVideo = async (sub: PracticeSubmission) => {
@@ -593,6 +660,9 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   const navTabs: Array<{ id: StudioTab; label: string; count?: number; icon: typeof Film }> =
     isAdminOrOwner
       ? [
+          ...(isTechOrOwner
+            ? [{ id: 'tech' as const, label: 'Тех. кабинет', icon: Server }]
+            : []),
           { id: 'lessons', label: 'Уроки', count: totalLessons || undefined, icon: Video },
           { id: 'members', label: 'Участницы', count: totalMembers || undefined, icon: Users },
           { id: 'curators', label: 'Кураторы и чаты', count: overview?.curators?.length || undefined, icon: UserCheck },
@@ -625,7 +695,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                     {ROLE_LABELS[staffRole]}
                   </span>
                 ) : (
-                  <span>Куратор · Администратор · Владелец</span>
+                  <span>Куратор · Администратор · Владелец · Тех. спец.</span>
                 )}
               </div>
             </div>
@@ -745,7 +815,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                         setTab(item.id);
                         setEditorLesson(null);
                         setConfirmDeleteId(null);
-                        if (authedCode && staffRole) {
+                        if (staffRole) {
                           void loadStaffData(authedCode, staffRole, memberSearch);
                         }
                       }}
@@ -1422,7 +1492,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                         value={memberSearch}
                         onChange={(e) => setMemberSearch(e.target.value)}
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter' && authedCode && staffRole) {
+                          if (e.key === 'Enter' && staffRole) {
                             void loadStaffData(authedCode, staffRole, memberSearch);
                           }
                         }}
@@ -1433,7 +1503,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() =>
-                        authedCode && staffRole && void loadStaffData(authedCode, staffRole, memberSearch)
+                        staffRole && void loadStaffData(authedCode, staffRole, memberSearch)
                       }
                       className="min-h-[42px] rounded-full bg-[#111111] px-5 text-xs font-bold text-white"
                     >
@@ -1466,7 +1536,6 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                       <button
                         type="button"
                         onClick={() =>
-                          authedCode &&
                           staffRole &&
                           void loadStaffData(authedCode, staffRole, memberSearch)
                         }
@@ -1666,23 +1735,27 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                     <select
                                       value={m.assignedCuratorId || ''}
                                       onChange={async (e) => {
-                                        if (!authedCode) return;
+                                        const nextCurId = e.target.value;
+                                        if (!staffRole || !nextCurId) return;
                                         const res = await assignCuratorApi(
                                           authedCode,
                                           {
                                             memberTelegramId: m.telegramId,
-                                            curatorId: e.target.value,
+                                            curatorId: nextCurId,
                                             curatorChatLink: chatLinkVal || undefined,
                                           },
                                           user.telegramId
                                         );
                                         if (res.ok) {
-                                          await loadStaffData(authedCode, staffRole!, memberSearch);
-                                          showToast('Куратор обновлён — прежний сразу потерял доступ.');
+                                          await loadStaffData(authedCode, staffRole, memberSearch);
+                                          showToast('Куратор назначен вручную — прежний потерял доступ.');
+                                        } else {
+                                          showToast(res.error || 'Не удалось назначить куратора.', 'error');
                                         }
                                       }}
                                       className="min-h-[38px] w-full rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3 text-xs font-semibold"
                                     >
+                                      <option value="">— Выберите куратора —</option>
                                       {(overview?.curators ?? []).map((c) => (
                                         <option key={c.id} value={c.id}>
                                           {c.name}
@@ -1726,7 +1799,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                         <button
                                           type="button"
                                           onClick={async () => {
-                                            if (!authedCode) return;
+                                            if (!staffRole) return;
                                             const res = await assignMemberChatLinksApi(
                                               authedCode,
                                               {
@@ -1737,7 +1810,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                               user.telegramId
                                             );
                                             if (res.ok) {
-                                              await loadStaffData(authedCode, staffRole!, memberSearch);
+                                              await loadStaffData(authedCode, staffRole, memberSearch);
                                               showToast('Ссылки на чаты участницы сохранены.');
                                             } else {
                                               showToast(res.error || 'Не удалось сохранить ссылки.', 'error');
@@ -1770,7 +1843,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                       <button
                                         type="button"
                                         onClick={async () => {
-                                          if (!authedCode) return;
+                                          if (!staffRole) return;
                                           const res = await grantOrRevokeManualAccessApi(
                                             authedCode,
                                             {
@@ -1781,7 +1854,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                             user.telegramId
                                           );
                                           if (res.ok) {
-                                            await loadStaffData(authedCode, staffRole!, memberSearch);
+                                            await loadStaffData(authedCode, staffRole, memberSearch);
                                             showToast(`Доступ для ${m.name} выдан до ${manualDate}.`);
                                           } else {
                                             showToast(res.error || 'Ошибка.', 'error');
@@ -1794,7 +1867,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                       <button
                                         type="button"
                                         onClick={async () => {
-                                          if (!authedCode) return;
+                                          if (!staffRole) return;
                                           const res = await grantOrRevokeManualAccessApi(
                                             authedCode,
                                             {
@@ -1804,7 +1877,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                             user.telegramId
                                           );
                                           if (res.ok) {
-                                            await loadStaffData(authedCode, staffRole!, memberSearch);
+                                            await loadStaffData(authedCode, staffRole, memberSearch);
                                             showToast(`Доступ для ${m.name} отозван.`);
                                           } else {
                                             showToast(res.error || 'Ошибка.', 'error');
@@ -1848,7 +1921,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                           onChange={async (e) => {
                             const checked = e.target.checked;
                             setAutoDistributeDraft(checked);
-                            if (!authedCode) return;
+                            if (!staffRole) return;
                             const res = await updateChatSettingsApi(
                               authedCode,
                               {
@@ -1857,7 +1930,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                               user.telegramId
                             );
                             if (res.ok) {
-                              await loadStaffData(authedCode, staffRole!, memberSearch);
+                              await loadStaffData(authedCode, staffRole, memberSearch);
                               showToast(
                                 checked
                                   ? 'Автораспределение новых участниц включено.'
@@ -1886,7 +1959,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                         <button
                           type="button"
                           onClick={async () => {
-                            if (!authedCode || !clubChannelDraft.trim()) return;
+                            if (!staffRole || !clubChannelDraft.trim()) return;
                             const res = await updateChatSettingsApi(
                               authedCode,
                               {
@@ -1896,7 +1969,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                               user.telegramId
                             );
                             if (res.ok) {
-                              await loadStaffData(authedCode, staffRole!, memberSearch);
+                              await loadStaffData(authedCode, staffRole, memberSearch);
                               showToast('Ссылка на канал клуба обновлена.');
                             } else {
                               showToast(res.error || 'Не удалось сохранить ссылку.', 'error');
@@ -1926,7 +1999,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                             <button
                               type="button"
                               onClick={async () => {
-                                if (!authedCode) return;
+                                if (!staffRole) return;
                                 const nextPool = (overview?.chatSettings?.curatorChatPool ?? []).filter(
                                   (p) => p.id !== item.id
                                 );
@@ -1938,7 +2011,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                   user.telegramId
                                 );
                                 if (res.ok) {
-                                  await loadStaffData(authedCode, staffRole!, memberSearch);
+                                  await loadStaffData(authedCode, staffRole, memberSearch);
                                   showToast('Чат удалён из пула.');
                                 }
                               }}
@@ -1969,7 +2042,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                         <button
                           type="button"
                           onClick={async () => {
-                            if (!authedCode || !newPoolTitle.trim() || !newPoolLink.trim()) {
+                            if (!staffRole || !newPoolTitle.trim() || !newPoolLink.trim()) {
                               showToast('Заполните название и ссылку чата.', 'error');
                               return;
                             }
@@ -1991,7 +2064,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                             if (res.ok) {
                               setNewPoolTitle('');
                               setNewPoolLink('https://t.me/');
-                              await loadStaffData(authedCode, staffRole!, memberSearch);
+                              await loadStaffData(authedCode, staffRole, memberSearch);
                               showToast('Чат добавлен в пул распределения.');
                             }
                           }}
@@ -2006,14 +2079,14 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                         <button
                           type="button"
                           onClick={async () => {
-                            if (!authedCode) return;
+                            if (!staffRole) return;
                             const res = await autoDistributeChatsApi(
                               authedCode,
                               false,
                               user.telegramId
                             );
                             if (res.ok) {
-                              await loadStaffData(authedCode, staffRole!, memberSearch);
+                              await loadStaffData(authedCode, staffRole, memberSearch);
                               showToast(
                                 `Распределено участниц по чатам: ${res.updatedCount ?? 0}.`
                               );
@@ -2032,7 +2105,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
 
                   <div className="rounded-[22px] border border-[#E5DEE2] bg-white p-4 space-y-3 sm:p-5">
                     <h3 className="text-sm font-extrabold text-[#111111]">Добавить куратора</h3>
-                    <div className="grid gap-2.5 sm:grid-cols-2">
+                    <div className="grid gap-2.5 sm:grid-cols-3">
                       <input
                         type="text"
                         value={newCuratorName}
@@ -2041,17 +2114,24 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                         className="min-h-[42px] rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3.5 text-xs focus:border-[#E91E78] focus:bg-white focus:outline-none"
                       />
                       <input
+                        type="text"
+                        value={newCuratorTgId}
+                        onChange={(e) => setNewCuratorTgId(e.target.value)}
+                        placeholder="Telegram ID (для входа)"
+                        className="min-h-[42px] rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3.5 text-xs focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                      />
+                      <input
                         type="url"
                         value={newCuratorLink}
                         onChange={(e) => setNewCuratorLink(e.target.value)}
-                        placeholder="Ссылка на Telegram-чат"
+                        placeholder="Ссылка на общий Telegram-чат"
                         className="min-h-[42px] rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3.5 text-xs focus:border-[#E91E78] focus:bg-white focus:outline-none"
                       />
                     </div>
                     <button
                       type="button"
                       onClick={async () => {
-                        if (!authedCode || !newCuratorName.trim()) {
+                        if (!staffRole || !newCuratorName.trim()) {
                           showToast('Введите имя куратора.', 'error');
                           return;
                         }
@@ -2059,15 +2139,17 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                           authedCode,
                           {
                             name: newCuratorName,
+                            telegramId: newCuratorTgId.trim() || undefined,
                             telegramChatLink: newCuratorLink,
                           },
                           user.telegramId
                         );
                         if (res.ok) {
                           setNewCuratorName('');
+                          setNewCuratorTgId('');
                           setNewCuratorLink('https://t.me/');
-                          await loadStaffData(authedCode, staffRole!, memberSearch);
-                          showToast('Куратор добавлен.');
+                          await loadStaffData(authedCode, staffRole, memberSearch);
+                          showToast('Куратор добавлен и синхронизирован с командой.');
                         } else {
                           showToast(res.error || 'Не удалось добавить куратора.', 'error');
                         }
@@ -2128,7 +2210,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                             <button
                               type="button"
                               onClick={async () => {
-                                if (!authedCode) return;
+                                if (!staffRole) return;
                                 const res = await addCuratorApi(
                                   authedCode,
                                   {
@@ -2139,7 +2221,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                   user.telegramId
                                 );
                                 if (res.ok) {
-                                  await loadStaffData(authedCode, staffRole!, memberSearch);
+                                  await loadStaffData(authedCode, staffRole, memberSearch);
                                   showToast(`Ссылка чата для ${w.name} обновлена.`);
                                 }
                               }}
@@ -2280,6 +2362,16 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                 type="button"
                                 onClick={() => {
                                   setSelectedCuratorMemberId(m.telegramId);
+                                  setCuratorOverrideLevel(m.overrideLevel ?? null);
+                                  setExpertScores(
+                                    (m.expertScores as ExpertSkillScores) ?? createEmptyExpertScores()
+                                  );
+                                  if (m.priorityOrder && m.priorityOrder.length === 6) {
+                                    setManualPriorityOrder(m.priorityOrder as SkillId[]);
+                                  }
+                                  if (m.levelOverrides) {
+                                    setManualLevelOverrides(m.levelOverrides as Partial<Record<SkillId, DifficultyLevel>>);
+                                  }
                                   setSelectedCheckpoint(
                                     m.pointBStatus === 'submitted' || m.pointBStatus === 'in_review'
                                       ? 'point_b'
@@ -2342,11 +2434,12 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                 }
 
                 // --- ШАГ 2: КАРТОЧКА УЧАСТНИЦЫ ---
+                const selectedMemberNormTg = normTg(selectedMember.telegramId);
                 const allVisibleSubs = [
                   ...(overview?.submissions ?? []).filter(
-                    (s) => s.memberTelegramId === selectedMember.telegramId
+                    (s) => normTg(s.memberTelegramId) === selectedMemberNormTg
                   ),
-                  ...(selectedMember.telegramId === user.telegramId ? submissions : []),
+                  ...(selectedMemberNormTg === normTg(user.telegramId) ? submissions : []),
                 ].filter((s, idx, arr) => arr.findIndex((x) => x.id === s.id) === idx);
 
                 const subsByTab = allVisibleSubs.filter((s) =>
@@ -2356,8 +2449,6 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                     ? s.type === 'point_b'
                     : s.type === 'practice' || s.type === 'checkpoint'
                 );
-                const currentSub =
-                  subsByTab.find((s) => s.id === activeSubId) ?? subsByTab[0] ?? null;
 
                 const memberScores = selectedMember.initialScores ?? initialScores;
                 const memberDirection = selectedMember.directionId
@@ -2466,57 +2557,108 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                         </div>
                       </div>
 
-                      {currentSub ? (
-                        <div className="space-y-2.5">
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <span className="font-bold text-[#111111]">{currentSub.videoTitle}</span>
-                            <span className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${formatCheckpointStatusRu(currentSub.status).className}`}>
-                              {formatCheckpointStatusRu(currentSub.status).label}
-                            </span>
-                          </div>
+                      {subsByTab.length > 0 ? (
+                        <div className="space-y-4">
+                          {subsByTab.map((sub, subIdx) => (
+                            <div
+                              key={sub.id}
+                              className="space-y-2.5 rounded-2xl border border-[#EAE3E6] bg-[#FAF8F6]/70 p-3.5"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <span className="font-bold text-[#111111]">
+                                  {subsByTab.length > 1 ? `${subIdx + 1}. ` : ''}
+                                  {sub.videoTitle}
+                                </span>
+                                <span
+                                  className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${formatCheckpointStatusRu(sub.status).className}`}
+                                >
+                                  {formatCheckpointStatusRu(sub.status).label}
+                                </span>
+                              </div>
 
-                          {currentSub.kinescopeEmbedUrl ? (
-                            <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black">
-                              <iframe
-                                src={currentSub.kinescopeEmbedUrl}
-                                title={currentSub.videoTitle}
-                                allow="autoplay; fullscreen; picture-in-picture"
-                                allowFullScreen
-                                className="h-full w-full"
-                              />
+                              {sub.kinescopeEmbedUrl ? (
+                                <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black">
+                                  <iframe
+                                    src={sub.kinescopeEmbedUrl}
+                                    title={sub.videoTitle}
+                                    allow="autoplay; fullscreen; picture-in-picture"
+                                    allowFullScreen
+                                    className="h-full w-full"
+                                  />
+                                </div>
+                              ) : (
+                                <p className="rounded-xl bg-white px-3.5 py-3 text-xs text-[#6F686C]">
+                                  Ссылка или локальный файл: {sub.videoUrl || '—'}
+                                </p>
+                              )}
+
+                              <div className="flex flex-wrap gap-2">
+                                {sub.kinescopeVideoId && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleRefreshVideo(sub)}
+                                    disabled={refreshingVideoId === sub.id}
+                                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#E5DEE2] bg-white px-3.5 text-xs font-bold text-[#111111]"
+                                  >
+                                    <RefreshCw
+                                      className={`h-3.5 w-3.5 ${
+                                        refreshingVideoId === sub.id ? 'animate-spin' : ''
+                                      }`}
+                                    />
+                                    <span>Обновить плеер</span>
+                                  </button>
+                                )}
+                                {onStartReview && sub.status === 'submitted' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onStartReview(sub.id)}
+                                    className="min-h-[36px] rounded-full bg-white px-3.5 text-xs font-bold text-[#111111] border border-[#E5DEE2]"
+                                  >
+                                    Взять в проверку
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setReuploadSubId(reuploadSubId === sub.id ? null : sub.id);
+                                    setReuploadReason('');
+                                  }}
+                                  className="min-h-[36px] rounded-full border border-[#D94343]/40 bg-[#FEE2E2]/60 px-3.5 text-xs font-bold text-[#991B1B] hover:bg-[#FEE2E2]"
+                                >
+                                  Отправить на повторную загрузку
+                                </button>
+                              </div>
+
+                              {reuploadSubId === sub.id && (
+                                <div className="space-y-2 rounded-xl border border-[#D94343]/30 bg-white p-3">
+                                  <textarea
+                                    rows={2}
+                                    value={reuploadReason}
+                                    onChange={(e) => setReuploadReason(e.target.value)}
+                                    placeholder="Комментарий ученице (необязательно), например: сними ближе и со светом"
+                                    className="w-full rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3 py-2 text-xs focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                                  />
+                                  <div className="flex gap-2">
+                                    <button
+                                      type="button"
+                                      disabled={reuploadSending}
+                                      onClick={() => void handleRequestReupload(sub)}
+                                      className="min-h-[36px] rounded-full bg-[#D94343] px-4 text-xs font-bold text-white disabled:opacity-50"
+                                    >
+                                      {reuploadSending ? 'Отправляем...' : 'Подтвердить запрос'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setReuploadSubId(null)}
+                                      className="min-h-[36px] rounded-full border border-[#E5DEE2] bg-white px-4 text-xs font-bold text-[#6F686C]"
+                                    >
+                                      Отмена
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
                             </div>
-                          ) : (
-                            <p className="rounded-xl bg-[#FAF8F6] px-3.5 py-3 text-xs text-[#6F686C]">
-                              Ссылка или локальный файл: {currentSub.videoUrl || '—'}
-                            </p>
-                          )}
-
-                          <div className="flex flex-wrap gap-2">
-                            {currentSub.kinescopeVideoId && (
-                              <button
-                                type="button"
-                                onClick={() => void handleRefreshVideo(currentSub)}
-                                disabled={refreshingVideoId === currentSub.id}
-                                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#E5DEE2] px-3.5 text-xs font-bold text-[#111111]"
-                              >
-                                <RefreshCw
-                                  className={`h-3.5 w-3.5 ${
-                                    refreshingVideoId === currentSub.id ? 'animate-spin' : ''
-                                  }`}
-                                />
-                                <span>Обновить плеер</span>
-                              </button>
-                            )}
-                            {onStartReview && currentSub.status === 'submitted' && (
-                              <button
-                                type="button"
-                                onClick={() => onStartReview(currentSub.id)}
-                                className="min-h-[36px] rounded-full bg-[#FAF8F6] px-3.5 text-xs font-bold text-[#111111]"
-                              >
-                                Взять в проверку
-                              </button>
-                            )}
-                          </div>
+                          ))}
                         </div>
                       ) : (
                         <div className="rounded-xl border border-dashed border-[#D8CED3] bg-[#FAF8F6] p-5 text-center text-xs text-[#6F686C]">
@@ -2603,6 +2745,40 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                           );
                         })}
                       </div>
+
+                      {/* Уровень ученицы (куратор может сменить и пересчитать маршрут — #23) */}
+                      {selectedCheckpoint === 'point_a' && (
+                        <div className="rounded-xl border border-[#E5DEE2] bg-[#FAF8F6] p-3 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs font-bold text-[#111111]">
+                              Уровень ученицы (при сохранении маршрут пересчитается)
+                            </p>
+                            {curatorOverrideLevel && (
+                              <span className="text-[10.5px] font-bold text-[#E91E78]">
+                                Выбран: {LEVEL_LABELS[curatorOverrideLevel]}
+                              </span>
+                            )}
+                          </div>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {([1, 2, 3] as DifficultyLevel[]).map((lvl) => (
+                              <button
+                                key={lvl}
+                                type="button"
+                                onClick={() =>
+                                  setCuratorOverrideLevel((prev) => (prev === lvl ? null : lvl))
+                                }
+                                className={`min-h-[36px] rounded-full text-xs font-bold transition-colors ${
+                                  curatorOverrideLevel === lvl
+                                    ? 'bg-[#111111] text-white'
+                                    : 'border border-[#DDD5D9] bg-white text-[#5E575B] hover:border-[#111111]'
+                                }`}
+                              >
+                                {lvl} · {LEVEL_LABELS[lvl]}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
 
                       {/* Опциональная ручная корректировка маршрута (только для Точки А, учитывается в метрике 17) */}
                       {selectedCheckpoint === 'point_a' && (
@@ -2740,7 +2916,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() =>
-                        authedCode &&
+                        staffRole &&
                         void downloadMetricsCsv({ passcode: authedCode, staffId: user.telegramId })
                       }
                       className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#111111] px-4 text-xs font-bold text-white hover:bg-[#E91E78]"
@@ -2989,13 +3165,15 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                       >
                         <option value="curator">Куратор</option>
                         <option value="admin">Администратор</option>
+                        <option value="tech">Тех. специалист</option>
+                        <option value="owner">Владелец</option>
                         <option value="member">Отозвать роль</option>
                       </select>
                     </div>
                     <button
                       type="button"
                       onClick={async () => {
-                        if (!authedCode || !roleTgId.trim()) {
+                        if (!staffRole || !roleTgId.trim()) {
                           showToast('Введите Telegram ID сотрудника.', 'error');
                           return;
                         }
@@ -3011,7 +3189,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                         if (res.ok) {
                           setRoleTgId('');
                           setRoleName('');
-                          await loadStaffData(authedCode, staffRole!, memberSearch);
+                          await loadStaffData(authedCode, staffRole, memberSearch);
                           showToast('Роль сотрудника обновлена.');
                         } else {
                           showToast(res.error || 'Недостаточно прав.', 'error');
@@ -3039,6 +3217,233 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                       </div>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {/* ============ TAB: ТЕХ. КАБИНЕТ (TECH & OWNER) ============ */}
+              {tab === 'tech' && isTechOrOwner && (
+                <div className="space-y-4 text-xs">
+                  {/* 1. Временный тестовый доступ для участниц (#22) */}
+                  <section className="rounded-[22px] border border-[#E91E78]/35 bg-[#FDF2F8] p-4 sm:p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[10.5px] font-extrabold tracking-wide text-[#BE185D] uppercase">
+                          Временный переключатель для теста
+                        </p>
+                        <h3 className="mt-0.5 text-sm font-extrabold text-[#111111]">
+                          Тестовый доступ для участниц (открыть всё)
+                        </h3>
+                        <p className="mt-1 text-[11.5px] text-[#5E575B]">
+                          Когда включено, обходятся блокировки 4/11 января, подтверждения маршрута и
+                          недели 4 (Точка Б). Выключите перед официальным запуском!
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={testAccessSaving}
+                        onClick={async () => {
+                          const nextVal = !overview?.appSettings?.studentTestAccessEnabled;
+                          setTestAccessSaving(true);
+                          const res = await updateAppSettingsApi(
+                            authedCode,
+                            { studentTestAccessEnabled: nextVal },
+                            user.telegramId
+                          );
+                          setTestAccessSaving(false);
+                          if (res.ok && staffRole) {
+                            await loadStaffData(authedCode, staffRole, memberSearch);
+                            showToast(
+                              nextVal
+                                ? 'Тестовый доступ для участниц ВКЛЮЧЁН.'
+                                : 'Тестовый доступ для участниц ВЫКЛЮЧЕН.'
+                            );
+                          } else {
+                            showToast(res.error || 'Не удалось переключить режим.', 'error');
+                          }
+                        }}
+                        className={`min-h-[42px] shrink-0 rounded-full px-5 text-xs font-extrabold transition-colors disabled:opacity-50 ${
+                          overview?.appSettings?.studentTestAccessEnabled
+                            ? 'bg-[#E91E78] text-white'
+                            : 'bg-[#111111] text-white'
+                        }`}
+                      >
+                        {overview?.appSettings?.studentTestAccessEnabled ? 'ВКЛ · выключить' : 'ВЫКЛ · включить'}
+                      </button>
+                    </div>
+                  </section>
+
+                  {/* 2. Система, БД и переменные окружения (только булевы флаги, без секретов!) */}
+                  {overview?.techDiagnostics ? (
+                    <>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <section className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-2">
+                          <h4 className="font-extrabold text-[#111111]">Сервер и база данных</h4>
+                          <div className="flex justify-between">
+                            <span className="text-[#6F686C]">Хранилище</span>
+                            <strong
+                              className={
+                                overview.techDiagnostics.storageBackend === 'postgres'
+                                  ? 'text-[#1E6B38]'
+                                  : 'text-[#92400E]'
+                              }
+                            >
+                              {overview.techDiagnostics.storageBackend === 'postgres'
+                                ? 'PostgreSQL'
+                                : 'Локальный JSON'}
+                            </strong>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-[#6F686C]">Node.js</span>
+                            <strong>{overview.techDiagnostics.nodeVersion}</strong>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-[#6F686C]">Время сервера</span>
+                            <strong>{formatDateShort(overview.techDiagnostics.serverTimeIso)}</strong>
+                          </div>
+                        </section>
+
+                        <section className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-1.5">
+                          <h4 className="font-extrabold text-[#111111]">Готовность ENV-переменных</h4>
+                          <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                            {[
+                              ['DATABASE_URL', overview.techDiagnostics.envFlags.databaseUrl],
+                              ['TELEGRAM_BOT_TOKEN', overview.techDiagnostics.envFlags.telegramBotToken],
+                              ['GETCOURSE_API_KEY', overview.techDiagnostics.envFlags.getcourseApiKey],
+                              ['GC_WEBHOOK_SECRET', overview.techDiagnostics.envFlags.getcourseWebhookSecret],
+                              ['KINESCOPE_TOKEN', overview.techDiagnostics.envFlags.kinescopeApiToken],
+                              ['SUB_GATE', overview.techDiagnostics.envFlags.enforceSubscription],
+                              ['COHORT_LOCK', overview.techDiagnostics.envFlags.enforceCohortStart],
+                              ['TEST_ACCESS_ENV', overview.techDiagnostics.envFlags.studentTestAccessEnv],
+                            ].map(([label, ok]) => (
+                              <div
+                                key={label as string}
+                                className={`flex items-center justify-between rounded-lg px-2 py-1 font-bold ${
+                                  ok ? 'bg-[#E3F9E5] text-[#1E6B38]' : 'bg-[#F3F4F6] text-[#6B7280]'
+                                }`}
+                              >
+                                <span className="truncate">{label as string}</span>
+                                <span>{ok ? 'OK' : '—'}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </section>
+                      </div>
+
+                      {/* 3. Счётчики */}
+                      <section className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        {[
+                          ['Участниц', overview.techDiagnostics.counts.members],
+                          ['Кураторов', overview.techDiagnostics.counts.curators],
+                          ['Уроков опубл.', overview.techDiagnostics.counts.lessonsPublished],
+                          ['Черновиков', overview.techDiagnostics.counts.lessonsDraft],
+                          ['Видео всего', overview.techDiagnostics.counts.submissionsTotal],
+                          ['Ждут проверки', overview.techDiagnostics.counts.submissionsPending],
+                          ['Актив. подписок', overview.techDiagnostics.counts.subscriptionsActive],
+                          ['Ошибок бота', overview.techDiagnostics.counts.notificationsFailed],
+                          ['Ошибок (M22)', overview.techDiagnostics.counts.errorEvents],
+                          ['Непривяз. оплат', overview.techDiagnostics.counts.unmatchedPayments],
+                          ['Увед. отправлено', overview.techDiagnostics.counts.notificationsSent],
+                          ['Подписок всего', overview.techDiagnostics.counts.subscriptionsTotal],
+                        ].map(([label, value]) => (
+                          <div key={label as string} className="rounded-2xl border border-[#E5DEE2] bg-white p-3">
+                            <p className="text-[10.5px] text-[#6F686C]">{label as string}</p>
+                            <p className="mt-0.5 text-lg font-extrabold text-[#111111] tabular-nums">
+                              {value as number}
+                            </p>
+                          </div>
+                        ))}
+                      </section>
+
+                      {/* 4. Лог вебхуков GetCourse */}
+                      <section className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-2">
+                        <h4 className="font-extrabold text-[#111111]">
+                          Лог вебхуков GetCourse ({overview.webhookLogs?.length ?? 0})
+                        </h4>
+                        {(overview.webhookLogs ?? []).length === 0 ? (
+                          <p className="text-[#6F686C]">Запросов от GetCourse пока не зафиксировано.</p>
+                        ) : (
+                          <div className="max-h-52 space-y-1.5 overflow-y-auto">
+                            {(overview.webhookLogs ?? []).map((log) => (
+                              <div key={log.id} className="rounded-xl bg-[#FAF8F6] px-3 py-2 text-[11px]">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="font-bold text-[#111111]">
+                                    {log.event || 'event'} · HTTP {log.statusCode}
+                                    {log.duplicate ? ' (дубль)' : ''}
+                                  </span>
+                                  <span className="text-[#6F686C]">{log.receivedAtIso.slice(0, 19).replace('T', ' ')}</span>
+                                </div>
+                                <p className="mt-0.5 text-[#5E575B]">
+                                  email: {log.rawEmail || '—'} · order: {log.rawOrderId || '—'} · tg: {log.linkedTelegramId || log.rawTelegramId || '—'}
+                                </p>
+                                {log.error && <p className="mt-0.5 font-bold text-[#B91C1C]">{log.error}</p>}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </section>
+
+                      {/* 5. Лог уведомлений Telegram-бота */}
+                      <section className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-2">
+                        <h4 className="font-extrabold text-[#111111]">
+                          Лог уведомлений Telegram-бота ({overview.techDiagnostics.recentNotifications.length})
+                        </h4>
+                        {overview.techDiagnostics.recentNotifications.length === 0 ? (
+                          <p className="text-[#6F686C]">Уведомлений пока нет.</p>
+                        ) : (
+                          <div className="max-h-52 space-y-1.5 overflow-y-auto">
+                            {overview.techDiagnostics.recentNotifications.map((n) => (
+                              <div key={n.id} className="rounded-xl bg-[#FAF8F6] px-3 py-2 text-[11px]">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-bold text-[#111111]">
+                                    {n.eventType} → {n.telegramId}
+                                  </span>
+                                  <span
+                                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                      n.status === 'sent'
+                                        ? 'bg-[#E3F9E5] text-[#1E6B38]'
+                                        : n.status === 'failed'
+                                        ? 'bg-[#FEE2E2] text-[#991B1B]'
+                                        : 'bg-[#F3F4F6] text-[#4B5563]'
+                                    }`}
+                                  >
+                                    {n.status}
+                                  </span>
+                                </div>
+                                <p className="mt-0.5 line-clamp-1 text-[#6F686C]">{n.text}</p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </section>
+
+                      {/* 6. Журнал технических ошибок (Metric 22) */}
+                      <section className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-2">
+                        <h4 className="font-extrabold text-[#111111]">
+                          Последние технические ошибки ({overview.techDiagnostics.recentErrors.length})
+                        </h4>
+                        {overview.techDiagnostics.recentErrors.length === 0 ? (
+                          <p className="text-[#1E6B38] font-semibold">Технических ошибок не зафиксировано.</p>
+                        ) : (
+                          <div className="max-h-48 space-y-1.5 overflow-y-auto">
+                            {overview.techDiagnostics.recentErrors.map((ev, i) => (
+                              <div key={ev.id || i} className="rounded-xl bg-[#FEE2E2]/40 px-3 py-2 text-[11px]">
+                                <p className="font-bold text-[#991B1B]">
+                                  {ev.timestampIso?.slice(0, 19).replace('T', ' ') || '—'} · {ev.telegramId || 'anon'}
+                                </p>
+                                <p className="mt-0.5 text-[#5E575B]">
+                                  {JSON.stringify(ev.payload || {})}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </section>
+                    </>
+                  ) : (
+                    <p className="rounded-2xl bg-white p-6 text-center text-[#6F686C]">
+                      Загружаем диагностику...
+                    </p>
+                  )}
                 </div>
               )}
             </div>

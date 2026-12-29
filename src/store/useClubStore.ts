@@ -378,6 +378,11 @@ function applyServerSubscriptionToUser(
     isAppLocked: typeof sub.isAppLocked === 'boolean' ? sub.isAppLocked : user.isAppLocked,
     isPreLaunch: sub.isPreLaunch,
     subscriptionEnforced: sub.enforced,
+    staffRole: sub.staffRole ?? user.staffRole ?? 'member',
+    studentTestAccessEnabled:
+      typeof sub.studentTestAccessEnabled === 'boolean'
+        ? sub.studentTestAccessEnabled
+        : user.studentTestAccessEnabled,
   };
 }
 
@@ -1253,6 +1258,7 @@ export function useClubStore() {
         priorityOrder?: SkillId[];
         levelOverrides?: Partial<Record<SkillId, DifficultyLevel>>;
         adjustmentReasons?: string[];
+        overrideLevel?: DifficultyLevel;
       }
     ) => {
       const checkpoint = options?.targetCheckpoint ?? 'point_a';
@@ -1306,13 +1312,16 @@ export function useClubStore() {
               }
             : undefined;
 
+        const nextSelectedLevel =
+          options?.overrideLevel ?? prev.onboarding.levelAssessment.selected_level;
+
         const updatedRoute = generatePersonalRoute({
           directionId: prev.onboarding.directionId,
           primaryGoalId: prev.onboarding.primaryGoalId,
           primaryGoal: prev.onboarding.primaryGoal ?? prev.onboarding.goal12Weeks,
           selectedWishes: prev.onboarding.selectedQualities,
           scores: prev.onboarding.initialScores, // initialScores строго не перезаписывается
-          selectedLevel: prev.onboarding.levelAssessment.selected_level,
+          selectedLevel: nextSelectedLevel,
           cycleNumber: prev.route.cycleNumber,
           startedAt: prev.route.startedAt,
           currentWeek: prev.route.currentWeek,
@@ -1321,12 +1330,25 @@ export function useClubStore() {
           curatorDiagnosticScores: effectiveScores,
           curatorOverride: override,
           adjustedOnInitialReview: Boolean(
-            override &&
-              (override.priorityOrder.join(',') !== prevPriority ||
-                Object.keys(override.levelOverrides).length > 0)
+            options?.overrideLevel ||
+              (override &&
+                (override.priorityOrder.join(',') !== prevPriority ||
+                  Object.keys(override.levelOverrides).length > 0))
           ),
           adjustmentReasons: options?.adjustmentReasons,
         });
+
+        const nextOnboarding = options?.overrideLevel
+          ? {
+              ...prev.onboarding,
+              levelAssessment: {
+                ...prev.onboarding.levelAssessment,
+                selected_level: options.overrideLevel,
+                level_was_changed: true,
+                level_updated_at: new Date().toISOString(),
+              },
+            }
+          : prev.onboarding;
 
         if (prev.user?.telegramId) {
           trackMetricEvent('diagnostic_a_published', prev.user.telegramId, {
@@ -1337,7 +1359,8 @@ export function useClubStore() {
               routeId: `${prev.user.telegramId}:cycle${prev.route.cycleNumber}`,
               priorityChanged: updatedRoute.prioritySkills.join(',') !== prevPriority,
               levelChanged: Boolean(
-                override && Object.keys(override.levelOverrides).length > 0
+                options?.overrideLevel ||
+                  (override && Object.keys(override.levelOverrides).length > 0)
               ),
               reasons: options?.adjustmentReasons ?? [],
             });
@@ -1347,6 +1370,7 @@ export function useClubStore() {
         const isPreLaunch = Boolean(prev.user?.isPreLaunch);
         return {
           ...prev,
+          onboarding: nextOnboarding,
           confirmedScores: effectiveScores,
           route: updatedRoute,
           notifications: [
@@ -1706,7 +1730,7 @@ export function useClubStore() {
     void refreshCatalogLessons();
   }, [refreshCatalogLessons]);
 
-  // Синхронизация актуальных ссылок чата куратора и канала клуба из админки
+  // Синхронизация актуальных ссылок чатов, оценок куратора, уровня и маршрута из админки
   const activeUserTgId = state.user?.telegramId;
   useEffect(() => {
     if (!activeUserTgId) return;
@@ -1718,21 +1742,129 @@ export function useClubStore() {
         const nextCuratorLink = res.curatorChatLink || prev.user.curatorChatLink;
         const nextClubLink = res.clubChannelLink || prev.user.communityChatLink;
         const nextCuratorName = res.curatorName || prev.user.curatorName;
-        if (
-          nextCuratorLink === prev.user.curatorChatLink &&
-          nextClubLink === prev.user.communityChatLink &&
-          nextCuratorName === prev.user.curatorName
-        ) {
+        const linksChanged =
+          nextCuratorLink !== prev.user.curatorChatLink ||
+          nextClubLink !== prev.user.communityChatLink ||
+          nextCuratorName !== prev.user.curatorName;
+
+        const hasDiagnosticSync = Boolean(
+          prev.onboarding &&
+            prev.route &&
+            (res.routeStatus === 'curator_confirmed' ||
+              res.overrideLevel ||
+              res.expertScores ||
+              res.pointBScores)
+        );
+
+        let nextOnboarding = prev.onboarding;
+        let nextRoute = prev.route;
+        let nextConfirmedScores = prev.confirmedScores;
+        let routeChanged = false;
+
+        if (hasDiagnosticSync && prev.onboarding && prev.route) {
+          const remoteIsConfirmed = res.routeStatus === 'curator_confirmed';
+          const targetLevel: DifficultyLevel =
+            res.overrideLevel ?? prev.onboarding.levelAssessment.selected_level;
+          const levelChanged = targetLevel !== prev.onboarding.levelAssessment.selected_level;
+          const statusChanged =
+            remoteIsConfirmed &&
+            (prev.route.isPreliminary || prev.route.methodologyStatus !== 'curator_confirmed');
+          const remoteDiagKey = res.diagnosticUpdatedAtIso || '';
+          const localDiagKey = prev.route.curatorOverride?.updatedAt || '';
+          const diagNewer = Boolean(remoteDiagKey && remoteDiagKey !== localDiagKey);
+
+          if (levelChanged || statusChanged || diagNewer) {
+            const { scores: effectivePointA } = res.expertScores
+              ? resolveEffectiveSkillScores(
+                  prev.onboarding.initialScores,
+                  res.expertScores as ExpertSkillScores
+                )
+              : { scores: prev.route.curatorDiagnosticScores ?? prev.confirmedScores };
+            const { scores: effectivePointB } = res.pointBScores
+              ? resolveEffectiveSkillScores(
+                  effectivePointA,
+                  res.pointBScores as ExpertSkillScores
+                )
+              : { scores: prev.route.pointBScores };
+
+            const override: CuratorRouteOverride | undefined =
+              res.priorityOrder && res.priorityOrder.length === 6
+                ? {
+                    updatedAt: remoteDiagKey || prev.route.curatorOverride?.updatedAt || formatNowRu(),
+                    curatorName: nextCuratorName || 'Куратор клуба',
+                    note: 'Маршрут обновлён куратором.',
+                    priorityOrder: res.priorityOrder as SkillId[],
+                    levelOverrides:
+                      (res.levelOverrides as Partial<Record<SkillId, DifficultyLevel>>) ?? {},
+                    diagnosticScores: effectivePointA,
+                    pointBScores: res.pointBScores ? effectivePointB : undefined,
+                  }
+                : prev.route.curatorOverride
+                  ? {
+                      ...prev.route.curatorOverride,
+                      updatedAt: remoteDiagKey || prev.route.curatorOverride.updatedAt,
+                      diagnosticScores: effectivePointA,
+                    }
+                  : remoteDiagKey
+                    ? {
+                        updatedAt: remoteDiagKey,
+                        curatorName: nextCuratorName || 'Куратор клуба',
+                        note: 'Маршрут подтверждён куратором.',
+                        priorityOrder: prev.route.prioritySkills,
+                        levelOverrides: {},
+                        diagnosticScores: effectivePointA,
+                      }
+                    : undefined;
+
+            nextRoute = generatePersonalRoute({
+              directionId: prev.onboarding.directionId,
+              primaryGoalId: prev.onboarding.primaryGoalId,
+              primaryGoal: prev.onboarding.primaryGoal ?? prev.onboarding.goal12Weeks,
+              selectedWishes: prev.onboarding.selectedQualities,
+              scores: prev.onboarding.initialScores,
+              selectedLevel: targetLevel,
+              cycleNumber: prev.route.cycleNumber,
+              startedAt: prev.route.startedAt,
+              currentWeek: prev.route.currentWeek,
+              isPreliminary: !remoteIsConfirmed && Boolean(prev.route.isPreliminary),
+              expertDiagnosticScores:
+                (res.expertScores as ExpertSkillScores) ?? prev.route.expertDiagnosticScores,
+              curatorDiagnosticScores: effectivePointA,
+              pointBScores: res.pointBScores ? effectivePointB : prev.route.pointBScores,
+              curatorOverride: override,
+            });
+            nextConfirmedScores = res.pointBScores ? effectivePointB! : effectivePointA;
+            if (levelChanged) {
+              nextOnboarding = {
+                ...prev.onboarding,
+                levelAssessment: {
+                  ...prev.onboarding.levelAssessment,
+                  selected_level: targetLevel,
+                  level_was_changed: true,
+                  level_updated_at: remoteDiagKey || new Date().toISOString(),
+                },
+              };
+            }
+            routeChanged = true;
+          }
+        }
+
+        if (!linksChanged && !routeChanged) {
           return prev;
         }
         return {
           ...prev,
-          user: {
-            ...prev.user,
-            curatorName: nextCuratorName,
-            curatorChatLink: nextCuratorLink,
-            communityChatLink: nextClubLink,
-          },
+          user: linksChanged
+            ? {
+                ...prev.user,
+                curatorName: nextCuratorName,
+                curatorChatLink: nextCuratorLink,
+                communityChatLink: nextClubLink,
+              }
+            : prev.user,
+          onboarding: nextOnboarding,
+          route: nextRoute,
+          confirmedScores: nextConfirmedScores,
         };
       });
     });
@@ -1750,24 +1882,29 @@ export function useClubStore() {
 
     return serverLessons
       .filter((entry) => entry.publishStatus === 'published')
-      .map((entry) => ({
-        id: entry.id,
-        skillId: (entry.skillId as SkillId) || 'technique',
-        level: entry.internalLevel || 1,
-        levelLabel: levelLabelMap[entry.internalLevel || 1] || 'Новичок',
-        title: entry.title || 'Новый урок',
-        subtitle: entry.benefit || 'Материал клуба',
-        teacher: 'Кристина Кулакова',
-        durationMinutes: entry.durationMinutes || 8,
-        bpm: '—',
-        heelsHeight: 'По уровню',
-        description: entry.description || 'Описание урока скоро появится.',
-        practiceTask: entry.instruction || 'Повтори связку и при желании отправь видео куратору.',
-        criteria: ['Посмотреть урок целиком', 'Закрепить связку под музыку'],
-        chapters: [],
-        visualTheme: entry.accessType === 'bonus' ? 'hot_pink' : 'noir',
-        issueCode: entry.accessType === 'bonus' ? 'BONUS' : 'УРОК',
-      }));
+      .map((entry) => {
+        const cleanInstruction = (entry.instruction || '').trim();
+        return {
+          id: entry.id,
+          skillId: (entry.skillId as SkillId) || 'technique',
+          level: entry.internalLevel || 1,
+          levelLabel: levelLabelMap[entry.internalLevel || 1] || 'Новичок',
+          title: entry.title || 'Новый урок',
+          subtitle: (entry.benefit || '').trim(),
+          teacher: 'Кристина Кулакова',
+          durationMinutes: entry.durationMinutes || 8,
+          bpm: '—',
+          heelsHeight: 'По уровню',
+          description: (entry.description || '').trim(),
+          practiceTask: cleanInstruction,
+          criteria: cleanInstruction
+            ? ['Посмотреть урок целиком', 'Закрепить связку под музыку']
+            : [],
+          chapters: [],
+          visualTheme: entry.accessType === 'bonus' ? 'hot_pink' : 'noir',
+          issueCode: entry.accessType === 'bonus' ? 'BONUS' : 'УРОК',
+        };
+      });
   })();
 
   return {

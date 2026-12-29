@@ -11,6 +11,7 @@ import {
   resolveStaffActor,
   setStaffRole,
   stripUntouchedMockLessons,
+  updateAppSettings,
   updateChatSettings,
   upsertLesson,
   upsertMemberProfile,
@@ -552,6 +553,68 @@ test('Admin chat link settings, manual member override & balanced auto-distribut
   assert.equal(distRes.updatedCount, 3);
   assert.equal(distRes.store.members.filter((m) => m.curatorChatLink === 'https://t.me/hhc_chat_1').length >= 1, true);
   assert.equal(distRes.store.members.filter((m) => m.curatorChatLink === 'https://t.me/hhc_chat_2').length >= 1, true);
+});
+
+test('Tech role, curator<->staff auto-sync, normalized tg_id matching, appSettings & reupload notifications', () => {
+  let store = createEmptyAdminStore();
+  const tech = resolveStaffActor(store, { passcode: '777777' });
+  assert.equal(tech?.role, 'tech');
+
+  // Tech может включать/выключать временный тестовый доступ
+  const withTest = updateAppSettings(store, tech!, { studentTestAccessEnabled: true });
+  assert.equal(withTest.appSettings.studentTestAccessEnabled, true);
+  store = withTest.store;
+
+  // Назначение роли curator автоматически создаёт запись в curators с тем же curatorId
+  const roleRes = setStaffRole(store, tech!, {
+    telegramId: 'tg_777888',
+    name: 'Катя Куратор',
+    role: 'curator',
+    curatorChatLink: 'https://t.me/katya_group',
+  });
+  store = roleRes.store;
+  assert.equal(store.curators.length, 1);
+  assert.equal(store.curators[0].id, roleRes.entry?.curatorId);
+
+  // Вход по telegramId БЕЗ префикса tg_ возвращает того же куратора и тот же curatorId
+  const autoActor = resolveStaffActor(store, { telegramId: '777888' });
+  assert.equal(autoActor?.role, 'curator');
+  assert.equal(autoActor?.curatorId, store.curators[0].id);
+
+  // Участница привязана к этому куратору и видна ему без рассинхрона ID
+  store = upsertMemberProfile(store, {
+    telegramId: 'tg_student_1',
+    name: 'Марина',
+    pointAStatus: 'submitted',
+  }).store;
+  store = assignMemberToCurator(store, tech!, {
+    memberTelegramId: 'student_1',
+    curatorId: store.curators[0].id,
+  }).store;
+  const visible = listMembersForActor(store, autoActor!);
+  assert.equal(visible.length, 1);
+  assert.equal(visible[0].name, 'Марина');
+
+  // Новые шаблоны уведомлений бота
+  const reuploadText = buildNotificationText('video_reupload_requested', {
+    videoLabel: 'Точки А',
+    reason: 'Сними ближе к свету',
+  });
+  assert.match(reuploadText, /повторно/);
+  assert.match(reuploadText, /Сними ближе к свету/);
+
+  const reviewedText = buildNotificationText('lesson_reviewed', {
+    decision: 'approved',
+    videoTitle: 'Точка А · Хорео',
+  });
+  assert.match(reviewedText, /зачла/);
+
+  const curatorNewText = buildNotificationText('curator_new_video', {
+    memberName: 'Марина',
+    videoLabel: 'Точка А',
+    videoTitle: 'dance.mp4',
+  });
+  assert.match(curatorNewText, /Марина/);
 });
 
 console.log('ALL TZ v7 ADDENDUM & 22-METRIC TESTS PASSED');

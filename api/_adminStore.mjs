@@ -154,10 +154,13 @@ export function createEmptyAdminStore() {
       curatorChatPool: [],
       autoDistributeEnabled: true,
     },
+    appSettings: {
+      studentTestAccessEnabled: false,
+    },
   };
 }
 
-function normalizeStaffTgId(raw) {
+export function normalizeStaffTgId(raw) {
   return String(raw || '').trim().replace(/^tg_/i, '').toLowerCase();
 }
 
@@ -183,6 +186,7 @@ export function resolveStaffActor(store, { passcode = '', telegramId = '', env =
   const curatorCode = (env.CURATOR_ACCESS_CODE || '111111').trim();
   const adminCode = (env.ADMIN_ACCESS_CODE || '222222').trim();
   const ownerCode = (env.OWNER_ACCESS_CODE || '999999').trim();
+  const techCode = (env.TECH_ACCESS_CODE || '777777').trim();
 
   if (cleanCode) {
     if (safeEqual(cleanCode, ownerCode)) {
@@ -191,6 +195,13 @@ export function resolveStaffActor(store, { passcode = '', telegramId = '', env =
         name: 'Владелец клуба',
         role: 'owner',
         curatorId: 'cur_owner',
+      };
+    }
+    if (safeEqual(cleanCode, techCode)) {
+      return {
+        telegramId: cleanTg || 'tech_staff',
+        name: 'Технический специалист',
+        role: 'tech',
       };
     }
     if (safeEqual(cleanCode, adminCode)) {
@@ -218,11 +229,16 @@ export function resolveStaffActor(store, { passcode = '', telegramId = '', env =
           (s) => s.role === 'curator' && normalizeStaffTgId(s.telegramId) === normClean
         );
         if (matchedStaff) {
+          const linkedCurator = (store.curators || []).find(
+            (c) =>
+              c.id === matchedStaff.curatorId ||
+              (c.telegramId && normalizeStaffTgId(c.telegramId) === normClean)
+          );
           return {
             telegramId: cleanTg,
-            name: matchedStaff.name || 'Куратор клуба',
+            name: linkedCurator?.name || matchedStaff.name || 'Куратор клуба',
             role: 'curator',
-            curatorId: matchedStaff.curatorId || `cur_${normClean}`,
+            curatorId: linkedCurator?.id || matchedStaff.curatorId || `cur_${normClean}`,
           };
         }
         return {
@@ -248,12 +264,40 @@ export function resolveStaffActor(store, { passcode = '', telegramId = '', env =
     const entry = (store.staff || []).find(
       (s) => normalizeStaffTgId(s.telegramId) === normClean
     );
-    if (entry && (entry.role === 'owner' || entry.role === 'admin' || entry.role === 'curator')) {
+    if (
+      entry &&
+      (entry.role === 'owner' ||
+        entry.role === 'admin' ||
+        entry.role === 'curator' ||
+        entry.role === 'tech')
+    ) {
+      let resolvedCuratorId = entry.curatorId;
+      if (entry.role === 'curator') {
+        const matchedCurator = (store.curators || []).find(
+          (c) =>
+            (c.telegramId && normalizeStaffTgId(c.telegramId) === normClean) ||
+            (entry.curatorId && c.id === entry.curatorId)
+        );
+        if (matchedCurator) {
+          resolvedCuratorId = matchedCurator.id;
+        }
+      }
       return {
         telegramId: entry.telegramId,
         name: entry.name,
         role: entry.role,
-        curatorId: entry.curatorId,
+        curatorId: resolvedCuratorId,
+      };
+    }
+    const matchedCurator = (store.curators || []).find(
+      (c) => c.telegramId && normalizeStaffTgId(c.telegramId) === normClean
+    );
+    if (matchedCurator) {
+      return {
+        telegramId: matchedCurator.telegramId || cleanTg,
+        name: matchedCurator.name || 'Куратор клуба',
+        role: 'curator',
+        curatorId: matchedCurator.id,
       };
     }
   }
@@ -284,13 +328,16 @@ export function assertRole(actor, allowedRoles) {
  * @param {string} memberTelegramId
  */
 export function assertCuratorMemberAccess(store, actor, memberTelegramId) {
-  if (actor.role === 'owner' || actor.role === 'admin') return true;
+  if (actor.role === 'owner' || actor.role === 'admin' || actor.role === 'tech') return true;
   if (actor.role !== 'curator') {
     const err = /** @type {Error & { statusCode?: number }} */ (new Error('Доступ запрещён.'));
     err.statusCode = 403;
     throw err;
   }
-  const member = (store.members || []).find((m) => m.telegramId === memberTelegramId);
+  const normMemberTg = normalizeStaffTgId(memberTelegramId);
+  const member = (store.members || []).find(
+    (m) => normalizeStaffTgId(m.telegramId) === normMemberTg
+  );
   if (!member || member.assignedCuratorId !== actor.curatorId) {
     const err = /** @type {Error & { statusCode?: number }} */ (
       new Error('Участница не закреплена за этим куратором — доступ закрыт.')
@@ -302,7 +349,8 @@ export function assertCuratorMemberAccess(store, actor, memberTelegramId) {
 }
 
 /**
- * Назначение/отзыв ролей admin и curator — ТОЛЬКО владелец (owner, ADM-10).
+ * Назначение/отзыв ролей admin, curator и tech — владелец (owner) или тех. специалист (tech).
+ * При назначении роли curator автоматически синхронизирует запись в curators, чтобы curatorId совпадал.
  *
  * @param {import('./_adminStore.d.ts').AdminStoreData} store
  * @param {import('./_adminStore.d.ts').StaffActor} actor
@@ -310,24 +358,56 @@ export function assertCuratorMemberAccess(store, actor, memberTelegramId) {
  * @param {Date} [now]
  */
 export function setStaffRole(store, actor, payload, now = new Date()) {
-  assertRole(actor, ['owner']);
+  assertRole(actor, ['owner', 'tech']);
   const cleanTg = String(payload.telegramId || '').trim();
-  if (!cleanTg) {
+  const normTg = normalizeStaffTgId(cleanTg);
+  if (!normTg) {
     const err = /** @type {Error & { statusCode?: number }} */ (new Error('Укажите Telegram ID сотрудника.'));
     err.statusCode = 400;
     throw err;
   }
 
   const nextStaff = [...(store.staff || [])];
-  const idx = nextStaff.findIndex((s) => s.telegramId === cleanTg);
+  const idx = nextStaff.findIndex((s) => normalizeStaffTgId(s.telegramId) === normTg);
   const nowIso = now.toISOString();
 
   if (payload.role === 'member') {
-    const filtered = nextStaff.filter((s) => s.telegramId !== cleanTg);
+    const filtered = nextStaff.filter((s) => normalizeStaffTgId(s.telegramId) !== normTg);
     return {
       store: { ...store, staff: filtered },
       entry: null,
     };
+  }
+
+  const nextCurators = [...(store.curators || [])];
+  let resolvedCuratorId = payload.curatorId?.trim() || undefined;
+
+  if (payload.role === 'curator') {
+    const existingCurIdx = nextCurators.findIndex(
+      (c) =>
+        (c.telegramId && normalizeStaffTgId(c.telegramId) === normTg) ||
+        (resolvedCuratorId && c.id === resolvedCuratorId) ||
+        (idx >= 0 && nextStaff[idx].curatorId && c.id === nextStaff[idx].curatorId)
+    );
+    if (existingCurIdx >= 0) {
+      const cur = nextCurators[existingCurIdx];
+      resolvedCuratorId = cur.id;
+      nextCurators[existingCurIdx] = {
+        ...cur,
+        name: String(payload.name || cur.name || 'Куратор').trim(),
+        telegramId: cleanTg,
+        telegramChatLink: payload.curatorChatLink?.trim() || cur.telegramChatLink,
+      };
+    } else {
+      resolvedCuratorId = resolvedCuratorId || `cur_${normTg}`;
+      nextCurators.push({
+        id: resolvedCuratorId,
+        name: String(payload.name || 'Куратор').trim(),
+        telegramId: cleanTg,
+        telegramChatLink: payload.curatorChatLink?.trim() || 'https://t.me/kkulakova_bot',
+        createdAtIso: nowIso,
+      });
+    }
   }
 
   const entry = {
@@ -335,7 +415,7 @@ export function setStaffRole(store, actor, payload, now = new Date()) {
     name: String(payload.name || 'Сотрудник').trim(),
     username: payload.username?.trim() || undefined,
     role: payload.role,
-    curatorId: payload.curatorId || (payload.role === 'curator' ? `cur_${cleanTg}` : undefined),
+    curatorId: payload.role === 'curator' ? resolvedCuratorId : undefined,
     curatorChatLink: payload.curatorChatLink?.trim() || undefined,
     updatedAtIso: nowIso,
   };
@@ -347,7 +427,7 @@ export function setStaffRole(store, actor, payload, now = new Date()) {
   }
 
   return {
-    store: { ...store, staff: nextStaff },
+    store: { ...store, staff: nextStaff, curators: nextCurators },
     entry,
   };
 }
@@ -359,24 +439,52 @@ export function setStaffRole(store, actor, payload, now = new Date()) {
  * @param {Date} [now]
  */
 export function addCurator(store, actor, payload, now = new Date()) {
-  assertRole(actor, ['admin', 'owner']);
+  assertRole(actor, ['admin', 'owner', 'tech']);
   const name = String(payload.name || '').trim();
   if (!name) {
     const err = /** @type {Error & { statusCode?: number }} */ (new Error('Введите имя куратора.'));
     err.statusCode = 400;
     throw err;
   }
-  const id = payload.id?.trim() || `cur_${Date.now()}`;
+  const cleanTg = payload.telegramId?.trim() || undefined;
+  const normTg = cleanTg ? normalizeStaffTgId(cleanTg) : '';
+  const nowIso = now.toISOString();
+
+  const existingByTg = normTg
+    ? (store.curators || []).find((c) => c.telegramId && normalizeStaffTgId(c.telegramId) === normTg)
+    : undefined;
+  const id = payload.id?.trim() || existingByTg?.id || (normTg ? `cur_${normTg}` : `cur_${Date.now()}`);
   const entry = {
     id,
     name,
-    telegramId: payload.telegramId?.trim() || undefined,
-    telegramChatLink: payload.telegramChatLink?.trim() || 'https://t.me/highheelsclub_curator',
-    createdAtIso: now.toISOString(),
+    telegramId: cleanTg,
+    telegramChatLink: payload.telegramChatLink?.trim() || 'https://t.me/kkulakova_bot',
+    createdAtIso: existingByTg?.createdAtIso || nowIso,
   };
   const nextCurators = [...(store.curators || []).filter((c) => c.id !== id), entry];
+
+  const nextStaff = [...(store.staff || [])];
+  if (cleanTg && normTg) {
+    const staffIdx = nextStaff.findIndex((s) => normalizeStaffTgId(s.telegramId) === normTg);
+    const staffEntry = {
+      telegramId: cleanTg,
+      name,
+      role: /** @type {const} */ ('curator'),
+      curatorId: id,
+      curatorChatLink: entry.telegramChatLink,
+      updatedAtIso: nowIso,
+    };
+    if (staffIdx >= 0) {
+      if (nextStaff[staffIdx].role === 'curator' || nextStaff[staffIdx].role === 'member') {
+        nextStaff[staffIdx] = { ...nextStaff[staffIdx], ...staffEntry };
+      }
+    } else {
+      nextStaff.push(staffEntry);
+    }
+  }
+
   return {
-    store: { ...store, curators: nextCurators },
+    store: { ...store, curators: nextCurators, staff: nextStaff },
     curator: entry,
   };
 }
@@ -391,7 +499,7 @@ export function addCurator(store, actor, payload, now = new Date()) {
  * @param {Date} [now]
  */
 export function assignMemberToCurator(store, actor, payload, now = new Date()) {
-  assertRole(actor, ['admin', 'owner']);
+  assertRole(actor, ['admin', 'owner', 'tech']);
   const curator = (store.curators || []).find((c) => c.id === payload.curatorId);
   if (!curator) {
     const err = /** @type {Error & { statusCode?: number }} */ (new Error('Куратор не найден.'));
@@ -400,7 +508,8 @@ export function assignMemberToCurator(store, actor, payload, now = new Date()) {
   }
 
   const nextMembers = [...(store.members || [])];
-  const idx = nextMembers.findIndex((m) => m.telegramId === payload.memberTelegramId);
+  const normMemberTg = normalizeStaffTgId(payload.memberTelegramId);
+  const idx = nextMembers.findIndex((m) => normalizeStaffTgId(m.telegramId) === normMemberTg);
   const nowIso = now.toISOString();
 
   if (idx >= 0) {
@@ -439,10 +548,11 @@ export function assignMemberToCurator(store, actor, payload, now = new Date()) {
  */
 export function upsertMemberProfile(store, payload, now = new Date()) {
   const tgId = String(payload.telegramId || '').trim();
-  if (!tgId) return { store, member: null };
+  const normTg = normalizeStaffTgId(tgId);
+  if (!tgId || !normTg) return { store, member: null };
 
   const nextMembers = [...(store.members || [])];
-  const idx = nextMembers.findIndex((m) => m.telegramId === tgId);
+  const idx = nextMembers.findIndex((m) => normalizeStaffTgId(m.telegramId) === normTg);
   const defaultCurator = (store.curators || [])[0];
   const existing = idx >= 0 ? nextMembers[idx] : null;
   const chatSettings = resolveChatSettings(store);
@@ -452,7 +562,7 @@ export function upsertMemberProfile(store, payload, now = new Date()) {
       : null;
 
   const member = {
-    telegramId: tgId,
+    telegramId: existing?.telegramId || tgId,
     name: payload.name ?? existing?.name ?? 'Участница',
     username: payload.username ?? existing?.username,
     email: payload.email ?? existing?.email,
@@ -480,6 +590,10 @@ export function upsertMemberProfile(store, payload, now = new Date()) {
     initialScores: payload.initialScores ?? existing?.initialScores,
     expertScores: payload.expertScores ?? existing?.expertScores,
     pointBScores: payload.pointBScores ?? existing?.pointBScores,
+    overrideLevel: payload.overrideLevel ?? existing?.overrideLevel,
+    priorityOrder: payload.priorityOrder ?? existing?.priorityOrder,
+    levelOverrides: payload.levelOverrides ?? existing?.levelOverrides,
+    diagnosticUpdatedAtIso: payload.diagnosticUpdatedAtIso ?? existing?.diagnosticUpdatedAtIso,
     updatedAtIso: now.toISOString(),
   };
 
@@ -500,7 +614,7 @@ export function upsertMemberProfile(store, payload, now = new Date()) {
  * @param {string} [searchQuery]
  */
 export function listMembersForActor(store, actor, searchQuery = '') {
-  assertRole(actor, ['curator', 'admin', 'owner']);
+  assertRole(actor, ['curator', 'admin', 'owner', 'tech']);
   const q = String(searchQuery || '').trim().toLowerCase();
   return (store.members || []).filter((m) => {
     if (actor.role === 'curator' && m.assignedCuratorId !== actor.curatorId) {
@@ -526,7 +640,7 @@ export function listMembersForActor(store, actor, searchQuery = '') {
  * @param {Date} [now]
  */
 export function upsertLesson(store, actor, payload, now = new Date()) {
-  assertRole(actor, ['admin', 'owner']);
+  assertRole(actor, ['admin', 'owner', 'tech']);
   const id = String(payload.id || '').trim() || `custom_${now.getTime()}_${Math.random().toString(36).slice(2, 6)}`;
 
   const nextLessons = [...(store.lessons || [])];
@@ -592,7 +706,7 @@ export function upsertLesson(store, actor, payload, now = new Date()) {
  * @param {string} lessonId
  */
 export function deleteLesson(store, actor, lessonId) {
-  assertRole(actor, ['admin', 'owner']);
+  assertRole(actor, ['admin', 'owner', 'tech']);
   const cleanId = String(lessonId || '').trim();
   if (!cleanId) {
     const err = /** @type {Error & { statusCode?: number }} */ (new Error('Не указан ID урока.'));
@@ -619,12 +733,14 @@ export function getCuratorWorkload(store, submissions = []) {
 
   const memberToCurator = new Map();
   for (const m of store.members || []) {
-    memberToCurator.set(m.telegramId, m.assignedCuratorId || 'unassigned');
+    memberToCurator.set(normalizeStaffTgId(m.telegramId), m.assignedCuratorId || 'unassigned');
   }
 
   return (store.curators || []).map((cur) => {
     const assigned = membersByCurator.get(cur.id) || [];
-    const curSubs = submissions.filter((s) => memberToCurator.get(s.memberTelegramId) === cur.id);
+    const curSubs = submissions.filter(
+      (s) => memberToCurator.get(normalizeStaffTgId(s.memberTelegramId)) === cur.id
+    );
     const pendingTotal = curSubs.filter((s) => s.status === 'submitted' || s.status === 'in_review').length;
     const pendingPointA = curSubs.filter(
       (s) => s.type === 'diagnostic' && (s.status === 'submitted' || s.status === 'in_review')
@@ -654,7 +770,7 @@ export function getCuratorWorkload(store, submissions = []) {
  * @param {Partial<import('./_adminStore.d.ts').ChatSettings>} payload
  */
 export function updateChatSettings(store, actor, payload) {
-  assertRole(actor, ['admin', 'owner']);
+  assertRole(actor, ['admin', 'owner', 'tech']);
   const current = resolveChatSettings(store);
   const nextSettings = {
     clubChannelLink:
@@ -691,15 +807,16 @@ export function updateChatSettings(store, actor, payload) {
  * @param {Date} [now]
  */
 export function assignMemberChatLinks(store, actor, payload, now = new Date()) {
-  assertRole(actor, ['admin', 'owner']);
+  assertRole(actor, ['admin', 'owner', 'tech']);
   const tgId = String(payload.memberTelegramId || '').trim();
-  if (!tgId) {
+  const normTg = normalizeStaffTgId(tgId);
+  if (!tgId || !normTg) {
     const err = /** @type {Error & { statusCode?: number }} */ (new Error('Не указан telegramId участницы.'));
     err.statusCode = 400;
     throw err;
   }
   const nextMembers = [...(store.members || [])];
-  const idx = nextMembers.findIndex((m) => m.telegramId === tgId);
+  const idx = nextMembers.findIndex((m) => normalizeStaffTgId(m.telegramId) === normTg);
   const nowIso = now.toISOString();
   const chatSettings = resolveChatSettings(store);
 
@@ -743,7 +860,7 @@ export function assignMemberChatLinks(store, actor, payload, now = new Date()) {
  * @param {Date} [now]
  */
 export function autoDistributeMemberChats(store, actor, payload = {}, now = new Date()) {
-  assertRole(actor, ['admin', 'owner']);
+  assertRole(actor, ['admin', 'owner', 'tech']);
   const onlyUnassigned = Boolean(payload?.onlyUnassigned);
   const chatSettings = resolveChatSettings(store);
   const nextMembers = (store.members || []).map((m) => ({ ...m }));
@@ -813,6 +930,30 @@ function hasUpstashConfig() {
   );
 }
 
+/**
+ * Системные настройки приложения (включая временный тестовый доступ для участниц).
+ *
+ * @param {import('./_adminStore.d.ts').AdminStoreData} store
+ * @param {import('./_adminStore.d.ts').StaffActor} actor
+ * @param {Partial<import('./_adminStore.d.ts').AppSettings>} payload
+ */
+export function updateAppSettings(store, actor, payload = {}) {
+  assertRole(actor, ['owner', 'tech']);
+  const current = {
+    studentTestAccessEnabled: Boolean(store?.appSettings?.studentTestAccessEnabled),
+  };
+  const nextSettings = {
+    studentTestAccessEnabled:
+      typeof payload.studentTestAccessEnabled === 'boolean'
+        ? payload.studentTestAccessEnabled
+        : current.studentTestAccessEnabled,
+  };
+  return {
+    store: { ...store, appSettings: nextSettings },
+    appSettings: nextSettings,
+  };
+}
+
 async function normalizeLoadedAdminStore(parsed) {
   const { cleaned, removed } = stripUntouchedMockLessons(parsed?.lessons);
   const store = {
@@ -821,6 +962,9 @@ async function normalizeLoadedAdminStore(parsed) {
     members: Array.isArray(parsed?.members) ? parsed.members : [],
     lessons: cleaned,
     chatSettings: resolveChatSettings(parsed),
+    appSettings: {
+      studentTestAccessEnabled: Boolean(parsed?.appSettings?.studentTestAccessEnabled),
+    },
   };
   if (removed) {
     await saveAdminStore(store).catch(() => {});

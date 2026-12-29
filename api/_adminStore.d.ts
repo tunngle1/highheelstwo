@@ -1,4 +1,8 @@
-export type StaffRole = 'member' | 'curator' | 'admin' | 'owner';
+export type StaffRole = 'member' | 'curator' | 'admin' | 'owner' | 'tech';
+
+export interface AppSettings {
+  studentTestAccessEnabled: boolean;
+}
 
 export interface StaffActor {
   telegramId: string;
@@ -57,6 +61,10 @@ export interface AdminMemberRecord {
   initialScores?: Record<string, number>;
   expertScores?: Record<string, number | null>;
   pointBScores?: Record<string, number | null>;
+  overrideLevel?: 1 | 2 | 3;
+  priorityOrder?: string[];
+  levelOverrides?: Record<string, 1 | 2 | 3>;
+  diagnosticUpdatedAtIso?: string;
   updatedAtIso: string;
 }
 
@@ -84,6 +92,7 @@ export interface AdminStoreData {
   members: AdminMemberRecord[];
   lessons: AdminLessonEntry[];
   chatSettings?: ChatSettings;
+  appSettings?: AppSettings;
 }
 
 export interface CuratorWorkloadRow {
@@ -183,5 +192,11 @@ export function autoDistributeMemberChats(
   payload?: { onlyUnassigned?: boolean },
   now?: Date
 ): { store: AdminStoreData; updatedCount: number };
+export function normalizeStaffTgId(raw: unknown): string;
+export function updateAppSettings(
+  store: AdminStoreData,
+  actor: StaffActor,
+  payload?: Partial<AppSettings>
+): { store: AdminStoreData; appSettings: AppSettings };
 export function loadAdminStore(): Promise<AdminStoreData>;
 export function saveAdminStore(store: AdminStoreData): Promise<void>;

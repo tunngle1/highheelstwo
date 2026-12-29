@@ -1,4 +1,6 @@
-import { isGetCourseApiConfigured, resolveGetCourseBaseUrl } from './_getcourseApi.mjs';
+import { loadAdminStore, resolveStaffActor } from './_adminStore.mjs';
+import type { StaffRole } from './_adminStore.d.ts';
+import { isGetCourseApiConfigured } from './_getcourseApi.mjs';
 import {
   buildGetCourseCheckoutUrl,
   claimRecordForTelegram,
@@ -48,32 +50,38 @@ function buildSubscriptionResponse(params: {
   record: SubscriptionRecord | null;
   telegramId: string;
   verified: boolean;
+  staffRole?: StaffRole;
+  studentTestAccessEnabled?: boolean;
 }) {
-  const { record, telegramId, verified } = params;
+  const { record, telegramId, verified, staffRole = 'member', studentTestAccessEnabled = false } = params;
+  const isStaff = staffRole !== 'member';
   const enforced = process.env.ENFORCE_SUBSCRIPTION_GATE === 'true';
   const cohort = computeCohortAccess();
   const baseCheckout = process.env.GETCOURSE_CHECKOUT_URL?.trim() || '';
   const checkoutUrl = buildGetCourseCheckoutUrl(baseCheckout, telegramId);
   const supportUrl =
     process.env.CLUB_SUPPORT_URL?.trim() || 'https://t.me/kkulakova_bot';
-  const gcBaseUrl = resolveGetCourseBaseUrl(process.env.GETCOURSE_ACCOUNT_NAME);
+  const envManageUrl = process.env.GETCOURSE_MANAGE_SUBSCRIPTION_URL?.trim() || '';
   const manageSubscriptionUrl =
-    process.env.GETCOURSE_MANAGE_SUBSCRIPTION_URL?.trim() ||
-    (gcBaseUrl
-      ? `${gcBaseUrl}/sales/control/userProduct/my`
-      : 'https://kkulakovaa.online/sales/control/userProduct/my');
+    envManageUrl && !envManageUrl.includes('/sales/control/userProduct/my')
+      ? envManageUrl
+      : 'https://kkulakovaa.online/user/my/profile';
 
   const effectiveStatus = record ? resolveEffectiveStatus(record) : 'none';
-  const exposedStatus =
-    !enforced && effectiveStatus === 'none' ? 'active' : effectiveStatus;
+  const exposedStatus = isStaff
+    ? 'active'
+    : !enforced && effectiveStatus === 'none'
+      ? 'active'
+      : effectiveStatus;
 
   const accessUntilIso = record?.accessUntilIso ?? record?.paidUntilIso ?? (enforced ? null : cohort.accessUntilIso);
   const paidUntilIso = record?.paidUntilIso ?? (enforced ? null : cohort.paidPeriodEndIso);
   const paidPeriodStartIso = record?.paidPeriodStartIso ?? cohort.paidPeriodStartIso;
   const nextBillingIso = record?.nextBillingIso ?? (enforced ? null : cohort.nextBillingIso);
 
-  const paidUntilLabel =
-    exposedStatus === 'expired'
+  const paidUntilLabel = isStaff
+    ? 'Доступ команды'
+    : exposedStatus === 'expired'
       ? paidUntilIso
         ? `Истекла ${formatRuDateLabel(paidUntilIso)}`
         : 'Подписка не активна'
@@ -83,15 +91,23 @@ function buildSubscriptionResponse(params: {
           ? '1 марта 2027'
           : 'Доступ ограничен';
 
+  const bypassLocks = isStaff || studentTestAccessEnabled;
+
   return {
     enforced,
     verified,
+    staffRole,
+    studentTestAccessEnabled,
     subscriptionStatus: exposedStatus,
     paidPeriodStartIso,
     paidUntilIso,
     paidUntilLabel,
     accessUntilIso,
-    accessUntilLabel: accessUntilIso ? formatRuDateLabel(accessUntilIso) : null,
+    accessUntilLabel: isStaff
+      ? 'Доступ команды'
+      : accessUntilIso
+        ? formatRuDateLabel(accessUntilIso)
+        : null,
     nextBillingIso,
     nextBillingLabel: nextBillingIso ? formatRuDateLabel(nextBillingIso) : null,
     autoRenewStatus: record?.autoRenewStatus ?? 'unknown',
@@ -117,8 +133,8 @@ function buildSubscriptionResponse(params: {
     billingStartLabel: cohort.billingStartLabel,
     cohortStartDate: cohort.cohortStartDate,
     cohortStartLabel: cohort.cohortStartLabel,
-    isAppLocked: cohort.isAppLocked,
-    isPreLaunch: cohort.isPreLaunch,
+    isAppLocked: bypassLocks ? false : cohort.isAppLocked,
+    isPreLaunch: bypassLocks ? false : cohort.isPreLaunch,
   };
 }
 
@@ -157,6 +173,14 @@ export default async function handler(req: VercelReq, res: VercelRes) {
 
   try {
     let store = await loadSubscriptionStore();
+    const adminStore = await loadAdminStore().catch(() => null);
+    const staffActor =
+      adminStore && telegramId ? resolveStaffActor(adminStore, { telegramId }) : null;
+    const staffRole: StaffRole = staffActor?.role ?? 'member';
+    const studentTestAccessEnabled = Boolean(
+      adminStore?.appSettings?.studentTestAccessEnabled ||
+        process.env.ENABLE_STUDENT_TEST_ACCESS === 'true'
+    );
 
     if (method === 'GET') {
       if (telegramId && startParam && startParam.startsWith('gc_')) {
@@ -167,7 +191,15 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         }
       }
       const record = telegramId ? findSubscriptionByTelegramId(store, telegramId) : null;
-      res.status(200).json(buildSubscriptionResponse({ record, telegramId, verified }));
+      res.status(200).json(
+        buildSubscriptionResponse({
+          record,
+          telegramId,
+          verified,
+          staffRole,
+          studentTestAccessEnabled,
+        })
+      );
       return;
     }
 
@@ -209,6 +241,8 @@ export default async function handler(req: VercelReq, res: VercelRes) {
             record: claimed.record,
             telegramId,
             verified,
+            staffRole,
+            studentTestAccessEnabled,
           })
         );
         return;

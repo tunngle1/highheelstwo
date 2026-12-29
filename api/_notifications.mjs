@@ -14,7 +14,7 @@ export function createEmptyNotificationStore() {
  * Формат «В своём ритме» (ONB-16) НЕ отключает эти уведомления.
  *
  * @param {import('./_notifications.d.ts').NotificationEventType} eventType
- * @param {{ memberName?: string; paidUntilLabel?: string; accessUntilLabel?: string; nextBillingLabel?: string; learningStartDate?: string; now?: Date }} [context]
+ * @param {import('./_notifications.d.ts').NotificationContext} [context]
  * @returns {string}
  */
 export function buildNotificationText(eventType, context = {}) {
@@ -34,6 +34,30 @@ export function buildNotificationText(eventType, context = {}) {
       return 'Твоё видео Точки А получено и отправлено куратору на проверку. Мы уведомим тебя, когда маршрут будет подтверждён.';
     case 'point_a_uploaded_curator':
       return `Участница ${context.memberName || ''} загрузила видео Точки А — проверь его в кабинете куратора.`.trim();
+    case 'curator_new_video': {
+      const parts = [
+        `🎬 Новое видео на проверку (${context.videoLabel || 'Видео'})`,
+        context.memberName ? `Участница: ${context.memberName}` : '',
+        context.videoTitle ? `Файл: ${context.videoTitle}` : '',
+        context.videoLink ? `Kinescope: ${context.videoLink}` : '',
+        'Открой кабинет куратора в мини-приложении, чтобы посмотреть и оценить.',
+      ].filter(Boolean);
+      return parts.join('\n');
+    }
+    case 'video_reupload_requested': {
+      const label = context.videoLabel || 'Точки А';
+      const reasonLine = context.reason ? `\nКомментарий куратора: ${context.reason}` : '';
+      return `Куратор попросила загрузить видео ${label} повторно.${reasonLine}\nОткрой мини-приложение — кнопка загрузки снова доступна.`;
+    }
+    case 'lesson_reviewed': {
+      const label = context.videoTitle || context.videoLabel || 'твою работу';
+      const decisionText =
+        context.decision === 'approved'
+          ? 'Куратор проверила и зачла'
+          : 'Куратор оставила разбор и попросила доработать';
+      const feedbackLine = context.reason ? `\nКомментарий: ${context.reason}` : '';
+      return `${decisionText} ${label}.${feedbackLine}\nПодробности ждут тебя в мини-приложении.`;
+    }
     case 'route_confirmed':
       if (isBeforeLearningStart) {
         return 'Куратор проверил Точку А и подтвердил твой персональный маршрут! Основные уроки откроются 11 января — мы дополнительно напишем в день старта.';
@@ -256,14 +280,23 @@ export async function dispatchNotification(params) {
   }
 
   try {
+    const miniAppUrl = process.env.CLUB_MINIAPP_URL?.trim() || 'https://t.me/Hight_heels_club_app/club';
+    const payload = {
+      chat_id: rawChatId,
+      text,
+      disable_web_page_preview: true,
+      ...(miniAppUrl
+        ? {
+            reply_markup: {
+              inline_keyboard: [[{ text: 'Открыть High Heels Club', url: miniAppUrl }]],
+            },
+          }
+        : {}),
+    };
     const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: rawChatId,
-        text,
-        disable_web_page_preview: true,
-      }),
+      body: JSON.stringify(payload),
     });
     entry.status = res.ok ? 'sent' : 'failed';
     await saveNotificationStore(nextStore, entry);

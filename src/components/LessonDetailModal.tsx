@@ -519,49 +519,55 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
             <h1 className="font-display mt-2 pb-0.5 text-[30px] leading-[0.94] uppercase text-[#111111] sm:text-[34px]">
               {lesson.title}
             </h1>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#6F686C] sm:text-sm">
-              {lesson.subtitle}
-            </p>
+            {lesson.subtitle.trim() && (
+              <p className="mt-1.5 text-xs leading-relaxed text-[#6F686C] sm:text-sm">
+                {lesson.subtitle}
+              </p>
+            )}
           </div>
 
-          {/* 2-Pill Switcher: Урок | Задание */}
-          <div className="grid grid-cols-2 gap-1.5 rounded-full border border-[#E2DADD] bg-white p-1">
-            {(
-              [
-                { id: 'lesson', label: 'Урок' },
-                { id: 'task', label: 'Задание' },
-              ] as const
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setModalTab(t.id)}
-                className={`min-h-[38px] rounded-full text-xs font-extrabold transition-colors ${
-                  modalTab === t.id
-                    ? 'bg-[#111111] text-white'
-                    : 'text-[#6F686C] hover:text-[#111111]'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+          {/* Switcher: Урок | Задание (вкладка «Задание» показывается только если заполнено задание или критерии) */}
+          {(lesson.practiceTask.trim() || lesson.criteria.length > 0) && (
+            <div className="grid grid-cols-2 gap-1.5 rounded-full border border-[#E2DADD] bg-white p-1">
+              {(
+                [
+                  { id: 'lesson', label: 'Урок' },
+                  { id: 'task', label: 'Задание' },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setModalTab(t.id)}
+                  className={`min-h-[38px] rounded-full text-xs font-extrabold transition-colors ${
+                    modalTab === t.id
+                      ? 'bg-[#111111] text-white'
+                      : 'text-[#6F686C] hover:text-[#111111]'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* TAB 1: УРОК */}
-          {modalTab === 'lesson' && (
+          {(modalTab === 'lesson' || (!lesson.practiceTask.trim() && lesson.criteria.length === 0)) && (
             <div className="space-y-3.5">
-              <div className="rounded-[18px] border border-[#E2DADD] bg-white p-4">
-                <p className="font-display text-lg uppercase text-[#111111]">ОПИСАНИЕ УРОКА</p>
-                <p className="mt-1.5 text-xs leading-relaxed text-[#6F686C] sm:text-sm">
-                  {lesson.description}
-                </p>
-              </div>
+              {lesson.description.trim() && (
+                <div className="rounded-[18px] border border-[#E2DADD] bg-white p-4">
+                  <p className="font-display text-lg uppercase text-[#111111]">ОПИСАНИЕ УРОКА</p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#6F686C] sm:text-sm">
+                    {lesson.description}
+                  </p>
+                </div>
+              )}
 
               {/* Watch-through metric + Independent Manual Completion Mark (DATA-03) */}
               <div className="flex flex-col gap-3 rounded-[18px] border border-[#E2DADD] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-[11px] font-extrabold text-[#E91E78] uppercase tabular-nums">
-                    Фактический досмотр: {trackedWatchPct}%
+                    Просмотрено: {trackedWatchPct}%
                   </p>
                   <p className="mt-0.5 text-xs text-[#6F686C]">
                     {isWatched
@@ -586,7 +592,7 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
           )}
 
           {/* TAB 2: ЗАДАНИЕ (Torn Pink Tape + Square Checklist matching Screen 4) */}
-          {modalTab === 'task' && (
+          {modalTab === 'task' && (lesson.practiceTask.trim() || lesson.criteria.length > 0) && (
             <div className="space-y-4">
               <div className="relative rounded-[20px] border border-[#E91E78]/20 bg-[#FCD6E7]/45 p-4 sm:p-5">
                 <PrintStar

@@ -19,6 +19,7 @@ import { openExternalCheckout } from './api/subscriptionApi';
 import {
   hasOnboardingDraft,
   OnboardingWizard,
+  PointAUploadModal,
   PreAccessCountdownScreen,
   SubscriptionGateScreen,
   TelegramEntryScreen,
@@ -98,6 +99,7 @@ export default function App() {
   const [confirmReset, setConfirmReset] = useState(false);
   const [activeLegalDoc, setActiveLegalDoc] = useState<LegalDocId | null>(null);
   const [showOnboardingPreview, setShowOnboardingPreview] = useState(false);
+  const [showPointAModal, setShowPointAModal] = useState(false);
   const [bypassCountdownPreview, setBypassCountdownPreview] = useState(false);
   const [secretAppBypass, setSecretAppBypass] = useState(false);
   const [simulatedPaymentTest, setSimulatedPaymentTest] = useState(false);
@@ -120,14 +122,18 @@ export default function App() {
     const backBtn = window.Telegram?.WebApp?.BackButton;
     if (!backBtn) return;
 
-    const hasModal = Boolean(activeLegalDoc || selectedLessonId || curatorOpen || menuOpen);
+    const hasModal = Boolean(
+      activeLegalDoc || selectedLessonId || curatorOpen || menuOpen || showPointAModal
+    );
     if (!hasModal) {
       backBtn.hide();
       return;
     }
 
     const handleBack = () => {
-      if (activeLegalDoc) {
+      if (showPointAModal) {
+        setShowPointAModal(false);
+      } else if (activeLegalDoc) {
         setActiveLegalDoc(null);
       } else if (selectedLessonId) {
         setSelectedLessonId(null);
@@ -145,7 +151,7 @@ export default function App() {
       backBtn.offClick(handleBack);
       backBtn.hide();
     };
-  }, [showOnboardingPreview, activeLegalDoc, selectedLessonId, curatorOpen, menuOpen]);
+  }, [showOnboardingPreview, showPointAModal, activeLegalDoc, selectedLessonId, curatorOpen, menuOpen]);
 
   // 1. Вход через Telegram
   if (!state.isAuthenticated || !state.user) {
@@ -157,9 +163,32 @@ export default function App() {
     );
   }
 
-  // 2. Проверка действующей подписки (past_due пускаем в льготный период с баннером)
+  const staffRole = state.user.staffRole ?? 'member';
+  const isStaffUser = staffRole !== 'member';
+  const isFullTestAccess = isStaffUser || Boolean(state.user.studentTestAccessEnabled);
+  const staffRoleLabel =
+    staffRole === 'tech'
+      ? 'Тех. кабинет'
+      : staffRole === 'owner'
+      ? 'Владелец'
+      : staffRole === 'admin'
+      ? 'Админка'
+      : 'Куратор';
+  const canRetakeOnboarding = Boolean(
+    !state.onboarding ||
+      isFullTestAccess ||
+      (state.route?.weeks[3]?.isCheckpointWeek &&
+        Boolean(
+          state.route.pointBCompletedAtIso ||
+            state.submissions.some((s) => s.type === 'point_b' && s.status === 'approved')
+        ))
+  );
+
+  // 2. Проверка действующей подписки (команда получает доступ без оплаты; past_due пускаем в льготный период)
   const hasAppAccess =
-    state.user.subscriptionStatus === 'active' || state.user.subscriptionStatus === 'past_due';
+    isStaffUser ||
+    state.user.subscriptionStatus === 'active' ||
+    state.user.subscriptionStatus === 'past_due';
   if (!hasAppAccess && !secretAppBypass) {
     return (
       <SubscriptionGateScreen
@@ -183,8 +212,8 @@ export default function App() {
     );
   }
 
-  // 2.5. До официального открытия приложения (4 января) показываем экран-таймер
-  if (state.user.isAppLocked && !bypassCountdownPreview && !secretAppBypass) {
+  // 2.5. До официального открытия приложения (4 января) показываем экран-таймер (команда и тест-режим обходят блокировку)
+  if (state.user.isAppLocked && !isFullTestAccess && !bypassCountdownPreview && !secretAppBypass) {
     return (
       <PreAccessCountdownScreen
         user={state.user}
@@ -239,6 +268,30 @@ export default function App() {
           setShowOnboardingPreview(false);
           setActiveTab('route');
         }}
+      />
+    );
+  }
+
+  if (showPointAModal) {
+    return (
+      <PointAUploadModal
+        user={state.user}
+        onSubmitVideo={(video) => {
+          submitVideo({
+            type: 'diagnostic',
+            videoTitle: video.title,
+            videoSourceType: video.sourceType,
+            videoUrl: video.videoUrl,
+            kinescopeVideoId: video.kinescopeVideoId,
+            kinescopeEmbedUrl: video.kinescopeEmbedUrl,
+            kinescopePlayUrl: video.kinescopePlayUrl,
+            kinescopeStatus: video.kinescopeStatus,
+            posterUrl: video.posterUrl,
+            durationLabel: video.durationLabel,
+            memberComment: video.comment,
+          });
+        }}
+        onClose={() => setShowPointAModal(false)}
       />
     );
   }
@@ -338,8 +391,18 @@ export default function App() {
             })}
           </nav>
 
-          {/* Right: Avatar + Menu */}
+          {/* Right: Staff shortcut (if staff) + Avatar + Menu */}
           <div className="flex items-center gap-1.5 shrink-0">
+            {isStaffUser && (
+              <button
+                type="button"
+                onClick={() => openCurator('studio')}
+                className="flex h-8 items-center gap-1 rounded-full bg-[#111111] px-2.5 text-[10.5px] font-extrabold text-white transition-colors hover:bg-[#E91E78]"
+              >
+                <SlidersHorizontal className="h-3 w-3" />
+                <span>{staffRoleLabel}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => handleNavigate('profile')}
@@ -391,7 +454,7 @@ export default function App() {
           </div>
         )}
 
-        {state.user.isPreLaunch && (
+        {state.user.isPreLaunch && !isFullTestAccess && (
           <div className="mb-3 flex items-center justify-between gap-2 rounded-[16px] border border-[#E91E78]/25 bg-[#FCD6E7]/50 px-3.5 py-2.5 text-xs">
             <p className="font-semibold text-[#111111]">
               Доступ к урокам и оплаченный месяц начнутся{' '}
@@ -400,6 +463,12 @@ export default function App() {
               </strong>
               . Сейчас открыты онбординг и сдача Точки А.
             </p>
+          </div>
+        )}
+
+        {state.user.studentTestAccessEnabled && !isStaffUser && (
+          <div className="mb-3 rounded-[16px] border border-[#E91E78]/30 bg-[#FCD6E7]/50 px-3.5 py-2 text-[11.5px] font-bold text-[#111111]">
+            Временный тестовый доступ: все уроки и контрольная неделя открыты для проверки.
           </div>
         )}
 
@@ -412,6 +481,7 @@ export default function App() {
             onOpenLesson={setSelectedLessonId}
             onOpenCurator={openCurator}
             onOpenOnboarding={() => setShowOnboardingPreview(true)}
+            onOpenPointAUpload={() => setShowPointAModal(true)}
           />
         )}
 
@@ -424,6 +494,7 @@ export default function App() {
             onSubmitDiagnostic={submitVideo}
             onOpenCuratorStudio={() => openCurator('studio')}
             onStartOnboarding={() => setShowOnboardingPreview(true)}
+            onOpenPointAUpload={() => setShowPointAModal(true)}
           />
         )}
 
@@ -459,6 +530,7 @@ export default function App() {
             onChangeMemberLevel={changeMemberLevel}
             onFinishCycle={finishCurrentCycleAndStartNew}
             onStartOnboarding={() => setShowOnboardingPreview(true)}
+            canRetakeOnboarding={canRetakeOnboarding}
             onResetOnboardingPreview={() => {
               setActiveTab('home');
             }}
@@ -617,17 +689,29 @@ export default function App() {
               </div>
 
               <div className="mt-4 space-y-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setShowOnboardingPreview(true);
-                  }}
-                  className="flex min-h-[46px] w-full items-center gap-3 rounded-xl bg-[#FCD6E7]/65 px-3.5 py-2 text-left text-sm font-bold leading-snug text-[#111111] hover:bg-[#FCD6E7]"
-                >
-                  <Sparkles className="h-4 w-4 shrink-0 text-[#E91E78]" />
-                  <span>Пройти анкету заново</span>
-                </button>
+                {isStaffUser && (
+                  <button
+                    type="button"
+                    onClick={() => openCurator('studio')}
+                    className="flex min-h-[46px] w-full items-center gap-3 rounded-xl bg-[#111111] px-3.5 py-2 text-left text-sm font-extrabold leading-snug text-white transition-colors hover:bg-[#E91E78]"
+                  >
+                    <SlidersHorizontal className="h-4 w-4 shrink-0 text-[#FCD6E7]" />
+                    <span>{staffRoleLabel} · открыть кабинет</span>
+                  </button>
+                )}
+                {canRetakeOnboarding && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setShowOnboardingPreview(true);
+                    }}
+                    className="flex min-h-[46px] w-full items-center gap-3 rounded-xl bg-[#FCD6E7]/65 px-3.5 py-2 text-left text-sm font-bold leading-snug text-[#111111] hover:bg-[#FCD6E7]"
+                  >
+                    <Sparkles className="h-4 w-4 shrink-0 text-[#E91E78]" />
+                    <span>{state.onboarding ? 'Анкета за новый месяц' : 'Пройти анкету'}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => handleNavigate('route')}
@@ -804,11 +888,11 @@ export default function App() {
         onSubmitPractice={submitVideo}
       />
 
-      {/* Curator Chat (& Staff Studio via ?staff=1 or PIN 111111) */}
+      {/* Curator Chat (& Staff Studio via role auto-login, ?staff=1 or PIN) */}
       <CuratorDrawer
         open={curatorOpen}
         initialMode={curatorMode}
-        allowStaffTabs={isStaffMode}
+        allowStaffTabs={isStaffMode || isStaffUser}
         user={state.user}
         onboarding={state.onboarding}
         route={state.route}

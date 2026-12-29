@@ -1,8 +1,10 @@
-import type { SubscriptionStatus } from '../types/club';
+import type { StaffRole, SubscriptionStatus } from '../types/club';
 
 export interface ServerSubscriptionState {
   enforced: boolean;
   verified: boolean;
+  staffRole?: StaffRole;
+  studentTestAccessEnabled?: boolean;
   subscriptionStatus: SubscriptionStatus;
   paidPeriodStartIso?: string | null;
   paidUntilIso: string | null;
