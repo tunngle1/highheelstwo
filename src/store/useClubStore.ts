@@ -465,8 +465,8 @@ export function useClubStore() {
 
     const syncSafeAreas = () => {
       const safeTop = tg.safeAreaInset?.top ?? 0;
-      const contentTop = tg.contentSafeAreaInset?.top ?? (tg.isFullscreen ? 46 : 0);
-      const totalTop = safeTop + contentTop;
+      const rawContentTop = tg.contentSafeAreaInset?.top ?? 0;
+      const contentTop = rawContentTop > 0 ? rawContentTop : tg.isFullscreen ? 54 : 0;
 
       const safeBottom = tg.safeAreaInset?.bottom ?? 0;
       const contentBottom = tg.contentSafeAreaInset?.bottom ?? 0;
@@ -483,8 +483,11 @@ export function useClubStore() {
         rootStyle.removeProperty('--hhc-status-top');
       }
 
-      if (totalTop > 0) {
-        rootStyle.setProperty('--hhc-top-inset', `${totalTop}px`);
+      if (safeTop > 0 || contentTop > 0) {
+        rootStyle.setProperty(
+          '--hhc-top-inset',
+          `calc(max(env(safe-area-inset-top, 0px), ${safeTop}px) + ${contentTop}px)`
+        );
       } else {
         rootStyle.removeProperty('--hhc-top-inset');
       }
@@ -497,12 +500,14 @@ export function useClubStore() {
     };
 
     syncSafeAreas();
+    const delayedSync = window.setTimeout(syncSafeAreas, 250);
     tg.onEvent?.('safeAreaChanged', syncSafeAreas);
     tg.onEvent?.('contentSafeAreaChanged', syncSafeAreas);
     tg.onEvent?.('fullscreenChanged', syncSafeAreas);
     tg.onEvent?.('viewportChanged', syncSafeAreas);
 
     return () => {
+      window.clearTimeout(delayedSync);
       tg.offEvent?.('safeAreaChanged', syncSafeAreas);
       tg.offEvent?.('contentSafeAreaChanged', syncSafeAreas);
       tg.offEvent?.('fullscreenChanged', syncSafeAreas);

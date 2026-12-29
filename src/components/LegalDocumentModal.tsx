@@ -24,6 +24,9 @@ export const LegalDocumentModal: React.FC<LegalDocumentModalProps> = ({ docId, o
   return (
     <div
       className="fixed inset-0 z-[60] flex items-end justify-center bg-[#111111]/55 backdrop-blur-xs sm:items-center sm:p-4"
+      style={{
+        paddingTop: 'calc(var(--hhc-top-inset, env(safe-area-inset-top, 0px)) + 12px)',
+      }}
       role="dialog"
       aria-modal="true"
       aria-label={doc.title}
@@ -36,7 +39,7 @@ export const LegalDocumentModal: React.FC<LegalDocumentModalProps> = ({ docId, o
       />
 
       <div
-        className="relative z-10 flex max-h-[88dvh] w-full max-w-[640px] flex-col overflow-hidden rounded-t-[24px] bg-[#FAF8F6] shadow-club-floating sm:rounded-[24px]"
+        className="relative z-10 flex max-h-full w-full max-w-[640px] flex-col overflow-hidden rounded-t-[24px] bg-[#FAF8F6] shadow-club-floating sm:max-h-[88dvh] sm:rounded-[24px]"
         style={{
           paddingBottom: 'var(--hhc-bottom-inset, env(safe-area-inset-bottom, 0px))',
         }}

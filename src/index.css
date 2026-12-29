@@ -123,6 +123,10 @@ body::-webkit-scrollbar,
   padding-top: max(0.75rem, var(--hhc-status-top, env(safe-area-inset-top, 0px)));
 }
 
+.pt-tg-header {
+  padding-top: max(1rem, calc(var(--hhc-top-inset, env(safe-area-inset-top, 0px)) + 0.5rem));
+}
+
 .pb-safe {
   padding-bottom: max(1rem, calc(var(--hhc-bottom-inset, env(safe-area-inset-bottom, 0px)) + 0.25rem));
 }

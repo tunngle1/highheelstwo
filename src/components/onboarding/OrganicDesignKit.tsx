@@ -109,7 +109,7 @@ export const OrganicStepHeader: React.FC<OrganicStepHeaderProps> = ({
       </div>
 
       {/* Полноэкранный режим Telegram: оставляем только чистый отступ под кнопки Telegram */}
-      <div className="tg-fullscreen-only h-[38px]" aria-hidden="true" />
+      <div className="tg-fullscreen-only h-[48px]" aria-hidden="true" />
 
       {/* Сегментированный розовый прогресс-бар */}
       {(parsedStep > 0 || typeof progressPercent === 'number') && (

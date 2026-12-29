@@ -372,7 +372,7 @@ export const LessonDetailModal: React.FC<LessonDetailModalProps> = ({
       onClick={onClose}
       className="fixed inset-0 z-50 flex items-end justify-center bg-[#111111]/60 backdrop-blur-xs sm:items-center sm:p-4"
       style={{
-        paddingTop: 'calc(var(--hhc-top-inset, env(safe-area-inset-top, 0px)) + 10px)',
+        paddingTop: 'calc(var(--hhc-top-inset, env(safe-area-inset-top, 0px)) + 12px)',
       }}
       role="dialog"
       aria-modal="true"

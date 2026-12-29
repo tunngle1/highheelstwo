@@ -681,8 +681,13 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
     : '';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#111111]/65 backdrop-blur-xs sm:items-center sm:p-4">
-      <div className="flex h-[95dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-[28px] bg-[#F7F4F6] text-[#111111] shadow-2xl sm:h-[90dvh] sm:rounded-[28px]">
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#111111]/65 backdrop-blur-xs sm:items-center sm:p-4"
+      style={{
+        paddingTop: 'calc(var(--hhc-top-inset, env(safe-area-inset-top, 0px)) + 12px)',
+      }}
+    >
+      <div className="flex h-full max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-t-[28px] bg-[#F7F4F6] text-[#111111] shadow-2xl sm:h-[90dvh] sm:max-h-[90dvh] sm:rounded-[28px]">
         {/* Header */}
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[#E5DEE2] bg-white px-5 py-3.5 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">

@@ -81,7 +81,7 @@ export const TelegramEntryScreen: React.FC<TelegramEntryProps> = ({
           }}
         />
 
-        <div className="relative z-10 flex items-start justify-between px-6 pt-safe sm:pt-7">
+        <div className="relative z-10 flex items-start justify-between px-6 pt-tg-header sm:pt-7">
           <div className="font-display text-[26px] leading-[0.86] uppercase text-white">
             HIGH
             <br />
@@ -308,7 +308,7 @@ export const SubscriptionGateScreen: React.FC<SubscriptionPaywallProps> = ({
 
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-[#FAF8F6] sm:bg-[#EAE3E6] sm:p-5">
-      <div className="relative flex min-h-[100dvh] w-full max-w-[440px] flex-col justify-between overflow-hidden bg-[#FAF8F6] px-5 py-6 pt-safe pb-safe text-[#111111] sm:min-h-[820px] sm:rounded-[32px] sm:border sm:border-[#EAE3E6] sm:shadow-club-floating">
+      <div className="relative flex min-h-[100dvh] w-full max-w-[440px] flex-col justify-between overflow-hidden bg-[#FAF8F6] px-5 py-6 pt-tg-header pb-safe text-[#111111] sm:min-h-[820px] sm:rounded-[32px] sm:border sm:border-[#EAE3E6] sm:shadow-club-floating">
         <PrintStar
           variant="bw-leopard-pink"
           className="pointer-events-none absolute -right-12 bottom-24 z-0 h-44 w-44 rotate-[20deg] opacity-[0.14]"
@@ -653,7 +653,7 @@ export const PreAccessCountdownScreen: React.FC<PreAccessCountdownProps> = ({
 
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-[#FAF8F6] sm:bg-[#EAE3E6] sm:p-5">
-      <div className="relative flex min-h-[100dvh] w-full max-w-[440px] flex-col justify-between overflow-hidden bg-[#FAF8F6] px-5 py-6 pt-safe pb-safe text-[#111111] sm:min-h-[820px] sm:rounded-[32px] sm:border sm:border-[#EAE3E6] sm:shadow-club-floating">
+      <div className="relative flex min-h-[100dvh] w-full max-w-[440px] flex-col justify-between overflow-hidden bg-[#FAF8F6] px-5 py-6 pt-tg-header pb-safe text-[#111111] sm:min-h-[820px] sm:rounded-[32px] sm:border sm:border-[#EAE3E6] sm:shadow-club-floating">
         <PrintStar
           variant="bw-leopard-pink"
           className="pointer-events-none absolute -right-12 bottom-24 z-0 h-44 w-44 rotate-[20deg] opacity-[0.14]"
