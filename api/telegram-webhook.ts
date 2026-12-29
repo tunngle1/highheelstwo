@@ -56,7 +56,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     const chatId = msg?.chat?.id;
     const chatType = msg?.chat?.type;
 
-    if (chatId && chatType === 'private' && /^\/start(\s|$|@)/i.test(text)) {
+    if (chatId && chatType === 'private' && /^(?:\/start(?:\s|$|@)|старт$)/i.test(text)) {
       const firstName = String(msg?.from?.first_name || '').trim();
       await dispatchNotification({
         eventKey: `welcome:${chatId}:${msg?.message_id ?? update.update_id ?? Date.now()}`,

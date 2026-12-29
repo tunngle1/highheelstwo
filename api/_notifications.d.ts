@@ -25,6 +25,7 @@ export interface NotificationLogEntry {
   telegramId: string;
   text: string;
   status: 'queued' | 'sent' | 'dry_log' | 'failed';
+  error?: string;
   createdAtIso: string;
 }
 
@@ -86,6 +87,7 @@ export function dispatchNotification(params: DispatchNotificationParams): Promis
   sent: boolean;
   deduplicated: boolean;
   skippedReason?: string;
+  error?: string;
   entry: NotificationLogEntry;
 }>;
 export function listNotificationLog(): Promise<NotificationLogEntry[]>;

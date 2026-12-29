@@ -147,6 +147,15 @@ export function buildNotificationText(eventType, context = {}) {
   }
 }
 
+function normalizeHttpsUrl(raw, fallback) {
+  const s = String(raw || '').trim();
+  if (!s) return fallback;
+  if (s.startsWith('https://') || s.startsWith('http://')) return s;
+  if (s.startsWith('t.me/')) return `https://${s}`;
+  if (s.startsWith('@')) return `https://t.me/${s.slice(1)}`;
+  return fallback;
+}
+
 /**
  * Возвращает точные inline-кнопки Telegram для каждого типа уведомления (сообщения 1–9).
  *
@@ -155,20 +164,26 @@ export function buildNotificationText(eventType, context = {}) {
  * @returns {Array<Array<{ text: string; url: string }>>}
  */
 export function buildNotificationButtons(eventType, context = {}) {
-  const miniAppUrl =
-    context.miniAppUrl?.trim() || process.env.CLUB_MINIAPP_URL?.trim() || DEFAULT_MINIAPP_URL;
-  const supportUrl =
-    context.supportUrl?.trim() || process.env.CLUB_SUPPORT_URL?.trim() || DEFAULT_SUPPORT_URL;
-  const clubChannelUrl =
-    context.clubChannelUrl?.trim() ||
-    process.env.CLUB_CHANNEL_URL?.trim() ||
-    DEFAULT_CLUB_CHANNEL_URL;
-  const manageUrl =
-    context.manageSubscriptionUrl?.trim() ||
-    (process.env.GETCOURSE_MANAGE_SUBSCRIPTION_URL?.trim() &&
-    !process.env.GETCOURSE_MANAGE_SUBSCRIPTION_URL.includes('/sales/control/userProduct/my')
-      ? process.env.GETCOURSE_MANAGE_SUBSCRIPTION_URL.trim()
-      : DEFAULT_MANAGE_SUB_URL);
+  const miniAppUrl = normalizeHttpsUrl(
+    context.miniAppUrl || process.env.CLUB_MINIAPP_URL,
+    DEFAULT_MINIAPP_URL
+  );
+  const supportUrl = normalizeHttpsUrl(
+    context.supportUrl || process.env.CLUB_SUPPORT_URL,
+    DEFAULT_SUPPORT_URL
+  );
+  const clubChannelUrl = normalizeHttpsUrl(
+    context.clubChannelUrl || process.env.CLUB_CHANNEL_URL,
+    DEFAULT_CLUB_CHANNEL_URL
+  );
+  const envManageUrl = process.env.GETCOURSE_MANAGE_SUBSCRIPTION_URL?.trim() || '';
+  const manageUrl = normalizeHttpsUrl(
+    context.manageSubscriptionUrl ||
+      (envManageUrl && !envManageUrl.includes('/sales/control/userProduct/my')
+        ? envManageUrl
+        : ''),
+    DEFAULT_MANAGE_SUB_URL
+  );
 
   switch (eventType) {
     case 'welcome':
@@ -420,13 +435,26 @@ export async function dispatchNotification(params) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    entry.status = res.ok ? 'sent' : 'failed';
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      const description =
+        typeof errBody?.description === 'string' && errBody.description.trim()
+          ? errBody.description.trim()
+          : `HTTP ${res.status}`;
+      entry.status = 'failed';
+      entry.error = description;
+      await saveNotificationStore(nextStore, entry);
+      return { sent: false, deduplicated: false, error: description, entry };
+    }
+    entry.status = 'sent';
     await saveNotificationStore(nextStore, entry);
-    return { sent: res.ok, deduplicated: false, entry };
-  } catch {
+    return { sent: true, deduplicated: false, entry };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'network_error';
     entry.status = 'failed';
+    entry.error = message;
     await saveNotificationStore(nextStore, entry);
-    return { sent: false, deduplicated: false, skippedReason: 'network_error', entry };
+    return { sent: false, deduplicated: false, skippedReason: 'network_error', error: message, entry };
   }
 }
 

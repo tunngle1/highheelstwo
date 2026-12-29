@@ -434,6 +434,32 @@ export async function runScheduledNotificationsApi(
   }
 }
 
+export async function sendTestNotificationApi(
+  passcode: string,
+  params: { eventType: string; telegramId?: string; memberName?: string },
+  staffId?: string
+): Promise<{ ok: boolean; status?: string; error?: string | null }> {
+  try {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: authHeaders(passcode, staffId),
+      body: JSON.stringify({ action: 'send_test_notification', ...params }),
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      status?: string;
+      error?: string | null;
+    };
+    return {
+      ok: Boolean(res.ok && data.ok),
+      status: data.status,
+      error: data.error ?? null,
+    };
+  } catch {
+    return { ok: false, error: 'Сервер недоступен.' };
+  }
+}
+
 export async function fetchMemberChatLinksApi(telegramId: string): Promise<{
   ok: boolean;
   curatorName?: string;

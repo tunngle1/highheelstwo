@@ -40,6 +40,7 @@ import {
   grantOrRevokeManualAccessApi,
   publishDiagnosticApi,
   runScheduledNotificationsApi,
+  sendTestNotificationApi,
   setStaffRoleApi,
   setupTelegramWebhookApi,
   staffLoginApi,
@@ -339,6 +340,9 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   const [reuploadSending, setReuploadSending] = useState(false);
   const [curatorOverrideLevel, setCuratorOverrideLevel] = useState<DifficultyLevel | null>(null);
   const [testAccessSaving, setTestAccessSaving] = useState(false);
+  const [testNotifType, setTestNotifType] = useState('welcome');
+  const [testNotifTgId, setTestNotifTgId] = useState('');
+  const [testNotifSending, setTestNotifSending] = useState(false);
 
   const showToast = (text: string, tone: 'success' | 'error' = 'success') => {
     setToast({ text, tone });
@@ -3401,6 +3405,68 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                         Проверить плановые уведомления сейчас
                       </button>
                     </div>
+
+                    <div className="space-y-2 border-t border-[#F0EAED] pt-3">
+                      <p className="text-[11px] font-bold text-[#6F686C]">
+                        Тестовая отправка любого шаблона (1–9)
+                      </p>
+                      <div className="grid gap-2 sm:grid-cols-[1.3fr_1fr_auto]">
+                        <select
+                          value={testNotifType}
+                          onChange={(e) => setTestNotifType(e.target.value)}
+                          className="min-h-[38px] rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3 text-xs font-semibold"
+                        >
+                          <option value="welcome">1 · Приветственное сообщение</option>
+                          <option value="payment_confirmed">2 · Успешная оплата</option>
+                          <option value="point_a_uploaded_member">3 · Диагностика отправлена</option>
+                          <option value="route_confirmed">4 · Персональный маршрут готов</option>
+                          <option value="video_reupload_requested">4.1 · Перезагрузить видео</option>
+                          <option value="point_b_due">5 · Пора загрузить точку Б</option>
+                          <option value="upcoming_autocharge">6 · Предстоящее автосписание</option>
+                          <option value="autorenew_disabled">7 · Автопродление отключено</option>
+                          <option value="renewal_confirmed">8 · Подписка продлена</option>
+                          <option value="access_ended">9 · Подписка завершилась</option>
+                        </select>
+                        <input
+                          type="text"
+                          value={testNotifTgId}
+                          onChange={(e) => setTestNotifTgId(e.target.value)}
+                          placeholder={`Telegram ID (по ум. ${user.telegramId})`}
+                          className="min-h-[38px] rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3 text-xs"
+                        />
+                        <button
+                          type="button"
+                          disabled={testNotifSending}
+                          onClick={async () => {
+                            setTestNotifSending(true);
+                            const res = await sendTestNotificationApi(
+                              authedCode,
+                              {
+                                eventType: testNotifType,
+                                telegramId: testNotifTgId.trim() || user.telegramId,
+                                memberName: user.firstName,
+                              },
+                              user.telegramId
+                            );
+                            setTestNotifSending(false);
+                            if (staffRole) {
+                              await loadStaffData(authedCode, staffRole, memberSearch);
+                            }
+                            if (res.ok) {
+                              showToast('Тестовое уведомление отправлено в Telegram!');
+                            } else {
+                              showToast(
+                                `Не отправлено (${res.status || 'ошибка'}): ${res.error || 'проверьте лог ниже'}`,
+                                'error'
+                              );
+                            }
+                          }}
+                          className="min-h-[38px] rounded-full bg-[#E91E78] px-4 text-xs font-bold text-white disabled:opacity-50"
+                        >
+                          {testNotifSending ? 'Шлём...' : 'Отправить тест'}
+                        </button>
+                      </div>
+                    </div>
                   </section>
 
                   {/* 2. Система, БД и переменные окружения (только булевы флаги, без секретов!) */}
@@ -3541,6 +3607,11 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                   </span>
                                 </div>
                                 <p className="mt-0.5 line-clamp-1 text-[#6F686C]">{n.text}</p>
+                                {n.error && (
+                                  <p className="mt-0.5 font-bold text-[#B91C1C]">
+                                    Ошибка Telegram: {n.error}
+                                  </p>
+                                )}
                               </div>
                             ))}
                           </div>

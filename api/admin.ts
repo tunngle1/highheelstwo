@@ -551,6 +551,48 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         return;
       }
 
+      if (action === 'send_test_notification') {
+        assertRole(actor, ['owner', 'tech']);
+        const allowedEvents = new Set([
+          'welcome',
+          'payment_confirmed',
+          'point_a_uploaded_member',
+          'route_confirmed',
+          'video_reupload_requested',
+          'point_b_due',
+          'upcoming_autocharge',
+          'autorenew_disabled',
+          'renewal_confirmed',
+          'access_ended',
+        ]);
+        const eventType = String(body.eventType || 'welcome').trim();
+        if (!allowedEvents.has(eventType)) {
+          res.status(400).json({ ok: false, error: 'Неизвестный тип уведомления.' });
+          return;
+        }
+        const targetTgId = String(body.telegramId || actor.telegramId || '').trim();
+        if (!targetTgId) {
+          res.status(400).json({ ok: false, error: 'Укажите Telegram ID получателя.' });
+          return;
+        }
+        const result = await dispatchNotification({
+          eventKey: `test:${eventType}:${targetTgId}:${Date.now()}`,
+          eventType: eventType as Parameters<typeof dispatchNotification>[0]['eventType'],
+          telegramId: targetTgId,
+          context: {
+            memberName: String(body.memberName || actor.name || 'Участница').trim(),
+            accessUntilLabel: '1 марта 2027',
+            clubChannelUrl: adminStore.chatSettings?.clubChannelLink,
+          },
+        });
+        res.status(200).json({
+          ok: result.sent,
+          status: result.entry.status,
+          error: result.error || result.skippedReason || null,
+        });
+        return;
+      }
+
       if (action === 'publish_diagnostic') {
         const memberTelegramId = String(body.memberTelegramId ?? '').trim();
         const checkpoint = body.checkpoint === 'point_b' ? 'point_b' : 'point_a';
