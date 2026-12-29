@@ -8,6 +8,7 @@ import {
   createEmptyAdminStore,
   deleteLesson,
   listMembersForActor,
+  reconcileStaffIdentity,
   resolveStaffActor,
   setStaffRole,
   stripUntouchedMockLessons,
@@ -648,6 +649,99 @@ test('Tech role, curator<->staff auto-sync, normalized tg_id matching, appSettin
     videoTitle: 'dance.mp4',
   });
   assert.match(curatorNewText, /Марина/);
+});
+
+test('Curator @username matching, reconcileStaffIdentity, preserve telegramId on chat edit, dedupe & unassigned visibility', () => {
+  let store = createEmptyAdminStore();
+  const owner = resolveStaffActor(store, { passcode: '999999' });
+  assert.ok(owner);
+
+  // 1. Назначение куратора через @username в поле telegramId
+  const roleRes = setStaffRole(store, owner!, {
+    telegramId: '@katya_cur',
+    name: 'Катя Куратор',
+    role: 'curator',
+    curatorChatLink: 'https://t.me/katya_group',
+  });
+  store = roleRes.store;
+  assert.equal(store.curators.length, 1);
+
+  const byUser = resolveStaffActor(store, { telegramId: 'tg_999111', username: 'katya_cur' });
+  assert.equal(byUser?.role, 'curator');
+  assert.equal(byUser?.curatorId, store.curators[0].id);
+
+  const reconciled = reconcileStaffIdentity(store, {
+    telegramId: 'tg_999111',
+    username: 'katya_cur',
+  });
+  assert.equal(reconciled.changed, true);
+  store = reconciled.store;
+  assert.equal(store.staff[0].telegramId, 'tg_999111');
+  assert.equal(store.curators[0].telegramId, 'tg_999111');
+  assert.equal(store.curators[0].username, '@katya_cur');
+
+  // 2. Редактирование ссылки на чат без передачи telegramId НЕ затирает telegramId
+  const edited = addCurator(store, owner!, {
+    id: store.curators[0].id,
+    name: 'Катя Куратор',
+    telegramChatLink: 'https://t.me/katya_group_v2',
+  });
+  store = edited.store;
+  assert.equal(edited.curator.telegramId, 'tg_999111');
+  assert.equal(edited.curator.telegramChatLink, 'https://t.me/katya_group_v2');
+
+  // 3. Добавление куратора без telegramId + назначение роли по тому же имени -> ОДИН куратор (без дубликатов)
+  store = addCurator(store, owner!, {
+    name: 'Алина Новая',
+    telegramChatLink: 'https://t.me/alina_group',
+  }).store;
+  assert.equal(store.curators.length, 2);
+  store = setStaffRole(store, owner!, {
+    telegramId: '888222',
+    name: 'Алина Новая',
+    role: 'curator',
+  }).store;
+  assert.equal(store.curators.length, 2);
+  const alinaCur = store.curators.find((c) => c.name === 'Алина Новая');
+  assert.equal(alinaCur?.telegramId, 'tg_888222');
+
+  // 4. Неназначенные участницы видны кураторам, а участницы ДРУГОГО существующего куратора — строго скрыты
+  store = {
+    ...store,
+    members: [
+      {
+        telegramId: 'tg_unassigned',
+        name: 'Свободная',
+        pointAStatus: 'submitted',
+        pointBStatus: 'not_submitted',
+        updatedAtIso: new Date().toISOString(),
+      },
+      {
+        telegramId: 'tg_alina_student',
+        name: 'Ученица Алины',
+        assignedCuratorId: alinaCur!.id,
+        assignedCuratorName: alinaCur!.name,
+        pointAStatus: 'submitted',
+        pointBStatus: 'not_submitted',
+        updatedAtIso: new Date().toISOString(),
+      },
+    ],
+  };
+
+  const katyaActor = resolveStaffActor(store, { telegramId: 'tg_999111' });
+  const alinaActor = resolveStaffActor(store, { telegramId: 'tg_888222' });
+  assert.ok(katyaActor);
+  assert.ok(alinaActor);
+
+  const katyaVisible = listMembersForActor(store, katyaActor!);
+  assert.equal(katyaVisible.length, 1);
+  assert.equal(katyaVisible[0].telegramId, 'tg_unassigned');
+  assert.equal(assertCuratorMemberAccess(store, katyaActor!, 'tg_unassigned'), true);
+  assert.throws(() => assertCuratorMemberAccess(store, katyaActor!, 'tg_alina_student'), /доступ закрыт/);
+
+  const alinaVisible = listMembersForActor(store, alinaActor!);
+  assert.equal(alinaVisible.length, 2);
+  assert.equal(assertCuratorMemberAccess(store, alinaActor!, 'tg_alina_student'), true);
 });
 
 console.log('ALL TZ v7 ADDENDUM & 22-METRIC TESTS PASSED');

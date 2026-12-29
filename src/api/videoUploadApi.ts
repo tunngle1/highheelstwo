@@ -31,6 +31,11 @@ function getTelegramInitData(): string {
   return window.Telegram?.WebApp?.initData || '';
 }
 
+function getTelegramUsername(): string {
+  if (typeof window === 'undefined') return '';
+  return window.Telegram?.WebApp?.initDataUnsafe?.user?.username || '';
+}
+
 function sendTusPatchChunk(params: {
   endpoint: string;
   chunk: Blob;
@@ -255,8 +260,10 @@ export async function fetchSubmissionsFromServer(params: {
 }): Promise<PracticeSubmission[] | null> {
   try {
     const initData = getTelegramInitData();
+    const username = getTelegramUsername();
     const headers: Record<string, string> = {};
     if (initData) headers['x-telegram-init-data'] = initData;
+    if (username) headers['x-staff-username'] = username;
     if (activeStaffPasscode) headers['x-staff-code'] = activeStaffPasscode;
     if (activeStaffId) headers['x-staff-id'] = activeStaffId;
 
@@ -285,8 +292,10 @@ export async function updateSubmissionOnServer(params: {
 }): Promise<PracticeSubmission | null> {
   try {
     const initData = getTelegramInitData();
+    const username = getTelegramUsername();
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (initData) headers['x-telegram-init-data'] = initData;
+    if (username) headers['x-staff-username'] = username;
     if (activeStaffPasscode) headers['x-staff-code'] = activeStaffPasscode;
     if (activeStaffId) headers['x-staff-id'] = activeStaffId;
 

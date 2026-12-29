@@ -93,11 +93,24 @@ export interface AdminOverviewResponse {
   error?: string;
 }
 
+function getTelegramAuthMeta(): { initData: string; username: string } {
+  if (typeof window === 'undefined') {
+    return { initData: '', username: '' };
+  }
+  return {
+    initData: window.Telegram?.WebApp?.initData || '',
+    username: window.Telegram?.WebApp?.initDataUnsafe?.user?.username || '',
+  };
+}
+
 function authHeaders(passcode: string, staffId?: string): Record<string, string> {
+  const { initData, username } = getTelegramAuthMeta();
   return {
     'Content-Type': 'application/json',
     'x-staff-code': passcode,
     ...(staffId ? { 'x-staff-id': staffId } : {}),
+    ...(initData ? { 'x-telegram-init-data': initData } : {}),
+    ...(username ? { 'x-staff-username': username } : {}),
   };
 }
 
@@ -106,10 +119,16 @@ export async function staffLoginApi(
   staffTelegramId?: string
 ): Promise<{ ok: boolean; actor?: StaffActor; error?: string }> {
   try {
+    const { username } = getTelegramAuthMeta();
     const res = await fetch('/api/admin', {
       method: 'POST',
       headers: authHeaders(passcode, staffTelegramId),
-      body: JSON.stringify({ action: 'auth', passcode, staffTelegramId }),
+      body: JSON.stringify({
+        action: 'auth',
+        passcode,
+        staffTelegramId,
+        ...(username ? { staffUsername: username } : {}),
+      }),
     });
     const data = (await res.json()) as { ok?: boolean; actor?: StaffActor; error?: string };
     if (!res.ok || !data.ok || !data.actor) {

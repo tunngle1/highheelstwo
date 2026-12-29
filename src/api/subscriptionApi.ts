@@ -39,7 +39,7 @@ export interface ServerSubscriptionState {
 
 function getTelegramContext() {
   if (typeof window === 'undefined') {
-    return { initData: '', startParam: '' };
+    return { initData: '', startParam: '', username: '' };
   }
   const initData = window.Telegram?.WebApp?.initData || '';
   const search = new URLSearchParams(window.location.search);
@@ -49,17 +49,19 @@ function getTelegramContext() {
     search.get('startapp') ||
     search.get('gc') ||
     '';
-  return { initData, startParam };
+  const username = window.Telegram?.WebApp?.initDataUnsafe?.user?.username || '';
+  return { initData, startParam, username };
 }
 
 export async function fetchServerSubscription(
   telegramId: string
 ): Promise<ServerSubscriptionState | null> {
   try {
-    const { initData, startParam } = getTelegramContext();
+    const { initData, startParam, username } = getTelegramContext();
     const qs = new URLSearchParams();
     if (telegramId) qs.set('telegramId', telegramId);
     if (startParam) qs.set('startParam', startParam);
+    if (username) qs.set('username', username);
 
     const headers: Record<string, string> = {};
     if (initData) {

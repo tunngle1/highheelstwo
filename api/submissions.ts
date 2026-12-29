@@ -59,6 +59,26 @@ function resolveTelegramIdFromRequest(req: VercelReq, fallback?: unknown): strin
   return normalizeTelegramId(fallback);
 }
 
+function resolveStaffIdentityFromRequest(req: VercelReq): {
+  staffCode: string;
+  staffId: string;
+  staffUsername: string;
+} {
+  const staffCode = readHeader(req.headers, 'x-staff-code');
+  let staffId = readHeader(req.headers, 'x-staff-id');
+  let staffUsername = readHeader(req.headers, 'x-staff-username');
+  const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim() || '';
+  const initData = readHeader(req.headers, 'x-telegram-init-data');
+  if (botToken && initData) {
+    const check = verifyTelegramInitData(initData, botToken);
+    if (check.valid) {
+      if (check.telegramId) staffId = check.telegramId;
+      if (check.user?.username) staffUsername = String(check.user.username).trim();
+    }
+  }
+  return { staffCode, staffId, staffUsername };
+}
+
 export default async function handler(req: VercelReq, res: VercelRes) {
   res.setHeader?.('Cache-Control', 'no-store');
   const method = String(req.method || 'GET').toUpperCase();
@@ -69,12 +89,15 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     if (method === 'GET') {
       const scope = readQuery(req.query, 'scope') === 'curator' ? 'curator' : 'member';
       if (scope === 'curator') {
-        const staffCode = readHeader(req.headers, 'x-staff-code');
-        const staffId = readHeader(req.headers, 'x-staff-id');
+        const { staffCode, staffId, staffUsername } = resolveStaffIdentityFromRequest(req);
         const enforced = process.env.ENFORCE_SUBSCRIPTION_GATE === 'true';
         if (enforced || staffCode) {
           const adminStore = await loadAdminStore();
-          const actor = resolveStaffActor(adminStore, { passcode: staffCode, telegramId: staffId });
+          const actor = resolveStaffActor(adminStore, {
+            passcode: staffCode,
+            telegramId: staffId,
+            username: staffUsername,
+          });
           if (!actor) {
             res.status(401).json({
               ok: false,
@@ -210,12 +233,15 @@ export default async function handler(req: VercelReq, res: VercelRes) {
           : 'review';
 
       if (action === 'start_review' || action === 'review') {
-        const staffCode = readHeader(req.headers, 'x-staff-code');
-        const staffId = readHeader(req.headers, 'x-staff-id');
+        const { staffCode, staffId, staffUsername } = resolveStaffIdentityFromRequest(req);
         const enforced = process.env.ENFORCE_SUBSCRIPTION_GATE === 'true';
         if (enforced || staffCode) {
           const adminStore = await loadAdminStore();
-          const actor = resolveStaffActor(adminStore, { passcode: staffCode, telegramId: staffId });
+          const actor = resolveStaffActor(adminStore, {
+            passcode: staffCode,
+            telegramId: staffId,
+            username: staffUsername,
+          });
           if (!actor) {
             res.status(401).json({
               ok: false,

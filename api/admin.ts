@@ -10,6 +10,7 @@ import {
   listMembersForActor,
   loadAdminStore,
   normalizeStaffTgId,
+  reconcileStaffIdentity,
   resolveStaffActor,
   saveAdminStore,
   setStaffRole,
@@ -35,6 +36,7 @@ import {
   loadSubscriptionStore,
   resolveEffectiveStatus,
   saveSubscriptionStore,
+  verifyTelegramInitData,
 } from './_subscriptionStore.mjs';
 
 interface VercelReq {
@@ -79,8 +81,37 @@ export default async function handler(req: VercelReq, res: VercelRes) {
   try {
     let adminStore: AdminStoreData = await loadAdminStore();
     const staffCode = readHeader(req.headers, 'x-staff-code') || String(body.passcode ?? '').trim();
-    const staffId = readHeader(req.headers, 'x-staff-id') || String(body.staffTelegramId ?? '').trim();
-    const actor = resolveStaffActor(adminStore, { passcode: staffCode, telegramId: staffId });
+    const rawStaffId = readHeader(req.headers, 'x-staff-id') || String(body.staffTelegramId ?? '').trim();
+    const rawStaffUsername =
+      readHeader(req.headers, 'x-staff-username') || String(body.staffUsername ?? '').trim();
+
+    let resolvedStaffId = rawStaffId;
+    let resolvedStaffUsername = rawStaffUsername;
+    const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim() || '';
+    const initData = readHeader(req.headers, 'x-telegram-init-data');
+    if (botToken && initData) {
+      const check = verifyTelegramInitData(initData, botToken);
+      if (check.valid) {
+        if (check.telegramId) resolvedStaffId = check.telegramId;
+        if (check.user?.username) resolvedStaffUsername = String(check.user.username).trim();
+      }
+    }
+
+    const actor = resolveStaffActor(adminStore, {
+      passcode: staffCode,
+      telegramId: resolvedStaffId,
+      username: resolvedStaffUsername,
+    });
+    if (actor && resolvedStaffId && /^tg_\d+$/.test(resolvedStaffId)) {
+      const reconciled = reconcileStaffIdentity(adminStore, {
+        telegramId: resolvedStaffId,
+        username: resolvedStaffUsername,
+      });
+      if (reconciled.changed) {
+        adminStore = reconciled.store;
+        await saveAdminStore(adminStore).catch(() => {});
+      }
+    }
 
     if (method === 'GET') {
       const resource = readQuery(req.query, 'resource') || 'overview';
@@ -142,6 +173,35 @@ export default async function handler(req: VercelReq, res: VercelRes) {
 
       const subStore: SubscriptionStoreData = await loadSubscriptionStore();
       const submissionsStore = await loadSubmissionsStore();
+
+      // Гарантируем, что для каждой загруженной работы есть карточка участницы в adminStore
+      const existingMemberIds = new Set(
+        adminStore.members.map((m) => normalizeStaffTgId(m.telegramId))
+      );
+      let memberStubsAdded = false;
+      for (const sub of submissionsStore.submissions) {
+        const normSubTg = normalizeStaffTgId(sub.memberTelegramId);
+        if (!normSubTg || existingMemberIds.has(normSubTg)) continue;
+        const statusPatch =
+          sub.type === 'diagnostic'
+            ? { pointAStatus: sub.status }
+            : sub.type === 'point_b'
+              ? { pointBStatus: sub.status }
+              : {};
+        const upserted = upsertMemberProfile(adminStore, {
+          telegramId: sub.memberTelegramId,
+          name: sub.memberName || 'Участница',
+          username: sub.memberUsername,
+          ...statusPatch,
+        });
+        adminStore = upserted.store;
+        existingMemberIds.add(normSubTg);
+        memberStubsAdded = true;
+      }
+      if (memberStubsAdded) {
+        await saveAdminStore(adminStore).catch(() => {});
+      }
+
       const searchQuery = readQuery(req.query, 'q');
       const members = listMembersForActor(adminStore, actor, searchQuery).map((m) => {
         const normMemberTg = normalizeStaffTgId(m.telegramId);

@@ -25,6 +25,7 @@ export interface CuratorEntry {
   id: string;
   name: string;
   telegramId?: string;
+  username?: string;
   telegramChatLink: string;
   createdAtIso: string;
 }
@@ -98,6 +99,8 @@ export interface AdminStoreData {
 export interface CuratorWorkloadRow {
   curatorId: string;
   name: string;
+  telegramId?: string;
+  username?: string;
   telegramChatLink: string;
   assignedMembersCount: number;
   incomingWorksCount: number;
@@ -116,6 +119,7 @@ export function resolveStaffActor(
   params?: {
     passcode?: string;
     telegramId?: string;
+    username?: string;
     env?: Record<string, string | undefined>;
   }
 ): StaffActor | null;
@@ -141,7 +145,7 @@ export function setStaffRole(
 export function addCurator(
   store: AdminStoreData,
   actor: StaffActor,
-  payload: { id?: string; name: string; telegramId?: string; telegramChatLink?: string },
+  payload: { id?: string; name: string; telegramId?: string; username?: string; telegramChatLink?: string },
   now?: Date
 ): { store: AdminStoreData; curator: CuratorEntry };
 export function assignMemberToCurator(
@@ -193,6 +197,11 @@ export function autoDistributeMemberChats(
   now?: Date
 ): { store: AdminStoreData; updatedCount: number };
 export function normalizeStaffTgId(raw: unknown): string;
+export function normalizeStaffUsername(raw: unknown): string;
+export function reconcileStaffIdentity(
+  store: AdminStoreData,
+  params?: { telegramId?: string; username?: string }
+): { store: AdminStoreData; changed: boolean };
 export function updateAppSettings(
   store: AdminStoreData,
   actor: StaffActor,

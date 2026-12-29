@@ -1,4 +1,9 @@
-import { loadAdminStore, resolveStaffActor } from './_adminStore.mjs';
+import {
+  loadAdminStore,
+  reconcileStaffIdentity,
+  resolveStaffActor,
+  saveAdminStore,
+} from './_adminStore.mjs';
 import type { StaffRole } from './_adminStore.d.ts';
 import { isGetCourseApiConfigured } from './_getcourseApi.mjs';
 import { dispatchNotification } from './_notifications.mjs';
@@ -159,9 +164,11 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         : '')
   );
   const fallbackStartParam = readQuery(req.query, 'startParam');
+  const fallbackUsername = readQuery(req.query, 'username');
 
   let telegramId = fallbackTgId;
   let startParam = fallbackStartParam;
+  let username = fallbackUsername;
   let verified = false;
 
   if (botToken && initData) {
@@ -173,6 +180,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     verified = true;
     if (check.telegramId) telegramId = check.telegramId;
     if (check.startParam) startParam = check.startParam;
+    if (check.user?.username) username = String(check.user.username).trim();
   } else if (enforced && botToken) {
     res.status(401).json({ error: 'Откройте Mini App из Telegram для проверки подписки.' });
     return;
@@ -182,7 +190,15 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     let store = await loadSubscriptionStore();
     const adminStore = await loadAdminStore().catch(() => null);
     const staffActor =
-      adminStore && telegramId ? resolveStaffActor(adminStore, { telegramId }) : null;
+      adminStore && (telegramId || username)
+        ? resolveStaffActor(adminStore, { telegramId, username })
+        : null;
+    if (adminStore && staffActor && telegramId && /^tg_\d+$/.test(telegramId)) {
+      const reconciled = reconcileStaffIdentity(adminStore, { telegramId, username });
+      if (reconciled.changed) {
+        await saveAdminStore(reconciled.store).catch(() => {});
+      }
+    }
     const staffRole: StaffRole = staffActor?.role ?? 'member';
     const studentTestAccessEnabled = Boolean(
       adminStore?.appSettings?.studentTestAccessEnabled ||

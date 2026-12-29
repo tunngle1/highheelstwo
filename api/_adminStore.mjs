@@ -161,7 +161,114 @@ export function createEmptyAdminStore() {
 }
 
 export function normalizeStaffTgId(raw) {
-  return String(raw || '').trim().replace(/^tg_/i, '').toLowerCase();
+  return String(raw || '')
+    .trim()
+    .replace(/\s+/g, '')
+    .replace(/^(?:#|id:|tg_)/i, '')
+    .toLowerCase();
+}
+
+export function normalizeStaffUsername(raw) {
+  const cleaned = String(raw || '')
+    .trim()
+    .replace(/\s+/g, '')
+    .replace(/^https?:\/\/t\.me\//i, '')
+    .replace(/^t\.me\//i, '')
+    .replace(/^@+/, '')
+    .toLowerCase();
+  if (!cleaned || /^\d+$/.test(cleaned)) return '';
+  return cleaned;
+}
+
+function isNumericTelegramId(raw) {
+  const clean = normalizeStaffTgId(raw);
+  return /^\d{4,}$/.test(clean);
+}
+
+function toCanonicalNumericTgId(raw) {
+  const clean = normalizeStaffTgId(raw);
+  return /^\d{4,}$/.test(clean) ? `tg_${clean}` : '';
+}
+
+function matchesStaffIdentity(entryTgId, entryUsername, normTg, normUser) {
+  if (normTg && entryTgId && normalizeStaffTgId(entryTgId) === normTg) {
+    return true;
+  }
+  if (normUser && entryUsername && normalizeStaffUsername(entryUsername) === normUser) {
+    return true;
+  }
+  if (normUser && entryTgId && normalizeStaffUsername(entryTgId) === normUser) {
+    return true;
+  }
+  return false;
+}
+
+function normalizeNameKey(raw) {
+  return String(raw || '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function hasValidAssignedCurator(member, curatorIdsSet) {
+  return Boolean(member?.assignedCuratorId && curatorIdsSet.has(member.assignedCuratorId));
+}
+
+/**
+ * Автоматически «дозаполняет» числовой Telegram ID (tg_<digits>) в staff и curators,
+ * если сотрудник был добавлен по @username и впервые вошёл под реальным Telegram аккаунтом.
+ *
+ * @param {import('./_adminStore.d.ts').AdminStoreData} store
+ * @param {{ telegramId?: string; username?: string }} params
+ */
+export function reconcileStaffIdentity(store, { telegramId = '', username = '' } = {}) {
+  const canonicalTg = toCanonicalNumericTgId(telegramId);
+  const normUser = normalizeStaffUsername(username);
+  if (!canonicalTg || !normUser) {
+    return { store, changed: false };
+  }
+  const canonicalUser = `@${normUser}`;
+  let changed = false;
+
+  const nextStaff = (store.staff || []).map((s) => {
+    const matchesByUser =
+      normalizeStaffUsername(s.username) === normUser ||
+      normalizeStaffUsername(s.telegramId) === normUser;
+    if (!matchesByUser) return s;
+    const needsTgUpgrade = !isNumericTelegramId(s.telegramId);
+    const needsUsernameSync = normalizeStaffUsername(s.username) !== normUser;
+    if (!needsTgUpgrade && !needsUsernameSync) return s;
+    changed = true;
+    return {
+      ...s,
+      telegramId: needsTgUpgrade ? canonicalTg : s.telegramId,
+      username: canonicalUser,
+      updatedAtIso: new Date().toISOString(),
+    };
+  });
+
+  const nextCurators = (store.curators || []).map((c) => {
+    const matchesByUser =
+      normalizeStaffUsername(c.username) === normUser ||
+      normalizeStaffUsername(c.telegramId) === normUser;
+    if (!matchesByUser) return c;
+    const needsTgUpgrade = !isNumericTelegramId(c.telegramId);
+    const needsUsernameSync = normalizeStaffUsername(c.username) !== normUser;
+    if (!needsTgUpgrade && !needsUsernameSync) return c;
+    changed = true;
+    return {
+      ...c,
+      telegramId: needsTgUpgrade ? canonicalTg : c.telegramId,
+      username: canonicalUser,
+    };
+  });
+
+  if (!changed) return { store, changed: false };
+  return {
+    store: {
+      ...store,
+      staff: nextStaff,
+      curators: nextCurators,
+    },
+    changed: true,
+  };
 }
 
 function safeEqual(a, b) {
@@ -176,12 +283,17 @@ function safeEqual(a, b) {
  * Коды задаются через env (по умолчанию для демо: 111111 curator, 222222 admin, 999999 owner).
  *
  * @param {import('./_adminStore.d.ts').AdminStoreData} store
- * @param {{ passcode?: string; telegramId?: string; env?: Record<string, string | undefined> }} params
+ * @param {{ passcode?: string; telegramId?: string; username?: string; env?: Record<string, string | undefined> }} params
  * @returns {import('./_adminStore.d.ts').StaffActor | null}
  */
-export function resolveStaffActor(store, { passcode = '', telegramId = '', env = process.env } = {}) {
+export function resolveStaffActor(
+  store,
+  { passcode = '', telegramId = '', username = '', env = process.env } = {}
+) {
   const cleanCode = String(passcode || '').trim();
   const cleanTg = String(telegramId || '').trim();
+  const normClean = normalizeStaffTgId(cleanTg);
+  const normUser = normalizeStaffUsername(username || (normClean && !isNumericTelegramId(cleanTg) ? cleanTg : ''));
 
   const curatorCode = (env.CURATOR_ACCESS_CODE || '111111').trim();
   const adminCode = (env.ADMIN_ACCESS_CODE || '222222').trim();
@@ -212,40 +324,43 @@ export function resolveStaffActor(store, { passcode = '', telegramId = '', env =
       };
     }
     if (safeEqual(cleanCode, curatorCode)) {
-      const normClean = normalizeStaffTgId(cleanTg);
-      if (normClean) {
-        const matchedCurator = (store.curators || []).find(
-          (c) => normalizeStaffTgId(c.telegramId) === normClean
+      if (normClean || normUser) {
+        const matchedCurator = (store.curators || []).find((c) =>
+          matchesStaffIdentity(c.telegramId, c.username, normClean, normUser)
         );
         if (matchedCurator) {
           return {
-            telegramId: cleanTg,
+            telegramId: cleanTg || matchedCurator.telegramId || 'curator_staff',
             name: matchedCurator.name || 'Куратор клуба',
             role: 'curator',
             curatorId: matchedCurator.id,
           };
         }
         const matchedStaff = (store.staff || []).find(
-          (s) => s.role === 'curator' && normalizeStaffTgId(s.telegramId) === normClean
+          (s) =>
+            s.role === 'curator' &&
+            matchesStaffIdentity(s.telegramId, s.username, normClean, normUser)
         );
         if (matchedStaff) {
+          const staffNameKey = normalizeNameKey(matchedStaff.name);
           const linkedCurator = (store.curators || []).find(
             (c) =>
               c.id === matchedStaff.curatorId ||
-              (c.telegramId && normalizeStaffTgId(c.telegramId) === normClean)
+              matchesStaffIdentity(c.telegramId, c.username, normClean, normUser) ||
+              (staffNameKey && !c.telegramId && normalizeNameKey(c.name) === staffNameKey)
           );
           return {
-            telegramId: cleanTg,
+            telegramId: cleanTg || matchedStaff.telegramId,
             name: linkedCurator?.name || matchedStaff.name || 'Куратор клуба',
             role: 'curator',
-            curatorId: linkedCurator?.id || matchedStaff.curatorId || `cur_${normClean}`,
+            curatorId: linkedCurator?.id || matchedStaff.curatorId || `cur_${normClean || normUser}`,
           };
         }
         return {
-          telegramId: cleanTg,
+          telegramId: cleanTg || (normUser ? `@${normUser}` : 'curator_staff'),
           name: 'Куратор клуба',
           role: 'curator',
-          curatorId: `cur_${normClean}`,
+          curatorId: `cur_${normClean || normUser}`,
         };
       }
       const firstCurator = (store.curators || [])[0];
@@ -259,10 +374,9 @@ export function resolveStaffActor(store, { passcode = '', telegramId = '', env =
     return null;
   }
 
-  if (cleanTg) {
-    const normClean = normalizeStaffTgId(cleanTg);
-    const entry = (store.staff || []).find(
-      (s) => normalizeStaffTgId(s.telegramId) === normClean
+  if (normClean || normUser) {
+    const entry = (store.staff || []).find((s) =>
+      matchesStaffIdentity(s.telegramId, s.username, normClean, normUser)
     );
     if (
       entry &&
@@ -273,28 +387,32 @@ export function resolveStaffActor(store, { passcode = '', telegramId = '', env =
     ) {
       let resolvedCuratorId = entry.curatorId;
       if (entry.role === 'curator') {
+        const entryNameKey = normalizeNameKey(entry.name);
         const matchedCurator = (store.curators || []).find(
           (c) =>
-            (c.telegramId && normalizeStaffTgId(c.telegramId) === normClean) ||
-            (entry.curatorId && c.id === entry.curatorId)
+            matchesStaffIdentity(c.telegramId, c.username, normClean, normUser) ||
+            (entry.curatorId && c.id === entry.curatorId) ||
+            (entryNameKey && normalizeNameKey(c.name) === entryNameKey)
         );
         if (matchedCurator) {
           resolvedCuratorId = matchedCurator.id;
         }
       }
       return {
-        telegramId: entry.telegramId,
+        telegramId: isNumericTelegramId(cleanTg) ? cleanTg : entry.telegramId,
         name: entry.name,
         role: entry.role,
         curatorId: resolvedCuratorId,
       };
     }
-    const matchedCurator = (store.curators || []).find(
-      (c) => c.telegramId && normalizeStaffTgId(c.telegramId) === normClean
+    const matchedCurator = (store.curators || []).find((c) =>
+      matchesStaffIdentity(c.telegramId, c.username, normClean, normUser)
     );
     if (matchedCurator) {
       return {
-        telegramId: matchedCurator.telegramId || cleanTg,
+        telegramId: isNumericTelegramId(cleanTg)
+          ? cleanTg
+          : matchedCurator.telegramId || cleanTg,
         name: matchedCurator.name || 'Куратор клуба',
         role: 'curator',
         curatorId: matchedCurator.id,
@@ -338,7 +456,16 @@ export function assertCuratorMemberAccess(store, actor, memberTelegramId) {
   const member = (store.members || []).find(
     (m) => normalizeStaffTgId(m.telegramId) === normMemberTg
   );
-  if (!member || member.assignedCuratorId !== actor.curatorId) {
+  if (!member) {
+    const err = /** @type {Error & { statusCode?: number }} */ (
+      new Error('Участница не закреплена за этим куратором — доступ закрыт.')
+    );
+    err.statusCode = 403;
+    throw err;
+  }
+  const curatorIds = new Set((store.curators || []).map((c) => c.id));
+  const isUnassignedOrOrphan = !hasValidAssignedCurator(member, curatorIds);
+  if (!isUnassignedOrOrphan && member.assignedCuratorId !== actor.curatorId) {
     const err = /** @type {Error & { statusCode?: number }} */ (
       new Error('Участница не закреплена за этим куратором — доступ закрыт.')
     );
@@ -361,18 +488,28 @@ export function setStaffRole(store, actor, payload, now = new Date()) {
   assertRole(actor, ['owner', 'tech']);
   const cleanTg = String(payload.telegramId || '').trim();
   const normTg = normalizeStaffTgId(cleanTg);
-  if (!normTg) {
+  const inputAsUser = normalizeStaffUsername(cleanTg);
+  const explicitUser = normalizeStaffUsername(payload.username);
+  const normUser = explicitUser || inputAsUser;
+  const resolvedUsername = normUser ? `@${normUser}` : undefined;
+  const canonicalTg = toCanonicalNumericTgId(cleanTg) || cleanTg;
+
+  if (!normTg && !normUser) {
     const err = /** @type {Error & { statusCode?: number }} */ (new Error('Укажите Telegram ID сотрудника.'));
     err.statusCode = 400;
     throw err;
   }
 
   const nextStaff = [...(store.staff || [])];
-  const idx = nextStaff.findIndex((s) => normalizeStaffTgId(s.telegramId) === normTg);
+  const idx = nextStaff.findIndex((s) =>
+    matchesStaffIdentity(s.telegramId, s.username, normTg, normUser)
+  );
   const nowIso = now.toISOString();
 
   if (payload.role === 'member') {
-    const filtered = nextStaff.filter((s) => normalizeStaffTgId(s.telegramId) !== normTg);
+    const filtered = nextStaff.filter(
+      (s) => !matchesStaffIdentity(s.telegramId, s.username, normTg, normUser)
+    );
     return {
       store: { ...store, staff: filtered },
       entry: null,
@@ -381,13 +518,15 @@ export function setStaffRole(store, actor, payload, now = new Date()) {
 
   const nextCurators = [...(store.curators || [])];
   let resolvedCuratorId = payload.curatorId?.trim() || undefined;
+  const payloadNameKey = normalizeNameKey(payload.name);
 
   if (payload.role === 'curator') {
     const existingCurIdx = nextCurators.findIndex(
       (c) =>
-        (c.telegramId && normalizeStaffTgId(c.telegramId) === normTg) ||
+        matchesStaffIdentity(c.telegramId, c.username, normTg, normUser) ||
         (resolvedCuratorId && c.id === resolvedCuratorId) ||
-        (idx >= 0 && nextStaff[idx].curatorId && c.id === nextStaff[idx].curatorId)
+        (idx >= 0 && nextStaff[idx].curatorId && c.id === nextStaff[idx].curatorId) ||
+        (payloadNameKey && !c.telegramId && !c.username && normalizeNameKey(c.name) === payloadNameKey)
     );
     if (existingCurIdx >= 0) {
       const cur = nextCurators[existingCurIdx];
@@ -395,15 +534,19 @@ export function setStaffRole(store, actor, payload, now = new Date()) {
       nextCurators[existingCurIdx] = {
         ...cur,
         name: String(payload.name || cur.name || 'Куратор').trim(),
-        telegramId: cleanTg,
+        telegramId: isNumericTelegramId(canonicalTg)
+          ? canonicalTg
+          : cur.telegramId || canonicalTg,
+        username: resolvedUsername || cur.username,
         telegramChatLink: payload.curatorChatLink?.trim() || cur.telegramChatLink,
       };
     } else {
-      resolvedCuratorId = resolvedCuratorId || `cur_${normTg}`;
+      resolvedCuratorId = resolvedCuratorId || `cur_${normTg || normUser}`;
       nextCurators.push({
         id: resolvedCuratorId,
         name: String(payload.name || 'Куратор').trim(),
-        telegramId: cleanTg,
+        telegramId: canonicalTg,
+        username: resolvedUsername,
         telegramChatLink: payload.curatorChatLink?.trim() || 'https://t.me/kkulakova_bot',
         createdAtIso: nowIso,
       });
@@ -411,12 +554,16 @@ export function setStaffRole(store, actor, payload, now = new Date()) {
   }
 
   const entry = {
-    telegramId: cleanTg,
-    name: String(payload.name || 'Сотрудник').trim(),
-    username: payload.username?.trim() || undefined,
+    telegramId:
+      idx >= 0 && !isNumericTelegramId(canonicalTg) && isNumericTelegramId(nextStaff[idx].telegramId)
+        ? nextStaff[idx].telegramId
+        : canonicalTg,
+    name: String(payload.name || (idx >= 0 ? nextStaff[idx].name : '') || 'Сотрудник').trim(),
+    username: resolvedUsername || (idx >= 0 ? nextStaff[idx].username : undefined),
     role: payload.role,
     curatorId: payload.role === 'curator' ? resolvedCuratorId : undefined,
-    curatorChatLink: payload.curatorChatLink?.trim() || undefined,
+    curatorChatLink:
+      payload.curatorChatLink?.trim() || (idx >= 0 ? nextStaff[idx].curatorChatLink : undefined),
     updatedAtIso: nowIso,
   };
 
@@ -426,8 +573,24 @@ export function setStaffRole(store, actor, payload, now = new Date()) {
     nextStaff.push(entry);
   }
 
+  let nextMembers = store.members || [];
+  if (payload.role === 'curator' && resolvedCuratorId) {
+    const matchedCur = nextCurators.find((c) => c.id === resolvedCuratorId);
+    const curatorIds = new Set(nextCurators.map((c) => c.id));
+    nextMembers = nextMembers.map((m) => {
+      if (hasValidAssignedCurator(m, curatorIds)) return m;
+      return {
+        ...m,
+        assignedCuratorId: resolvedCuratorId,
+        assignedCuratorName: matchedCur?.name || entry.name,
+        curatorChatLink: m.curatorChatLink || matchedCur?.telegramChatLink,
+        updatedAtIso: nowIso,
+      };
+    });
+  }
+
   return {
-    store: { ...store, staff: nextStaff, curators: nextCurators },
+    store: { ...store, staff: nextStaff, curators: nextCurators, members: nextMembers },
     entry,
   };
 }
@@ -435,7 +598,7 @@ export function setStaffRole(store, actor, payload, now = new Date()) {
 /**
  * @param {import('./_adminStore.d.ts').AdminStoreData} store
  * @param {import('./_adminStore.d.ts').StaffActor} actor
- * @param {{ id?: string; name: string; telegramId?: string; telegramChatLink?: string }} payload
+ * @param {{ id?: string; name: string; telegramId?: string; username?: string; telegramChatLink?: string }} payload
  * @param {Date} [now]
  */
 export function addCurator(store, actor, payload, now = new Date()) {
@@ -446,29 +609,74 @@ export function addCurator(store, actor, payload, now = new Date()) {
     err.statusCode = 400;
     throw err;
   }
-  const cleanTg = payload.telegramId?.trim() || undefined;
-  const normTg = cleanTg ? normalizeStaffTgId(cleanTg) : '';
+  const hasTgParam = payload.telegramId !== undefined;
+  const rawTg = hasTgParam ? String(payload.telegramId || '').trim() : '';
+  const normTg = rawTg ? normalizeStaffTgId(rawTg) : '';
+  const inputAsUser = rawTg ? normalizeStaffUsername(rawTg) : '';
+  const explicitUser = payload.username ? normalizeStaffUsername(payload.username) : '';
+  const normUser = explicitUser || inputAsUser;
+  const canonicalInputTg = rawTg ? (toCanonicalNumericTgId(rawTg) || rawTg) : '';
   const nowIso = now.toISOString();
+  const nameKey = normalizeNameKey(name);
 
-  const existingByTg = normTg
-    ? (store.curators || []).find((c) => c.telegramId && normalizeStaffTgId(c.telegramId) === normTg)
+  const existingById = payload.id?.trim()
+    ? (store.curators || []).find((c) => c.id === payload.id.trim())
     : undefined;
-  const id = payload.id?.trim() || existingByTg?.id || (normTg ? `cur_${normTg}` : `cur_${Date.now()}`);
+  const existingByIdentity =
+    normTg || normUser
+      ? (store.curators || []).find((c) =>
+          matchesStaffIdentity(c.telegramId, c.username, normTg, normUser)
+        )
+      : undefined;
+  const existingByName =
+    nameKey
+      ? (store.curators || []).find(
+          (c) => !c.telegramId && !c.username && normalizeNameKey(c.name) === nameKey
+        )
+      : undefined;
+  const existing = existingById || existingByIdentity || existingByName;
+
+  const resolvedTg =
+    hasTgParam && canonicalInputTg
+      ? isNumericTelegramId(canonicalInputTg)
+        ? canonicalInputTg
+        : existing?.telegramId && isNumericTelegramId(existing.telegramId)
+          ? existing.telegramId
+          : canonicalInputTg
+      : existing?.telegramId;
+  const resolvedUsername =
+    (normUser ? `@${normUser}` : undefined) || existing?.username;
+  const resolvedNormTg = normalizeStaffTgId(resolvedTg);
+  const resolvedNormUser = normalizeStaffUsername(resolvedUsername || resolvedTg);
+
+  const id =
+    payload.id?.trim() ||
+    existing?.id ||
+    (resolvedNormTg ? `cur_${resolvedNormTg}` : resolvedNormUser ? `cur_${resolvedNormUser}` : `cur_${Date.now()}`);
   const entry = {
     id,
     name,
-    telegramId: cleanTg,
-    telegramChatLink: payload.telegramChatLink?.trim() || 'https://t.me/kkulakova_bot',
-    createdAtIso: existingByTg?.createdAtIso || nowIso,
+    telegramId: resolvedTg || undefined,
+    username: resolvedUsername || undefined,
+    telegramChatLink:
+      payload.telegramChatLink?.trim() || existing?.telegramChatLink || 'https://t.me/kkulakova_bot',
+    createdAtIso: existing?.createdAtIso || nowIso,
   };
   const nextCurators = [...(store.curators || []).filter((c) => c.id !== id), entry];
 
   const nextStaff = [...(store.staff || [])];
-  if (cleanTg && normTg) {
-    const staffIdx = nextStaff.findIndex((s) => normalizeStaffTgId(s.telegramId) === normTg);
+  if (entry.telegramId || entry.username) {
+    const staffIdx = nextStaff.findIndex((s) =>
+      matchesStaffIdentity(s.telegramId, s.username, resolvedNormTg, resolvedNormUser) ||
+      (s.role === 'curator' && s.curatorId === id)
+    );
     const staffEntry = {
-      telegramId: cleanTg,
+      telegramId:
+        staffIdx >= 0 && !isNumericTelegramId(entry.telegramId) && isNumericTelegramId(nextStaff[staffIdx].telegramId)
+          ? nextStaff[staffIdx].telegramId
+          : entry.telegramId || entry.username || id,
       name,
+      username: entry.username,
       role: /** @type {const} */ ('curator'),
       curatorId: id,
       curatorChatLink: entry.telegramChatLink,
@@ -483,8 +691,20 @@ export function addCurator(store, actor, payload, now = new Date()) {
     }
   }
 
+  const curatorIds = new Set(nextCurators.map((c) => c.id));
+  const nextMembers = (store.members || []).map((m) => {
+    if (hasValidAssignedCurator(m, curatorIds)) return m;
+    return {
+      ...m,
+      assignedCuratorId: id,
+      assignedCuratorName: entry.name,
+      curatorChatLink: m.curatorChatLink || entry.telegramChatLink,
+      updatedAtIso: nowIso,
+    };
+  });
+
   return {
-    store: { ...store, curators: nextCurators, staff: nextStaff },
+    store: { ...store, curators: nextCurators, staff: nextStaff, members: nextMembers },
     curator: entry,
   };
 }
@@ -616,9 +836,13 @@ export function upsertMemberProfile(store, payload, now = new Date()) {
 export function listMembersForActor(store, actor, searchQuery = '') {
   assertRole(actor, ['curator', 'admin', 'owner', 'tech']);
   const q = String(searchQuery || '').trim().toLowerCase();
+  const curatorIds = new Set((store.curators || []).map((c) => c.id));
   return (store.members || []).filter((m) => {
-    if (actor.role === 'curator' && m.assignedCuratorId !== actor.curatorId) {
-      return false;
+    if (actor.role === 'curator') {
+      const isUnassignedOrOrphan = !hasValidAssignedCurator(m, curatorIds);
+      if (!isUnassignedOrOrphan && m.assignedCuratorId !== actor.curatorId) {
+        return false;
+      }
     }
     if (!q) return true;
     return (
@@ -752,6 +976,8 @@ export function getCuratorWorkload(store, submissions = []) {
     return {
       curatorId: cur.id,
       name: cur.name,
+      telegramId: cur.telegramId || '',
+      username: cur.username || '',
       telegramChatLink: cur.telegramChatLink,
       assignedMembersCount: assigned.length,
       incomingWorksCount: curSubs.length,

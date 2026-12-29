@@ -308,6 +308,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   const [newCuratorTgId, setNewCuratorTgId] = useState('');
   const [newCuratorLink, setNewCuratorLink] = useState('https://t.me/');
   const [curatorChatEdits, setCuratorChatEdits] = useState<Record<string, string>>({});
+  const [curatorTgEdits, setCuratorTgEdits] = useState<Record<string, string>>({});
   const [clubChannelDraft, setClubChannelDraft] = useState('');
   const [autoDistributeDraft, setAutoDistributeDraft] = useState(true);
   const [newPoolTitle, setNewPoolTitle] = useState('');
@@ -320,7 +321,9 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
 
   // Проверка видео куратором (пошагово: список участниц -> карточка)
   const [curatorSearch, setCuratorSearch] = useState('');
-  const [curatorFilter, setCuratorFilter] = useState<'all' | 'pending' | 'point_a' | 'point_b' | 'self_paced'>('all');
+  const [curatorFilter, setCuratorFilter] = useState<
+    'all' | 'pending' | 'point_a' | 'point_b' | 'practice' | 'self_paced'
+  >('all');
   const [selectedCuratorMemberId, setSelectedCuratorMemberId] = useState<string | null>(null);
   const [videoTab, setVideoTab] = useState<'point_a' | 'point_b' | 'practice'>('point_a');
   const [expertScores, setExpertScores] = useState<ExpertSkillScores>(() =>
@@ -364,13 +367,17 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
     }
   };
 
-  // Авто-вход зарегистрированных сотрудников по telegramId без ввода PIN-кода (#5)
+  // Авто-вход и свежее обновление данных при каждом открытии панели (включая вход по PIN)
   useEffect(() => {
-    if (!open || !autoStaffRole) return;
+    if (!open) return;
+    const effectiveRole = autoStaffRole ?? staffRole;
+    if (!effectiveRole) return;
     setActiveStaffContext(authedCode, user.telegramId);
-    setStaffRole(autoStaffRole);
-    void loadStaffData(authedCode, autoStaffRole, memberSearch);
-  }, [open, autoStaffRole, user.telegramId]);
+    if (autoStaffRole && staffRole !== autoStaffRole) {
+      setStaffRole(autoStaffRole);
+    }
+    void loadStaffData(authedCode, effectiveRole, memberSearch);
+  }, [open, autoStaffRole, staffRole, authedCode, user.telegramId]);
 
   useEffect(() => {
     if (!open || !staffRole) return;
@@ -639,6 +646,45 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
     }
   };
 
+  const handleStartSubmissionReview = async (sub: PracticeSubmission) => {
+    const updated = await updateSubmissionOnServer({
+      submissionId: sub.id,
+      action: 'start_review',
+      curatorName: user.firstName || 'Куратор клуба',
+    });
+    if (normTg(sub.memberTelegramId) === normTg(user.telegramId)) {
+      onStartReview?.(sub.id);
+    }
+    if (updated) {
+      onSyncSubmission?.(updated);
+      if (staffRole) {
+        await loadStaffData(authedCode, staffRole, memberSearch);
+      }
+      showToast('Видео взято в проверку.');
+    } else {
+      showToast('Не удалось обновить статус проверки.', 'error');
+    }
+  };
+
+  const handleApproveSubmission = async (sub: PracticeSubmission) => {
+    const updated = await updateSubmissionOnServer({
+      submissionId: sub.id,
+      action: 'review',
+      curatorName: user.firstName || 'Куратор клуба',
+      decision: 'approved',
+      feedback: 'Видео принято куратором.',
+    });
+    if (updated) {
+      onSyncSubmission?.(updated);
+      if (staffRole) {
+        await loadStaffData(authedCode, staffRole, memberSearch);
+      }
+      showToast('Видео зачтено — ученица получила уведомление.');
+    } else {
+      showToast('Не удалось зачесть видео.', 'error');
+    }
+  };
+
   const handleRefreshVideo = async (sub: PracticeSubmission) => {
     if (!sub.kinescopeVideoId) return;
     setRefreshingVideoId(sub.id);
@@ -665,6 +711,9 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   const pendingSubs = submissions.filter(
     (s) => s.type === 'diagnostic' || s.type === 'point_b' || s.type === 'practice'
   );
+  const pendingVideosCount = (overview?.submissions ?? pendingSubs).filter(
+    (s) => s.status === 'submitted' || s.status === 'in_review'
+  ).length;
   const activeSub = pendingSubs.find((s) => s.id === activeSubId) ?? pendingSubs[0] ?? null;
 
   const navTabs: Array<{ id: StudioTab; label: string; count?: number; icon: typeof Film }> =
@@ -676,11 +725,11 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
           { id: 'lessons', label: 'Уроки', count: totalLessons || undefined, icon: Video },
           { id: 'members', label: 'Участницы', count: totalMembers || undefined, icon: Users },
           { id: 'curators', label: 'Кураторы и чаты', count: overview?.curators?.length || undefined, icon: UserCheck },
-          { id: 'reviews', label: 'Проверка видео', count: pendingSubs.length || undefined, icon: Film },
+          { id: 'reviews', label: 'Проверка видео', count: pendingVideosCount || undefined, icon: Film },
           { id: 'metrics', label: 'Метрики', icon: BarChart3 },
           ...(isOwner ? [{ id: 'roles' as const, label: 'Команда', icon: Shield }] : []),
         ]
-      : [{ id: 'reviews', label: 'Проверка видео', count: pendingSubs.length || undefined, icon: Film }];
+      : [{ id: 'reviews', label: 'Проверка видео', count: pendingVideosCount || undefined, icon: Film }];
 
   const previewUrl = editorLesson
     ? resolvePreviewEmbedUrl(editorLesson.kinescopeVideoId, editorLesson.kinescopeEmbedUrl)
@@ -2198,7 +2247,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                         type="text"
                         value={newCuratorTgId}
                         onChange={(e) => setNewCuratorTgId(e.target.value)}
-                        placeholder="Telegram ID (для входа)"
+                        placeholder="Telegram ID или @username"
                         className="min-h-[42px] rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3.5 text-xs focus:border-[#E91E78] focus:bg-white focus:outline-none"
                       />
                       <input
@@ -2245,18 +2294,27 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                   <div className="grid gap-3 sm:grid-cols-2">
                     {(overview?.workload ?? []).map((w) => {
                       const editedLink = curatorChatEdits[w.curatorId] ?? w.telegramChatLink;
+                      const editedTg =
+                        curatorTgEdits[w.curatorId] ?? w.telegramId ?? w.username ?? '';
                       return (
                         <div
                           key={w.curatorId}
                           className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-2.5"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <h4 className="text-sm font-extrabold text-[#111111]">{w.name}</h4>
+                            <div className="min-w-0">
+                              <h4 className="truncate text-sm font-extrabold text-[#111111]">
+                                {w.name}
+                              </h4>
+                              <p className="truncate text-[11px] text-[#6F686C]">
+                                {w.telegramId || w.username || 'Telegram ID не указан'}
+                              </p>
+                            </div>
                             <a
                               href={w.telegramChatLink}
                               target="_blank"
                               rel="noreferrer"
-                              className="text-xs font-bold text-[#E91E78] hover:underline"
+                              className="shrink-0 text-xs font-bold text-[#E91E78] hover:underline"
                             >
                               Открыть чат ↗
                             </a>
@@ -2275,41 +2333,58 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                               <p className="text-base font-extrabold">{w.pendingPointACount}</p>
                             </div>
                           </div>
-                          <div className="flex gap-1.5 pt-1">
+                          <div className="space-y-1.5 pt-1">
                             <input
-                              type="url"
-                              value={editedLink}
+                              type="text"
+                              value={editedTg}
                               onChange={(e) =>
-                                setCuratorChatEdits((prev) => ({
+                                setCuratorTgEdits((prev) => ({
                                   ...prev,
                                   [w.curatorId]: e.target.value,
                                 }))
                               }
-                              placeholder="https://t.me/..."
-                              className="min-h-[34px] flex-1 rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-2.5 text-[11px]"
+                              placeholder="Telegram ID или @username"
+                              className="min-h-[34px] w-full rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-2.5 text-[11px]"
                             />
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                if (!staffRole) return;
-                                const res = await addCuratorApi(
-                                  authedCode,
-                                  {
-                                    id: w.curatorId,
-                                    name: w.name,
-                                    telegramChatLink: editedLink.trim(),
-                                  },
-                                  user.telegramId
-                                );
-                                if (res.ok) {
-                                  await loadStaffData(authedCode, staffRole, memberSearch);
-                                  showToast(`Ссылка чата для ${w.name} обновлена.`);
+                            <div className="flex gap-1.5">
+                              <input
+                                type="url"
+                                value={editedLink}
+                                onChange={(e) =>
+                                  setCuratorChatEdits((prev) => ({
+                                    ...prev,
+                                    [w.curatorId]: e.target.value,
+                                  }))
                                 }
-                              }}
-                              className="min-h-[34px] rounded-xl bg-[#111111] px-3 text-[11px] font-bold text-white"
-                            >
-                              Сохранить
-                            </button>
+                                placeholder="https://t.me/..."
+                                className="min-h-[34px] flex-1 rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-2.5 text-[11px]"
+                              />
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (!staffRole) return;
+                                  const res = await addCuratorApi(
+                                    authedCode,
+                                    {
+                                      id: w.curatorId,
+                                      name: w.name,
+                                      telegramId: editedTg.trim() || w.telegramId || undefined,
+                                      telegramChatLink: editedLink.trim(),
+                                    },
+                                    user.telegramId
+                                  );
+                                  if (res.ok) {
+                                    await loadStaffData(authedCode, staffRole, memberSearch);
+                                    showToast(`Данные куратора ${w.name} обновлены.`);
+                                  } else {
+                                    showToast(res.error || 'Не удалось обновить куратора.', 'error');
+                                  }
+                                }}
+                                className="min-h-[34px] rounded-xl bg-[#111111] px-3 text-[11px] font-bold text-white"
+                              >
+                                Сохранить
+                              </button>
+                            </div>
                           </div>
                         </div>
                       );
@@ -2321,12 +2396,28 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
               {/* ============ TAB: ПАНЕЛЬ КУРАТОРА (2-ШАГОВЫЙ СЦЕНАРИЙ) ============ */}
               {tab === 'reviews' && (() => {
                 const curatorMembersList: StaffMemberWithSub[] = overview?.members ?? [];
+                const allServerSubs = overview?.submissions ?? [];
+                const getMemberSubs = (m: StaffMemberWithSub) =>
+                  allServerSubs.filter((s) => normTg(s.memberTelegramId) === normTg(m.telegramId));
+                const isPendingSub = (s: PracticeSubmission) =>
+                  s.status === 'submitted' || s.status === 'in_review';
 
                 const waitACount = curatorMembersList.filter(
-                  (m) => m.pointAStatus === 'submitted' || m.pointAStatus === 'in_review'
+                  (m) =>
+                    m.pointAStatus === 'submitted' ||
+                    m.pointAStatus === 'in_review' ||
+                    getMemberSubs(m).some((s) => s.type === 'diagnostic' && isPendingSub(s))
                 ).length;
                 const waitBCount = curatorMembersList.filter(
-                  (m) => m.pointBStatus === 'submitted' || m.pointBStatus === 'in_review'
+                  (m) =>
+                    m.pointBStatus === 'submitted' ||
+                    m.pointBStatus === 'in_review' ||
+                    getMemberSubs(m).some((s) => s.type === 'point_b' && isPendingSub(s))
+                ).length;
+                const waitPracticeCount = curatorMembersList.filter((m) =>
+                  getMemberSubs(m).some(
+                    (s) => (s.type === 'practice' || s.type === 'checkpoint') && isPendingSub(s)
+                  )
                 ).length;
 
                 const filteredCuratorMembers = curatorMembersList.filter((m) => {
@@ -2334,19 +2425,32 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                   if (q && !m.name.toLowerCase().includes(q) && !(m.username || '').toLowerCase().includes(q)) {
                     return false;
                   }
+                  const mSubs = getMemberSubs(m);
                   if (curatorFilter === 'pending') {
                     return (
                       m.pointAStatus === 'submitted' ||
                       m.pointAStatus === 'in_review' ||
                       m.pointBStatus === 'submitted' ||
-                      m.pointBStatus === 'in_review'
+                      m.pointBStatus === 'in_review' ||
+                      mSubs.some(isPendingSub)
                     );
                   }
                   if (curatorFilter === 'point_a') {
-                    return m.pointAStatus === 'submitted' || m.pointAStatus === 'in_review';
+                    return (
+                      m.pointAStatus === 'submitted' ||
+                      m.pointAStatus === 'in_review' ||
+                      mSubs.some((s) => s.type === 'diagnostic' && isPendingSub(s))
+                    );
                   }
                   if (curatorFilter === 'point_b') {
-                    return m.pointBStatus === 'submitted' || m.pointBStatus === 'in_review';
+                    return (
+                      m.pointBStatus === 'submitted' ||
+                      m.pointBStatus === 'in_review' ||
+                      mSubs.some((s) => s.type === 'point_b' && isPendingSub(s))
+                    );
+                  }
+                  if (curatorFilter === 'practice') {
+                    return mSubs.some((s) => s.type === 'practice' || s.type === 'checkpoint');
                   }
                   if (curatorFilter === 'self_paced') {
                     return m.supportPreference === 'self_paced';
@@ -2367,12 +2471,12 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                           Мои участницы и очередь проверок
                         </h3>
                         <p className="text-xs text-[#6F686C]">
-                          Выберите участницу, чтобы посмотреть видео Точки А / Б и выставить оценки
-                          по 6 навыкам. Текстовое общение проходит в Telegram.
+                          Выберите участницу, чтобы посмотреть видео Точки А / Б и практик, а также
+                          выставить оценки по 6 навыкам. Текстовое общение проходит в Telegram.
                         </p>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2.5">
+                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                         <div className="rounded-2xl border border-[#E5DEE2] bg-white p-3.5">
                           <p className="text-[11px] text-[#6F686C]">Моих участниц</p>
                           <p className="text-2xl font-extrabold text-[#111111] tabular-nums">
@@ -2389,6 +2493,12 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                           <p className="text-[11px] text-[#9D174D]">Ждут Точку Б</p>
                           <p className="text-2xl font-extrabold text-[#BE185D] tabular-nums">
                             {waitBCount}
+                          </p>
+                        </div>
+                        <div className="rounded-2xl border border-[#DBEAFE] bg-[#EFF6FF] p-3.5">
+                          <p className="text-[11px] text-[#1D4ED8]">Уроки / практики</p>
+                          <p className="text-2xl font-extrabold text-[#1D4ED8] tabular-nums">
+                            {waitPracticeCount}
                           </p>
                         </div>
                       </div>
@@ -2410,6 +2520,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                             { id: 'pending' as const, label: 'Ждут проверку' },
                             { id: 'point_a' as const, label: 'Точка А' },
                             { id: 'point_b' as const, label: 'Точка Б' },
+                            { id: 'practice' as const, label: 'Практики' },
                             { id: 'self_paced' as const, label: 'В своём ритме' },
                           ].map((f) => (
                             <button
@@ -2429,14 +2540,31 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                       </div>
 
                       {filteredCuratorMembers.length === 0 ? (
-                        <p className="rounded-2xl bg-white p-6 text-center text-xs text-[#6F686C]">
-                          По выбранному фильтру участниц не найдено.
-                        </p>
+                        <div className="rounded-2xl bg-white p-6 text-center text-xs text-[#6F686C] space-y-1.5">
+                          <p>По выбранному фильтру участниц не найдено.</p>
+                          <p className="text-[11px] text-[#8E868B]">
+                            Ваш Telegram: <strong>{user.telegramId}</strong>
+                            {user.username ? ` (${user.username})` : ''}. Если учениц ещё нет,
+                            попросите администратора назначить их в разделе «Админка → Участницы».
+                          </p>
+                        </div>
                       ) : (
                         <div className="space-y-2.5">
                           {filteredCuratorMembers.map((m) => {
                             const chipA = formatCheckpointStatusRu(m.pointAStatus);
                             const chipB = formatCheckpointStatusRu(m.pointBStatus);
+                            const mSubs = getMemberSubs(m);
+                            const mDiagCount = mSubs.filter((s) => s.type === 'diagnostic').length;
+                            const mPracticeSubs = mSubs.filter(
+                              (s) => s.type === 'practice' || s.type === 'checkpoint'
+                            );
+                            const mPendingPractice = mPracticeSubs.filter(isPendingSub).length;
+                            const mPendingA = mSubs.some(
+                              (s) => s.type === 'diagnostic' && isPendingSub(s)
+                            );
+                            const mPendingB = mSubs.some(
+                              (s) => s.type === 'point_b' && isPendingSub(s)
+                            );
                             return (
                               <button
                                 key={m.telegramId}
@@ -2453,15 +2581,25 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                   if (m.levelOverrides) {
                                     setManualLevelOverrides(m.levelOverrides as Partial<Record<SkillId, DifficultyLevel>>);
                                   }
+                                  const nextVideoTab: 'point_a' | 'point_b' | 'practice' =
+                                    mPendingA
+                                      ? 'point_a'
+                                      : mPendingB
+                                      ? 'point_b'
+                                      : mPendingPractice > 0
+                                      ? 'practice'
+                                      : mDiagCount > 0
+                                      ? 'point_a'
+                                      : mPracticeSubs.length > 0
+                                      ? 'practice'
+                                      : mSubs.some((s) => s.type === 'point_b')
+                                      ? 'point_b'
+                                      : m.pointBStatus === 'submitted' || m.pointBStatus === 'in_review'
+                                      ? 'point_b'
+                                      : 'point_a';
+                                  setVideoTab(nextVideoTab);
                                   setSelectedCheckpoint(
-                                    m.pointBStatus === 'submitted' || m.pointBStatus === 'in_review'
-                                      ? 'point_b'
-                                      : 'point_a'
-                                  );
-                                  setVideoTab(
-                                    m.pointBStatus === 'submitted' || m.pointBStatus === 'in_review'
-                                      ? 'point_b'
-                                      : 'point_a'
+                                    nextVideoTab === 'point_b' ? 'point_b' : 'point_a'
                                   );
                                 }}
                                 className="flex w-full flex-col gap-3 rounded-[20px] border border-[#E5DEE2] bg-white p-4 text-left transition-colors hover:border-[#E91E78] sm:flex-row sm:items-center sm:justify-between"
@@ -2499,6 +2637,26 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                     <span className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${chipB.className}`}>
                                       Точка Б: {chipB.label}
                                     </span>
+                                    {mPracticeSubs.length > 0 && (
+                                      <span
+                                        className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
+                                          mPendingPractice > 0
+                                            ? 'bg-[#FEF3C7] text-[#92400E]'
+                                            : 'bg-[#F3F4F6] text-[#4B5563]'
+                                        }`}
+                                      >
+                                        Практики:{' '}
+                                        {mPendingPractice > 0
+                                          ? `${mPendingPractice} на проверке`
+                                          : mPracticeSubs.length}
+                                      </span>
+                                    )}
+                                    {mDiagCount > 0 &&
+                                      (m.pointAStatus === 'not_submitted' || !m.pointAStatus) && (
+                                        <span className="rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[10.5px] font-bold text-[#92400E]">
+                                          Видео загружено: {mSubs.length}
+                                        </span>
+                                      )}
                                   </div>
                                 </div>
                                 <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#111111] px-4 py-2 text-xs font-bold text-white">
@@ -2522,6 +2680,12 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                   ),
                   ...(selectedMemberNormTg === normTg(user.telegramId) ? submissions : []),
                 ].filter((s, idx, arr) => arr.findIndex((x) => x.id === s.id) === idx);
+
+                const countPointA = allVisibleSubs.filter((s) => s.type === 'diagnostic').length;
+                const countPointB = allVisibleSubs.filter((s) => s.type === 'point_b').length;
+                const countPractice = allVisibleSubs.filter(
+                  (s) => s.type === 'practice' || s.type === 'checkpoint'
+                ).length;
 
                 const subsByTab = allVisibleSubs.filter((s) =>
                   videoTab === 'point_a'
@@ -2615,9 +2779,9 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                         <h4 className="text-sm font-extrabold text-[#111111]">1. Видео участницы</h4>
                         <div className="flex gap-1 rounded-full bg-[#F7F4F6] p-1 text-[11px] font-bold">
                           {[
-                            { id: 'point_a' as const, label: 'Точка А' },
-                            { id: 'point_b' as const, label: 'Точка Б' },
-                            { id: 'practice' as const, label: 'Практики' },
+                            { id: 'point_a' as const, label: `Точка А (${countPointA})` },
+                            { id: 'point_b' as const, label: `Точка Б (${countPointB})` },
+                            { id: 'practice' as const, label: `Практики (${countPractice})` },
                           ].map((vt) => (
                             <button
                               key={vt.id}
@@ -2689,13 +2853,22 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                                     <span>Обновить плеер</span>
                                   </button>
                                 )}
-                                {onStartReview && sub.status === 'submitted' && (
+                                {sub.status === 'submitted' && (
                                   <button
                                     type="button"
-                                    onClick={() => onStartReview(sub.id)}
+                                    onClick={() => void handleStartSubmissionReview(sub)}
                                     className="min-h-[36px] rounded-full bg-white px-3.5 text-xs font-bold text-[#111111] border border-[#E5DEE2]"
                                   >
                                     Взять в проверку
+                                  </button>
+                                )}
+                                {sub.status !== 'approved' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleApproveSubmission(sub)}
+                                    className="min-h-[36px] rounded-full bg-[#1E6B38] px-3.5 text-xs font-bold text-white hover:bg-[#16522B]"
+                                  >
+                                    Зачесть видео
                                   </button>
                                 )}
                                 <button
@@ -3229,7 +3402,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                         type="text"
                         value={roleTgId}
                         onChange={(e) => setRoleTgId(e.target.value)}
-                        placeholder="Telegram ID"
+                        placeholder="Telegram ID или @username"
                         className="min-h-[42px] rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3.5 text-xs"
                       />
                       <input
