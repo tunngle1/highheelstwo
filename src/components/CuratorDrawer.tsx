@@ -512,7 +512,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
 
   const isAdminOrOwner = staffRole === 'admin' || staffRole === 'owner' || staffRole === 'tech';
   const isOwner = staffRole === 'owner' || staffRole === 'tech';
-  const isTechOrOwner = staffRole === 'owner' || staffRole === 'tech';
+  const isTech = staffRole === 'tech';
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -833,7 +833,6 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
           { id: 'curators', label: 'Кураторы и чаты', count: overview?.curators?.length || undefined, icon: UserCheck },
           { id: 'reviews', label: 'Проверка видео', count: pendingVideosCount || undefined, icon: Film },
           { id: 'roles', label: 'Команда', count: overview?.staff?.length || undefined, icon: Shield },
-          { id: 'tech', label: 'Тех. кабинет', icon: Server },
         ]
       : staffRole === 'admin'
       ? [
@@ -942,7 +941,8 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                   className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#DDD5D9] bg-[#FAF8F6] px-3 text-[11px] font-bold text-[#111111] transition-colors hover:border-[#E91E78] hover:text-[#E91E78] sm:px-3.5 sm:text-xs"
                 >
                   <Eye className="h-3.5 w-3.5 shrink-0" />
-                  <span className="whitespace-nowrap">Глазами ученицы</span>
+                  <span className="whitespace-nowrap sm:hidden">Ученица</span>
+                  <span className="hidden whitespace-nowrap sm:inline">Глазами ученицы</span>
                 </button>
               )}
               {staffRole && (!isPage || Boolean(overrideStaffSession)) && (
@@ -2149,7 +2149,8 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                     </div>
                   )}
 
-                  {/* Журнал входящих вебхуков GetCourse (диагностика) */}
+                  {/* Журнал входящих вебхуков GetCourse (только тех. специалист) */}
+                  {isTech && (
                   <div className="rounded-2xl border border-[#E5DEE2] bg-white p-4 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <p className="font-extrabold text-[#111111]">
@@ -2227,6 +2228,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                       </div>
                     )}
                   </div>
+                  )}
 
                   {(overview?.members?.length ?? 0) === 0 ? (
                     <div className="rounded-2xl border border-[#E5DEE2] bg-white p-8 text-center text-xs text-[#6F686C]">
@@ -2578,35 +2580,37 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                         className="min-h-[40px] w-full rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3 text-xs focus:border-[#E91E78] focus:bg-white focus:outline-none"
                       />
 
-                      <div className="space-y-2 rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] p-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <label className="text-[11px] font-bold text-[#111111]">
-                            Автодобавление и автоудаление в закрытом канале (chat_id)
-                          </label>
-                          <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-bold text-[#111111]">
-                            <input
-                              type="checkbox"
-                              checked={autoManageChannelDraft}
-                              onChange={(e) => setAutoManageChannelDraft(e.target.checked)}
-                              className="accent-[#E91E78]"
-                            />
-                            <span>Включено</span>
-                          </label>
+                      {isTech && (
+                        <div className="space-y-2 rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] p-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <label className="text-[11px] font-bold text-[#111111]">
+                              Автодобавление и автоудаление в закрытом канале (chat_id)
+                            </label>
+                            <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-bold text-[#111111]">
+                              <input
+                                type="checkbox"
+                                checked={autoManageChannelDraft}
+                                onChange={(e) => setAutoManageChannelDraft(e.target.checked)}
+                                className="accent-[#E91E78]"
+                              />
+                              <span>Включено</span>
+                            </label>
+                          </div>
+                          <input
+                            type="text"
+                            value={clubChannelChatIdDraft}
+                            onChange={(e) => setClubChannelChatIdDraft(e.target.value)}
+                            placeholder="Например: -1001234567890"
+                            className="min-h-[38px] w-full rounded-xl border border-[#DDD5D9] bg-white px-3 text-xs focus:border-[#E91E78] focus:outline-none"
+                          />
+                          <p className="text-[10.5px] leading-relaxed text-[#6F686C]">
+                            Добавьте бота администратором закрытого канала с правами «Приглашать
+                            пользователей» и «Блокировать пользователей». При оплате бот выдаст
+                            одноразовую ссылку, а при окончании подписки автоматически удалит
+                            участницу (без вечного бана).
+                          </p>
                         </div>
-                        <input
-                          type="text"
-                          value={clubChannelChatIdDraft}
-                          onChange={(e) => setClubChannelChatIdDraft(e.target.value)}
-                          placeholder="Например: -1001234567890"
-                          className="min-h-[38px] w-full rounded-xl border border-[#DDD5D9] bg-white px-3 text-xs focus:border-[#E91E78] focus:outline-none"
-                        />
-                        <p className="text-[10.5px] leading-relaxed text-[#6F686C]">
-                          Добавьте бота администратором закрытого канала с правами «Приглашать
-                          пользователей» и «Блокировать пользователей». При оплате бот выдаст
-                          одноразовую ссылку, а при окончании подписки автоматически удалит
-                          участницу (без вечного бана).
-                        </p>
-                      </div>
+                      )}
 
                       <div className="flex justify-end">
                         <button
@@ -2617,9 +2621,13 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                               authedCode,
                               {
                                 clubChannelLink: clubChannelDraft.trim(),
-                                clubChannelChatId: clubChannelChatIdDraft.trim(),
-                                autoManageChannelAccess: autoManageChannelDraft,
                                 autoDistributeEnabled: autoDistributeDraft,
+                                ...(isTech
+                                  ? {
+                                      clubChannelChatId: clubChannelChatIdDraft.trim(),
+                                      autoManageChannelAccess: autoManageChannelDraft,
+                                    }
+                                  : {}),
                               },
                               user.telegramId
                             );
@@ -4163,8 +4171,8 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                 </div>
               )}
 
-              {/* ============ TAB: ТЕХ. КАБИНЕТ (TECH & OWNER) ============ */}
-              {tab === 'tech' && isTechOrOwner && (
+              {/* ============ TAB: ТЕХ. КАБИНЕТ (ТОЛЬКО TECH) ============ */}
+              {tab === 'tech' && isTech && (
                 <div className="space-y-4 text-xs">
                   {/* 1. Временный тестовый доступ для участниц (#22) */}
                   <section className="rounded-[22px] border border-[#E91E78]/35 bg-[#FDF2F8] p-4 sm:p-5">

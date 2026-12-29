@@ -295,14 +295,15 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       // Overview (role-scoped)
       const isAdminOrOwner =
         actor.role === 'admin' || actor.role === 'owner' || actor.role === 'tech';
-      const canManageTech = actor.role === 'owner' || actor.role === 'tech';
+      const isTechActor = actor.role === 'tech';
+      const canManageRoles = actor.role === 'owner' || actor.role === 'tech';
       const visibleMemberIds = new Set(members.map((m) => normalizeStaffTgId(m.telegramId)));
       const scopedSubmissions = submissionsStore.submissions.filter(
         (s) => isAdminOrOwner || visibleMemberIds.has(normalizeStaffTgId(s.memberTelegramId))
       );
 
       let techDiagnostics: Record<string, unknown> | undefined;
-      if (canManageTech) {
+      if (isTechActor) {
         const [notifications, metricsStore] = await Promise.all([
           listNotificationLog().catch(() => []),
           loadMetricsStore().catch(() => ({ events: [] })),
@@ -377,7 +378,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         workload: isAdminOrOwner
           ? getCuratorWorkload(adminStore, submissionsStore.submissions)
           : [],
-        staff: canManageTech ? adminStore.staff : [],
+        staff: canManageRoles ? adminStore.staff : [],
         lessons: isAdminOrOwner
           ? adminStore.lessons
           : adminStore.lessons.filter((l) => l.publishStatus === 'published'),
@@ -385,7 +386,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         appSettings,
         techDiagnostics,
         unmatchedPayments: isAdminOrOwner ? listUnmatchedPayments(subStore) : [],
-        webhookLogs: isAdminOrOwner ? listWebhookLogs(subStore) : [],
+        webhookLogs: isTechActor ? listWebhookLogs(subStore) : [],
       });
       return;
     }
