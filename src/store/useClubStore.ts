@@ -85,6 +85,7 @@ declare global {
   interface Window {
     Telegram?: {
       WebApp?: {
+        platform?: string;
         ready: () => void;
         expand: () => void;
         disableVerticalSwipes?: () => void;
@@ -459,7 +460,11 @@ export function useClubStore() {
 
     tg.ready();
     tg.expand();
-    tg.disableVerticalSwipes?.();
+    const isMobileTg =
+      !tg.platform || tg.platform === 'ios' || tg.platform === 'android';
+    if (isMobileTg) {
+      tg.disableVerticalSwipes?.();
+    }
     tg.setHeaderColor?.('#FAF8F6');
     tg.setBackgroundColor?.('#FAF8F6');
 
