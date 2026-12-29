@@ -104,6 +104,14 @@ export interface ProductMetricsReport {
     m16MonthCompletedCount: number;
   };
   block3ResultMethodology: {
+    m17ConfirmedGrowthPct: number | null;
+    m17ConfirmedGrowthCount: number;
+    m17CompletedMonthTotal: number;
+    m17SkillDeltas: Array<{
+      skillId: string;
+      avgDelta: number | null;
+      ratedPairs: number;
+    }>;
     m17RouteAdjustmentPct: number | null;
     m17AdjustedCount: number;
     m17ReviewedCount: number;
@@ -114,6 +122,9 @@ export interface ProductMetricsReport {
     };
   };
   block4CuratorSupport: {
+    m18SlaCompliancePct: number | null;
+    m18OnTimeCount: number;
+    m18DueCount: number;
     m18CuratorWorkload: Array<{
       curatorId: string;
       name: string;
@@ -121,6 +132,16 @@ export interface ProductMetricsReport {
       incomingWorks: number;
       openQueue: number;
       pendingPointA: number;
+    }>;
+    m20FeedbackRequestsTotal: number;
+    m20FeedbackRequestsClosed: number;
+    m20FeedbackRequestsClosedPct: number | null;
+    m20FeedbackRequestsByType: Array<{
+      type: string;
+      label: string;
+      total: number;
+      closed: number;
+      closedPct: number | null;
     }>;
     m19SupportCompletenessPct: number | null;
     m19FulfilledCount: number;
@@ -171,6 +192,9 @@ export function computeProductMetricsReport(input: {
     name?: string;
     assignedCuratorId?: string;
     pointAStatus?: string;
+    pointBStatus?: string;
+    expertScores?: Record<string, number | null>;
+    pointBScores?: Record<string, number | null>;
   }>;
   submissions?: Array<{
     id: string;
@@ -179,6 +203,8 @@ export function computeProductMetricsReport(input: {
     status: string;
     submittedAt?: string;
     reviewedAt?: string;
+    createdAtIso?: string;
+    updatedAtIso?: string;
   }>;
   curators?: Array<{ id: string; name: string }>;
   now?: Date;

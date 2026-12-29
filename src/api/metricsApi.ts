@@ -66,16 +66,28 @@ export async function submitWeeklySurvey(params: {
   }
 }
 
+function buildMetricsAuthHeaders(auth: { passcode: string; staffId?: string }): Record<string, string> {
+  const initData =
+    typeof window !== 'undefined' ? window.Telegram?.WebApp?.initData || '' : '';
+  const username =
+    typeof window !== 'undefined'
+      ? window.Telegram?.WebApp?.initDataUnsafe?.user?.username || ''
+      : '';
+  return {
+    'x-staff-code': auth.passcode,
+    ...(auth.staffId ? { 'x-staff-id': auth.staffId } : {}),
+    ...(initData ? { 'x-telegram-init-data': initData } : {}),
+    ...(username ? { 'x-staff-username': username } : {}),
+  };
+}
+
 export async function fetchMetricsReport(auth: {
   passcode: string;
   staffId?: string;
 }): Promise<{ ok: boolean; report?: ProductMetricsReport; error?: string }> {
   try {
     const res = await fetch('/api/metrics', {
-      headers: {
-        'x-staff-code': auth.passcode,
-        ...(auth.staffId ? { 'x-staff-id': auth.staffId } : {}),
-      },
+      headers: buildMetricsAuthHeaders(auth),
     });
     const data = (await res.json()) as {
       ok?: boolean;
@@ -97,10 +109,7 @@ export async function downloadMetricsCsv(auth: {
 }): Promise<{ ok: boolean; error?: string }> {
   try {
     const res = await fetch('/api/metrics?format=csv', {
-      headers: {
-        'x-staff-code': auth.passcode,
-        ...(auth.staffId ? { 'x-staff-id': auth.staffId } : {}),
-      },
+      headers: buildMetricsAuthHeaders(auth),
     });
     if (!res.ok) {
       return { ok: false, error: 'Не удалось выгрузить CSV.' };

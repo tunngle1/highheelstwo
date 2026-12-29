@@ -94,6 +94,7 @@ export function listNotificationLog(): Promise<NotificationLogEntry[]>;
 export function runScheduledNotifications(params: {
   subscriptions: Array<unknown>;
   members: Array<unknown>;
+  adminStore?: unknown;
   resolveEffectiveStatus: (record: unknown, now?: Date) => string;
   now?: Date;
 }): Promise<{

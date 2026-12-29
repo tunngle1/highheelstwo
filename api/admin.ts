@@ -21,7 +21,8 @@ import {
 } from './_adminStore.mjs';
 import type { AdminLessonEntry, AdminStoreData, StaffRole } from './_adminStore.d.ts';
 import type { SubscriptionStoreData } from './_subscriptionStore.d.ts';
-import { loadMetricsStore } from './_metricsStore.mjs';
+import { listKinescopeVideos } from './_kinescopeSubmissions.mjs';
+import { loadMetricsStore, saveMetricsStore } from './_metricsStore.mjs';
 import {
   dispatchNotification,
   listNotificationLog,
@@ -29,6 +30,7 @@ import {
 } from './_notifications.mjs';
 import { hasPostgresConfig } from './_pgStore.mjs';
 import { loadSubmissionsStore, saveSubmissionsStore, updateSubmissionRecord } from './_submissionsStore.mjs';
+import { syncMemberChannelAccess } from './_telegramChannel.mjs';
 import {
   applyManualAccessOverride,
   listUnmatchedPayments,
@@ -171,6 +173,39 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         return;
       }
 
+      if (resource === 'kinescope_unassigned') {
+        assertRole(actor, ['admin', 'owner', 'tech']);
+        const [kRes, submissionsStore] = await Promise.all([
+          listKinescopeVideos({ perPage: 100 }),
+          loadSubmissionsStore(),
+        ]);
+        if (!kRes.ok) {
+          res.status(kRes.statusCode || 502).json({
+            ok: false,
+            videos: [],
+            error: kRes.error || 'Не удалось получить видео из Kinescope.',
+          });
+          return;
+        }
+        const assignedIds = new Set<string>();
+        for (const l of adminStore.lessons) {
+          if (l.kinescopeVideoId?.trim()) assignedIds.add(l.kinescopeVideoId.trim());
+          const embedMatch = String(l.kinescopeEmbedUrl || '').match(/kinescope\.io\/embed\/([^/?#]+)/i);
+          if (embedMatch?.[1]) assignedIds.add(decodeURIComponent(embedMatch[1]));
+        }
+        for (const s of submissionsStore.submissions) {
+          if (s.kinescopeVideoId?.trim()) assignedIds.add(s.kinescopeVideoId.trim());
+        }
+        const unassigned = kRes.videos.filter((v) => {
+          if (assignedIds.has(v.videoId)) return false;
+          if (kRes.submissionsFolderId && v.folderId === kRes.submissionsFolderId) return false;
+          if (/·\s*Точка\s*[АБ]\s*·/i.test(v.title)) return false;
+          return true;
+        });
+        res.status(200).json({ ok: true, videos: unassigned });
+        return;
+      }
+
       const subStore: SubscriptionStoreData = await loadSubscriptionStore();
       const submissionsStore = await loadSubmissionsStore();
 
@@ -273,7 +308,10 @@ export default async function handler(req: VercelReq, res: VercelRes) {
           loadMetricsStore().catch(() => ({ events: [] })),
         ]);
         const recentErrors = (metricsStore.events || [])
-          .filter((ev: { eventType?: string }) => ev.eventType === 'error_logged')
+          .filter(
+            (ev: { eventType?: string }) =>
+              ev.eventType === 'action_error' || ev.eventType === 'error_logged'
+          )
           .slice(0, 20);
         const activeSubsCount = subStore.records.filter(
           (r) => resolveEffectiveStatus(r) === 'active'
@@ -314,7 +352,8 @@ export default async function handler(req: VercelReq, res: VercelRes) {
             notificationsSent: notifications.filter((n: { status?: string }) => n.status === 'sent').length,
             notificationsFailed: notifications.filter((n: { status?: string }) => n.status === 'failed').length,
             errorEvents: (metricsStore.events || []).filter(
-              (ev: { eventType?: string }) => ev.eventType === 'error_logged'
+              (ev: { eventType?: string }) =>
+                ev.eventType === 'action_error' || ev.eventType === 'error_logged'
             ).length,
           },
           recentNotifications: notifications.slice(0, 30),
@@ -414,12 +453,19 @@ export default async function handler(req: VercelReq, res: VercelRes) {
           note,
         });
         await saveSubscriptionStore(nextSubStore, record);
+        const channelResult = await syncMemberChannelAccess({
+          action: mode === 'grant' ? 'grant' : 'revoke',
+          telegramId: record.telegramId || tgId,
+          memberName: typeof body.name === 'string' ? body.name.trim() : record.name,
+          adminStore,
+        }).catch(() => null);
         if (mode === 'grant') {
           const memberName =
             typeof body.name === 'string' && body.name.trim() ? body.name.trim() : undefined;
           const synced = upsertMemberProfile(adminStore, {
             telegramId: record.telegramId || tgId,
             ...(memberName ? { name: memberName } : {}),
+            ...(channelResult?.inviteLink ? { clubChannelLink: channelResult.inviteLink } : {}),
           });
           await saveAdminStore(synced.store);
         }
@@ -427,6 +473,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
           ok: true,
           record,
           effectiveStatus: resolveEffectiveStatus(record),
+          channelInviteLink: channelResult?.inviteLink || null,
         });
         return;
       }
@@ -460,6 +507,12 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         const resSettings = updateChatSettings(adminStore, actor, {
           clubChannelLink:
             typeof body.clubChannelLink === 'string' ? body.clubChannelLink : undefined,
+          clubChannelChatId:
+            typeof body.clubChannelChatId === 'string' ? body.clubChannelChatId : undefined,
+          autoManageChannelAccess:
+            typeof body.autoManageChannelAccess === 'boolean'
+              ? body.autoManageChannelAccess
+              : undefined,
           curatorChatPool: Array.isArray(body.curatorChatPool)
             ? (body.curatorChatPool as Array<{ id: string; title: string; link: string; curatorId?: string }>)
             : undefined,
@@ -604,6 +657,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         const summary = await runScheduledNotifications({
           subscriptions: subStore.records,
           members: adminStore.members,
+          adminStore,
           resolveEffectiveStatus: (r, now) =>
             resolveEffectiveStatus(r as Parameters<typeof resolveEffectiveStatus>[0], now),
         });
@@ -729,6 +783,62 @@ export default async function handler(req: VercelReq, res: VercelRes) {
           eventType,
           telegramId: memberTelegramId,
         }).catch(() => null);
+
+        try {
+          const mStore = await loadMetricsStore();
+          const newEvents: Array<{
+            id: string;
+            eventType: 'diagnostic_a_published' | 'diagnostic_b_published' | 'month_completed' | 'route_adjusted_on_initial_review';
+            telegramId: string;
+            timestampIso: string;
+            payload?: Record<string, unknown>;
+          }> = [];
+          if (checkpoint === 'point_a') {
+            newEvents.push({
+              id: `ev_diga_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              eventType: 'diagnostic_a_published',
+              telegramId: memberTelegramId,
+              timestampIso: diagnosticUpdatedAtIso,
+              payload: { routeId: `${memberTelegramId}:cycle1` },
+            });
+            const hasAdjust =
+              Boolean(overrideLevel) ||
+              Boolean(priorityOrder && priorityOrder.length > 0) ||
+              Boolean(levelOverrides && Object.keys(levelOverrides).length > 0);
+            if (hasAdjust) {
+              newEvents.push({
+                id: `ev_radj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                eventType: 'route_adjusted_on_initial_review',
+                telegramId: memberTelegramId,
+                timestampIso: diagnosticUpdatedAtIso,
+                payload: {
+                  routeId: `${memberTelegramId}:cycle1`,
+                  priorityChanged: Boolean(priorityOrder && priorityOrder.length > 0),
+                  levelChanged:
+                    Boolean(overrideLevel) ||
+                    Boolean(levelOverrides && Object.keys(levelOverrides).length > 0),
+                },
+              });
+            }
+          } else {
+            newEvents.push({
+              id: `ev_digb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              eventType: 'diagnostic_b_published',
+              telegramId: memberTelegramId,
+              timestampIso: diagnosticUpdatedAtIso,
+            });
+            newEvents.push({
+              id: `ev_mcmp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              eventType: 'month_completed',
+              telegramId: memberTelegramId,
+              timestampIso: diagnosticUpdatedAtIso,
+            });
+          }
+          mStore.events = [...newEvents, ...mStore.events].slice(0, 5000);
+          await saveMetricsStore(mStore);
+        } catch {
+          // Non-blocking metrics update
+        }
 
         res.status(200).json({ ok: true, member: updated.member, notification });
         return;

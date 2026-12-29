@@ -7,7 +7,7 @@ import {
 } from './_metricsStore.mjs';
 import type { MetricEvent, MetricEventType, WeeklySurveyRecord } from './_metricsStore.d.ts';
 import { loadSubmissionsStore } from './_submissionsStore.mjs';
-import { loadSubscriptionStore } from './_subscriptionStore.mjs';
+import { loadSubscriptionStore, verifyTelegramInitData } from './_subscriptionStore.mjs';
 
 interface VercelReq {
   method?: string;
@@ -120,9 +120,23 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     if (method === 'GET') {
       const adminStore = await loadAdminStore();
       const staffCode = readHeader(req.headers, 'x-staff-code');
-      const staffId = readHeader(req.headers, 'x-staff-id');
-      const actor = resolveStaffActor(adminStore, { passcode: staffCode, telegramId: staffId });
-      assertRole(actor, ['admin', 'owner']);
+      let staffId = readHeader(req.headers, 'x-staff-id');
+      let staffUsername = readHeader(req.headers, 'x-staff-username');
+      const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim() || '';
+      const initData = readHeader(req.headers, 'x-telegram-init-data');
+      if (botToken && initData) {
+        const check = verifyTelegramInitData(initData, botToken);
+        if (check.valid) {
+          if (check.telegramId) staffId = check.telegramId;
+          if (check.user?.username) staffUsername = String(check.user.username).trim();
+        }
+      }
+      const actor = resolveStaffActor(adminStore, {
+        passcode: staffCode,
+        telegramId: staffId,
+        username: staffUsername,
+      });
+      assertRole(actor, ['admin', 'owner', 'tech']);
 
       const [metricsStore, subStore, submissionsStore] = await Promise.all([
         loadMetricsStore(),

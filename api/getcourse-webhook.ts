@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
-import { loadAdminStore } from './_adminStore.mjs';
+import { loadAdminStore, saveAdminStore, upsertMemberProfile } from './_adminStore.mjs';
 import { loadMetricsStore, saveMetricsStore } from './_metricsStore.mjs';
 import { dispatchNotification } from './_notifications.mjs';
+import { syncMemberChannelAccess } from './_telegramChannel.mjs';
 import {
   appendWebhookLog,
   applyGetCourseEvent,
@@ -161,16 +162,43 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       const accessUntilLabel = formatRuDateLabel(record.accessUntilIso ?? record.paidUntilIso);
       if (record.lastEvent === 'subscribed') {
         const adminStore = await loadAdminStore().catch(() => null);
+        const channelRes = await syncMemberChannelAccess({
+          action: 'grant',
+          telegramId: record.telegramId,
+          memberName: record.name,
+          adminStore,
+        }).catch(() => null);
+        if (channelRes?.inviteLink && adminStore) {
+          const updatedAdmin = upsertMemberProfile(adminStore, {
+            telegramId: record.telegramId,
+            clubChannelLink: channelRes.inviteLink,
+          });
+          await saveAdminStore(updatedAdmin.store).catch(() => undefined);
+        }
         await dispatchNotification({
           eventKey: `payment:${record.lastEvent}:${record.orderId || record.id}`,
           eventType: 'payment_confirmed',
           telegramId: record.telegramId,
           context: {
             accessUntilLabel,
-            clubChannelUrl: adminStore?.chatSettings?.clubChannelLink,
+            clubChannelUrl: channelRes?.inviteLink || adminStore?.chatSettings?.clubChannelLink,
           },
         }).catch(() => undefined);
       } else if (record.lastEvent === 'renewed') {
+        const adminStore = await loadAdminStore().catch(() => null);
+        const channelRes = await syncMemberChannelAccess({
+          action: 'grant',
+          telegramId: record.telegramId,
+          memberName: record.name,
+          adminStore,
+        }).catch(() => null);
+        if (channelRes?.inviteLink && adminStore) {
+          const updatedAdmin = upsertMemberProfile(adminStore, {
+            telegramId: record.telegramId,
+            clubChannelLink: channelRes.inviteLink,
+          });
+          await saveAdminStore(updatedAdmin.store).catch(() => undefined);
+        }
         await dispatchNotification({
           eventKey: `renewal:${eventKey}`,
           eventType: 'renewal_confirmed',
@@ -189,6 +217,12 @@ export default async function handler(req: VercelReq, res: VercelRes) {
           },
         }).catch(() => undefined);
       } else if (record.lastEvent === 'expired') {
+        const adminStore = await loadAdminStore().catch(() => null);
+        await syncMemberChannelAccess({
+          action: 'revoke',
+          telegramId: record.telegramId,
+          adminStore,
+        }).catch(() => undefined);
         await dispatchNotification({
           eventKey: `access_ended:${record.telegramId}:${String(record.accessUntilIso || record.paidUntilIso || record.updatedAtIso).slice(0, 10)}`,
           eventType: 'access_ended',

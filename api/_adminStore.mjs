@@ -73,6 +73,8 @@ function createDefaultChatSettings(curators = []) {
   }));
   return {
     clubChannelLink: 'https://t.me/highheelsclub_cohort1',
+    clubChannelChatId: '',
+    autoManageChannelAccess: true,
     curatorChatPool: pool,
     autoDistributeEnabled: true,
   };
@@ -84,6 +86,11 @@ function resolveChatSettings(store) {
   if (!current || typeof current !== 'object') return fallback;
   return {
     clubChannelLink: String(current.clubChannelLink || fallback.clubChannelLink).trim(),
+    clubChannelChatId: String(current.clubChannelChatId || '').trim(),
+    autoManageChannelAccess:
+      typeof current.autoManageChannelAccess === 'boolean'
+        ? current.autoManageChannelAccess
+        : true,
     curatorChatPool: Array.isArray(current.curatorChatPool)
       ? current.curatorChatPool
           .filter((item) => item && typeof item.link === 'string' && item.link.trim())
@@ -151,6 +158,8 @@ export function createEmptyAdminStore() {
     lessons: [],
     chatSettings: {
       clubChannelLink: 'https://t.me/highheelsclub_cohort1',
+      clubChannelChatId: '',
+      autoManageChannelAccess: true,
       curatorChatPool: [],
       autoDistributeEnabled: true,
     },
@@ -660,6 +669,10 @@ export function addCurator(store, actor, payload, now = new Date()) {
     username: resolvedUsername || undefined,
     telegramChatLink:
       payload.telegramChatLink?.trim() || existing?.telegramChatLink || 'https://t.me/kkulakova_bot',
+    telegramChatId:
+      payload.telegramChatId !== undefined
+        ? String(payload.telegramChatId || '').trim() || undefined
+        : existing?.telegramChatId,
     createdAtIso: existing?.createdAtIso || nowIso,
   };
   const nextCurators = [...(store.curators || []).filter((c) => c.id !== id), entry];
@@ -1003,6 +1016,14 @@ export function updateChatSettings(store, actor, payload) {
       typeof payload.clubChannelLink === 'string' && payload.clubChannelLink.trim()
         ? payload.clubChannelLink.trim()
         : current.clubChannelLink,
+    clubChannelChatId:
+      typeof payload.clubChannelChatId === 'string'
+        ? payload.clubChannelChatId.trim()
+        : current.clubChannelChatId,
+    autoManageChannelAccess:
+      typeof payload.autoManageChannelAccess === 'boolean'
+        ? payload.autoManageChannelAccess
+        : current.autoManageChannelAccess,
     curatorChatPool: Array.isArray(payload.curatorChatPool)
       ? payload.curatorChatPool
           .filter((item) => item && typeof item.link === 'string' && item.link.trim())

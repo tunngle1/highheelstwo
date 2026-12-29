@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import { resolveDataFilePath, writeJsonAtomic } from './_atomicFile.mjs';
 import { hasPostgresConfig, loadPgJson, savePgJson } from './_pgStore.mjs';
+import { syncMemberChannelAccess } from './_telegramChannel.mjs';
 
 const NOTIFICATIONS_FILENAME = 'notifications.json';
 
@@ -472,6 +473,7 @@ export async function listNotificationLog() {
  * @param {{
  *   subscriptions: Array<any>;
  *   members: Array<any>;
+ *   adminStore?: any;
  *   resolveEffectiveStatus: (r: any, now?: Date) => string;
  *   now?: Date;
  * }} params
@@ -479,6 +481,7 @@ export async function listNotificationLog() {
 export async function runScheduledNotifications({
   subscriptions = [],
   members = [],
+  adminStore = null,
   resolveEffectiveStatus,
   now = new Date(),
 }) {
@@ -528,8 +531,14 @@ export async function runScheduledNotifications({
           eventType: 'access_ended',
           telegramId: tgId,
         });
-        if (res.sent) summary.accessEndedSent += 1;
-        else if (res.deduplicated) summary.skippedDuplicates += 1;
+        if (res.sent) {
+          summary.accessEndedSent += 1;
+          await syncMemberChannelAccess({
+            action: 'revoke',
+            telegramId: tgId,
+            adminStore,
+          }).catch(() => undefined);
+        } else if (res.deduplicated) summary.skippedDuplicates += 1;
       }
     }
 

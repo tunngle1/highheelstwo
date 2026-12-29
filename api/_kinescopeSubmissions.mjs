@@ -274,3 +274,135 @@ export async function fetchKinescopeVideoInfo({
     };
   }
 }
+
+/**
+ * Находит ID папки «Работы учениц (ДЗ и Точка А)», чтобы не показывать ДЗ среди нераспределённых уроков.
+ */
+async function findSubmissionsFolderIdOnly({ token, env = process.env, fetchImpl = fetch }) {
+  const configured = env?.KINESCOPE_SUBMISSIONS_PARENT_ID?.trim();
+  if (configured) return configured;
+  try {
+    const projectsRes = await fetchImpl('https://api.kinescope.io/v1/projects?per_page=10', {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+    });
+    if (!projectsRes.ok) return '';
+    const projectsJson = await projectsRes.json();
+    const projects = Array.isArray(projectsJson?.data) ? projectsJson.data : [];
+    for (const proj of projects) {
+      if (!proj?.id) continue;
+      const foldersRes = await fetchImpl(
+        `https://api.kinescope.io/v1/projects/${encodeURIComponent(String(proj.id))}/folders?per_page=50`,
+        {
+          headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        }
+      );
+      if (!foldersRes.ok) continue;
+      const foldersJson = await foldersRes.json();
+      const list = Array.isArray(foldersJson?.data) ? foldersJson.data : [];
+      const existing = list.find(
+        (f) => String(f?.name || '').trim() === SUBMISSIONS_FOLDER_NAME
+      );
+      if (existing?.id) return String(existing.id).trim();
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}
+
+/**
+ * Возвращает список видео из Kinescope, чтобы админ мог оформить загруженные напрямую ролики как уроки.
+ *
+ * @param {{
+ *   perPage?: number;
+ *   projectId?: string;
+ *   env?: Record<string, string | undefined>;
+ *   fetchImpl?: typeof fetch;
+ * }} [params]
+ * @returns {Promise<import('./_kinescopeSubmissions.d.ts').ListKinescopeVideosResult>}
+ */
+export async function listKinescopeVideos({
+  perPage = 100,
+  projectId = '',
+  env = process.env,
+  fetchImpl = fetch,
+} = {}) {
+  const token = env?.KINESCOPE_API_TOKEN?.trim() || '';
+  if (!token) {
+    return {
+      ok: false,
+      statusCode: 503,
+      videos: [],
+      error: 'KINESCOPE_API_TOKEN не настроен на сервере.',
+    };
+  }
+
+  const effectiveProjectId =
+    String(projectId || '').trim() || env?.KINESCOPE_LESSONS_PROJECT_ID?.trim() || '';
+  const safePerPage = Math.max(1, Math.min(100, Number(perPage) || 100));
+  const qs = new URLSearchParams({
+    per_page: String(safePerPage),
+    order: 'created_at.desc',
+  });
+  if (effectiveProjectId) {
+    qs.set('project_id', effectiveProjectId);
+  }
+
+  try {
+    const [videosRes, submissionsFolderId] = await Promise.all([
+      fetchImpl(`https://api.kinescope.io/v1/videos?${qs.toString()}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json',
+        },
+      }),
+      findSubmissionsFolderIdOnly({ token, env, fetchImpl }),
+    ]);
+
+    if (!videosRes.ok) {
+      return {
+        ok: false,
+        statusCode: videosRes.status >= 400 ? videosRes.status : 502,
+        videos: [],
+        error: `Не удалось получить список видео из Kinescope (HTTP ${videosRes.status}).`,
+      };
+    }
+
+    const json = await videosRes.json();
+    const rawList = Array.isArray(json?.data) ? json.data : [];
+    const videos = rawList
+      .filter((v) => v && v.id)
+      .map((data) => ({
+        videoId: String(data.id),
+        title: String(data.title || 'Без названия'),
+        description: String(data.description || ''),
+        durationSeconds:
+          typeof data.duration === 'number' && Number.isFinite(data.duration)
+            ? data.duration
+            : undefined,
+        status: String(data.status || 'done'),
+        embedUrl: String(
+          data.embed_link || `https://kinescope.io/embed/${encodeURIComponent(String(data.id))}`
+        ),
+        playUrl: String(data.play_link || ''),
+        posterUrl: data.poster?.original ? String(data.poster.original) : undefined,
+        createdAt: data.created_at ? String(data.created_at) : undefined,
+        folderId: data.folder_id ? String(data.folder_id) : undefined,
+        projectId: data.project_id ? String(data.project_id) : undefined,
+      }));
+
+    return {
+      ok: true,
+      statusCode: 200,
+      videos,
+      submissionsFolderId: submissionsFolderId || undefined,
+    };
+  } catch {
+    return {
+      ok: false,
+      statusCode: 502,
+      videos: [],
+      error: 'Не удалось связаться с API Kinescope.',
+    };
+  }
+}

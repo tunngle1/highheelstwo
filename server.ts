@@ -70,6 +70,7 @@ async function startServer() {
       await runScheduledNotifications({
         subscriptions: subStore.records,
         members: adminStore.members,
+        adminStore,
         resolveEffectiveStatus: (r, now) =>
           resolveEffectiveStatus(r as Parameters<typeof resolveEffectiveStatus>[0], now),
       });

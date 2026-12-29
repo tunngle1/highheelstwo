@@ -108,15 +108,40 @@ function pct(num, denom) {
   return Number(((num / denom) * 100).toFixed(1));
 }
 
+const SKILL_IDS_ORDERED = [
+  'technique',
+  'musicality',
+  'plasticity',
+  'strength',
+  'expression',
+  'improvisation',
+];
+
+const FEEDBACK_TYPE_LABELS = {
+  diagnostic: 'Точка А',
+  point_b: 'Точка Б',
+  practice: 'Практики',
+  checkpoint: 'Контроль',
+};
+
+function parseBestTimestampMs(...candidates) {
+  for (const c of candidates) {
+    if (!c) continue;
+    const ms = Date.parse(String(c));
+    if (Number.isFinite(ms)) return ms;
+  }
+  return NaN;
+}
+
 /**
- * Расчёт всех 22 продуктовых метрик (5 блоков) из Excel-файла «Метрики_клуба.xlsx».
+ * Расчёт всех 25 продуктовых метрик (5 блоков) из листа «Продуктовые метрики» файла «Метрики клуба.xlsx».
  *
  * @param {{
  *   events: import('./_metricsStore.d.ts').MetricEvent[];
  *   surveys?: import('./_metricsStore.d.ts').WeeklySurveyRecord[];
  *   subscriptions?: Array<{ telegramId?: string; status?: string; updatedAtIso?: string; paidPeriodStartIso?: string }>;
- *   members?: Array<{ telegramId: string; name?: string; assignedCuratorId?: string; pointAStatus?: string }>;
- *   submissions?: Array<{ id: string; memberTelegramId: string; type: string; status: string; submittedAt?: string; reviewedAt?: string }>;
+ *   members?: Array<{ telegramId: string; name?: string; assignedCuratorId?: string; pointAStatus?: string; pointBStatus?: string; expertScores?: Record<string, number | null>; pointBScores?: Record<string, number | null> }>;
+ *   submissions?: Array<{ id: string; memberTelegramId: string; type: string; status: string; submittedAt?: string; reviewedAt?: string; createdAtIso?: string; updatedAtIso?: string }>;
  *   curators?: Array<{ id: string; name: string }>;
  *   now?: Date;
  * }} input
@@ -345,8 +370,9 @@ export function computeProductMetricsReport(input) {
   }
 
   // Блок 1: Активация (1–7)
+  const startedLessonUsers = new Set([...watchMap.values()].map((w) => w.telegramId));
   const activatedFirstWeek = [...paidOver7DaysUsers].filter(
-    (tg) => diagAPublishedUsers.has(tg) && (watchMap.size > 0 || lastLearningAt.has(tg))
+    (tg) => diagAPublishedUsers.has(tg) && (startedLessonUsers.has(tg) || lastLearningAt.has(tg))
   ).length;
   const pendingPointACount = [...diagASubmittedUsers].filter(
     (tg) => !diagAPublishedUsers.has(tg)
@@ -409,23 +435,97 @@ export function computeProductMetricsReport(input) {
     if (open > 0) monthProgressRatiosOpen.push(Math.min(100, (done / open) * 100));
   }
 
-  // Блок 4: Кураторское сопровождение (18–20)
+  // Блок 3: Результат и методология (подтверждённый рост [КЛЮЧЕВАЯ], А → Б по навыкам, корректировки)
+  let confirmedGrowthCount = 0;
+  let completedWithBothABCount = 0;
+  /** @type {Map<string, number[]>} */
+  const skillDeltaLists = new Map(SKILL_IDS_ORDERED.map((id) => [id, []]));
+
+  for (const m of members) {
+    const scoresA = m?.expertScores;
+    const scoresB = m?.pointBScores;
+    if (!scoresA || !scoresB || typeof scoresA !== 'object' || typeof scoresB !== 'object') {
+      continue;
+    }
+    let sumA = 0;
+    let sumB = 0;
+    let pairs = 0;
+    for (const sk of SKILL_IDS_ORDERED) {
+      const a = scoresA[sk];
+      const b = scoresB[sk];
+      if (typeof a === 'number' && Number.isFinite(a) && typeof b === 'number' && Number.isFinite(b)) {
+        sumA += a;
+        sumB += b;
+        pairs += 1;
+        skillDeltaLists.get(sk)?.push(b - a);
+      }
+    }
+    if (pairs > 0) {
+      completedWithBothABCount += 1;
+      if (sumB > sumA) {
+        confirmedGrowthCount += 1;
+      }
+    }
+  }
+
+  const skillDeltas = SKILL_IDS_ORDERED.map((skillId) => ({
+    skillId,
+    avgDelta: computeMean(skillDeltaLists.get(skillId) || []),
+    ratedPairs: (skillDeltaLists.get(skillId) || []).length,
+  }));
+
+  // Блок 4: Кураторское сопровождение (SLA 48 ч [КЛЮЧЕВАЯ], нагрузка, запросы ОС по типам, полнота, время ответа)
   const responseHours = [];
   let dueChecks = 0;
   let fulfilledChecks = 0;
+  let onTimeChecks = 0;
+  /** @type {Map<string, { total: number; closed: number }>} */
+  const feedbackByType = new Map();
+  let feedbackTotal = 0;
+  let feedbackClosed = 0;
+
   for (const s of submissions) {
-    const subMs = Date.parse(s.submittedAt || '');
-    const revMs = Date.parse(s.reviewedAt || '');
+    const fType = String(s.type || 'practice');
+    if (!feedbackByType.has(fType)) feedbackByType.set(fType, { total: 0, closed: 0 });
+    const bucket = feedbackByType.get(fType);
+    const isClosed =
+      s.status === 'approved' ||
+      s.status === 'revision_needed' ||
+      s.status === 'more_video_needed' ||
+      Boolean(s.reviewedAt);
+    if (bucket) {
+      bucket.total += 1;
+      if (isClosed) bucket.closed += 1;
+    }
+    feedbackTotal += 1;
+    if (isClosed) feedbackClosed += 1;
+
+    const subMs = parseBestTimestampMs(s.createdAtIso, s.submittedAt);
+    const revMs = isClosed ? parseBestTimestampMs(s.reviewedAt, s.updatedAtIso) : NaN;
     if (Number.isFinite(subMs)) {
-      if (nowMs - subMs >= 48 * 3_600_000 || Number.isFinite(revMs)) {
+      const deadlinePassed = nowMs - subMs >= 48 * 3_600_000;
+      if (deadlinePassed || Number.isFinite(revMs)) {
         dueChecks += 1;
-        if (Number.isFinite(revMs) && revMs >= subMs) fulfilledChecks += 1;
+        if (Number.isFinite(revMs) && revMs >= subMs) {
+          fulfilledChecks += 1;
+          if (revMs - subMs <= 48 * 3_600_000) {
+            onTimeChecks += 1;
+          }
+        }
       }
     }
     if (Number.isFinite(subMs) && Number.isFinite(revMs) && revMs >= subMs) {
       responseHours.push((revMs - subMs) / 3_600_000);
     }
   }
+
+  const feedbackRequestsByType = Array.from(feedbackByType.entries()).map(([type, counts]) => ({
+    type,
+    label: FEEDBACK_TYPE_LABELS[type] || type,
+    total: counts.total,
+    closed: counts.closed,
+    closedPct: pct(counts.closed, counts.total),
+  }));
 
   const memberToCurator = new Map(members.map((m) => [m.telegramId, m.assignedCuratorId || 'unassigned']));
   const curatorLoads = curators.map((cur) => {
@@ -523,6 +623,10 @@ export function computeProductMetricsReport(input) {
       m16MonthCompletedCount: monthCompletedUsers.size,
     },
     block3ResultMethodology: {
+      m17ConfirmedGrowthPct: pct(confirmedGrowthCount, completedWithBothABCount),
+      m17ConfirmedGrowthCount: confirmedGrowthCount,
+      m17CompletedMonthTotal: completedWithBothABCount,
+      m17SkillDeltas: skillDeltas,
       m17RouteAdjustmentPct: pct(routeAdjustedSet.size, routeReviewedSet.size),
       m17AdjustedCount: routeAdjustedSet.size,
       m17ReviewedCount: routeReviewedSet.size,
@@ -532,7 +636,14 @@ export function computeProductMetricsReport(input) {
       },
     },
     block4CuratorSupport: {
+      m18SlaCompliancePct: pct(onTimeChecks, dueChecks),
+      m18OnTimeCount: onTimeChecks,
+      m18DueCount: dueChecks,
       m18CuratorWorkload: curatorLoads,
+      m20FeedbackRequestsTotal: feedbackTotal,
+      m20FeedbackRequestsClosed: feedbackClosed,
+      m20FeedbackRequestsClosedPct: pct(feedbackClosed, feedbackTotal),
+      m20FeedbackRequestsByType: feedbackRequestsByType,
       m19SupportCompletenessPct: pct(fulfilledChecks, dueChecks),
       m19FulfilledCount: fulfilledChecks,
       m19DueCount: dueChecks,
@@ -576,12 +687,16 @@ export function formatMetricsReportAsCsv(report) {
     ['Активность и контент', '14', 'Прогресс месяца (из 6 / из открытых)', `${report.block2ActivityContent.m14AvgMonthProgressOf6Pct ?? '—'}% / ${report.block2ActivityContent.m14AvgMonthProgressOfOpenPct ?? '—'}%`, 'Среднее по активным участницам'],
     ['Активность и контент', '15', 'Сдача точки Б', `${report.block2ActivityContent.m15PointBSubmittedPct ?? '—'}%`, `${report.block2ActivityContent.m15PointBCount} чел.`],
     ['Активность и контент', '16', 'Завершили месяц', `${report.block2ActivityContent.m16MonthCompletedPct ?? '—'}%`, `${report.block2ActivityContent.m16MonthCompletedCount} чел.`],
-    ['Результат и методология', '17', 'Корректировки маршрута при первом разборе', `${report.block3ResultMethodology.m17RouteAdjustmentPct ?? '—'}%`, `${report.block3ResultMethodology.m17AdjustedCount}/${report.block3ResultMethodology.m17ReviewedCount}`],
-    ['Кураторское сопровождение', '18', 'Нагрузка и очередь кураторов', `${report.block4CuratorSupport.m18CuratorWorkload.length} куратора`, report.block4CuratorSupport.m18CuratorWorkload.map((c) => `${c.name}: ${c.assignedMembers} уч., очередь ${c.openQueue} (А: ${c.pendingPointA})`).join('; ')],
-    ['Кураторское сопровождение', '19', 'Полнота сопровождения (SLA 48 ч)', `${report.block4CuratorSupport.m19SupportCompletenessPct ?? '—'}%`, `${report.block4CuratorSupport.m19FulfilledCount}/${report.block4CuratorSupport.m19DueCount}`],
-    ['Кураторское сопровождение', '20', 'Время первого ответа (среднее / медиана)', `${report.block4CuratorSupport.m20FirstResponseMeanHours ?? '—'} ч / ${report.block4CuratorSupport.m20FirstResponseMedianHours ?? '—'} ч`, 'От создания работы до публикации'],
-    ['Качество продукта', '21', 'Еженедельная ОС', `${report.block5ProductQuality.m21SurveyResponseRatePct ?? '—'}%`, `Ясность: ${report.block5ProductQuality.m21ClarityMean ?? '—'}, польза: ${report.block5ProductQuality.m21UsefulnessMean ?? '—'}`],
-    ['Качество продукта', '22', 'Сбои ключевых действий (дедуплицировано)', `${report.block5ProductQuality.m22UniqueErrorsCount}`, report.block5ProductQuality.m22ErrorRatesByAction.map((e) => `${e.action}: ${e.failurePercent ?? '—'}%`).join('; ')],
+    ['Результат и методология', '17', 'Подтверждённый рост участниц (ключевая)', `${report.block3ResultMethodology.m17ConfirmedGrowthPct ?? '—'}%`, `${report.block3ResultMethodology.m17ConfirmedGrowthCount}/${report.block3ResultMethodology.m17CompletedMonthTotal} (A→B)`],
+    ['Результат и методология', '18', 'Изменение А → Б по навыкам', report.block3ResultMethodology.m17SkillDeltas.map((d) => `${d.skillId}:${d.avgDelta === null ? '—' : (d.avgDelta >= 0 ? `+${d.avgDelta}` : d.avgDelta)}`).join('; '), 'Средняя дельта B-A'],
+    ['Результат и методология', '19', 'Корректировки маршрута при первом разборе', `${report.block3ResultMethodology.m17RouteAdjustmentPct ?? '—'}%`, `${report.block3ResultMethodology.m17AdjustedCount}/${report.block3ResultMethodology.m17ReviewedCount}`],
+    ['Кураторское сопровождение', '20', 'Соблюдение регламента кураторства (ключевая, SLA 48 ч)', `${report.block4CuratorSupport.m18SlaCompliancePct ?? '—'}%`, `${report.block4CuratorSupport.m18OnTimeCount}/${report.block4CuratorSupport.m18DueCount}`],
+    ['Кураторское сопровождение', '21', 'Нагрузка и очередь кураторов', `${report.block4CuratorSupport.m18CuratorWorkload.length} куратора`, report.block4CuratorSupport.m18CuratorWorkload.map((c) => `${c.name}: ${c.assignedMembers} уч., очередь ${c.openQueue} (А: ${c.pendingPointA})`).join('; ')],
+    ['Кураторское сопровождение', '22', 'Запросы ОС по типам', `${report.block4CuratorSupport.m20FeedbackRequestsClosed}/${report.block4CuratorSupport.m20FeedbackRequestsTotal} (${report.block4CuratorSupport.m20FeedbackRequestsClosedPct ?? '—'}%)`, report.block4CuratorSupport.m20FeedbackRequestsByType.map((t) => `${t.label}: ${t.closed}/${t.total}`).join('; ')],
+    ['Кураторское сопровождение', '23', 'Полнота сопровождения (SLA 48 ч)', `${report.block4CuratorSupport.m19SupportCompletenessPct ?? '—'}%`, `${report.block4CuratorSupport.m19FulfilledCount}/${report.block4CuratorSupport.m19DueCount}`],
+    ['Кураторское сопровождение', '24', 'Время первого ответа (среднее / медиана)', `${report.block4CuratorSupport.m20FirstResponseMeanHours ?? '—'} ч / ${report.block4CuratorSupport.m20FirstResponseMedianHours ?? '—'} ч`, 'От создания работы до публикации'],
+    ['Качество продукта', '25', 'Еженедельная ОС', `${report.block5ProductQuality.m21SurveyResponseRatePct ?? '—'}%`, `Ясность: ${report.block5ProductQuality.m21ClarityMean ?? '—'}, польза: ${report.block5ProductQuality.m21UsefulnessMean ?? '—'}`],
+    ['Качество продукта', '26', 'Сбои ключевых действий (дедуплицировано)', `${report.block5ProductQuality.m22UniqueErrorsCount}`, report.block5ProductQuality.m22ErrorRatesByAction.map((e) => `${e.action}: ${e.failurePercent ?? '—'}%`).join('; ')],
   ];
 
   const escape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;

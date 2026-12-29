@@ -580,3 +580,50 @@ export async function autoDistributeChatsApi(
     return { ok: false, error: 'Сервер недоступен.' };
   }
 }
+
+export interface KinescopeUnassignedVideo {
+  videoId: string;
+  title: string;
+  description: string;
+  durationSeconds?: number;
+  status: string;
+  embedUrl: string;
+  playUrl: string;
+  posterUrl?: string;
+  createdAt?: string;
+  folderId?: string;
+  projectId?: string;
+}
+
+export async function fetchUnassignedKinescopeVideosApi(
+  passcode: string,
+  staffId?: string
+): Promise<{ ok: boolean; videos: KinescopeUnassignedVideo[]; error?: string }> {
+  try {
+    const res = await fetch('/api/admin?resource=kinescope_unassigned', {
+      headers: authHeaders(passcode, staffId),
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      videos?: KinescopeUnassignedVideo[];
+      error?: string;
+    };
+    if (!res.ok || !data.ok) {
+      return {
+        ok: false,
+        videos: [],
+        error: data.error || 'Не удалось загрузить нераспределённые видео из Kinescope.',
+      };
+    }
+    return {
+      ok: true,
+      videos: Array.isArray(data.videos) ? data.videos : [],
+    };
+  } catch {
+    return {
+      ok: false,
+      videos: [],
+      error: 'Сервер недоступен.',
+    };
+  }
+}

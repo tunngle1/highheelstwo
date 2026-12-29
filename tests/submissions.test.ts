@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
-import { fetchKinescopeVideoInfo, initKinescopeTusUpload } from '../api/_kinescopeSubmissions.mjs';
+import {
+  fetchKinescopeVideoInfo,
+  initKinescopeTusUpload,
+  listKinescopeVideos,
+} from '../api/_kinescopeSubmissions.mjs';
 import {
   addSubmissionRecord,
   createEmptySubmissionsStore,
@@ -207,6 +211,47 @@ await test('Kinescope upload init supports >500 MB (750 MB) and rejects >2 GB', 
   });
   assert.equal(tooBig.ok, false);
   assert.match(tooBig.error || '', /2 ГБ/);
+});
+
+await test('listKinescopeVideos maps videos cleanly and handles missing token', async () => {
+  const missing = await listKinescopeVideos({ env: {} });
+  assert.equal(missing.ok, false);
+  assert.equal(missing.statusCode, 503);
+  assert.deepEqual(missing.videos, []);
+
+  const listed = await listKinescopeVideos({
+    env: {
+      KINESCOPE_API_TOKEN: 'TEST_TOKEN',
+      KINESCOPE_SUBMISSIONS_PARENT_ID: 'folder-subs-1',
+    },
+    fetchImpl: (async () =>
+      ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [
+            {
+              id: 'vid-lesson-1',
+              title: 'База шагов',
+              description: 'Разбор баланса',
+              duration: 540,
+              status: 'done',
+              embed_link: 'https://kinescope.io/embed/vid-lesson-1',
+              play_link: 'https://kinescope.io/vid-lesson-1',
+              folder_id: 'folder-lessons-1',
+              poster: { original: 'https://cdn.example/poster.jpg' },
+            },
+          ],
+        }),
+      }) as unknown as Response) as typeof fetch,
+  });
+  assert.equal(listed.ok, true);
+  assert.equal(listed.submissionsFolderId, 'folder-subs-1');
+  assert.equal(listed.videos.length, 1);
+  assert.equal(listed.videos[0].videoId, 'vid-lesson-1');
+  assert.equal(listed.videos[0].title, 'База шагов');
+  assert.equal(listed.videos[0].durationSeconds, 540);
+  assert.equal(listed.videos[0].posterUrl, 'https://cdn.example/poster.jpg');
 });
 
 console.log('ALL KINESCOPE & SUBMISSIONS PIPELINE TESTS PASSED');

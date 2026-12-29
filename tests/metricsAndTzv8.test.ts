@@ -40,6 +40,11 @@ import {
   listUnmatchedPayments,
   resolveEffectiveStatus,
 } from '../api/_subscriptionStore.mjs';
+import {
+  createMemberChannelInviteLink,
+  removeMemberFromChannel,
+  syncMemberChannelAccess,
+} from '../api/_telegramChannel.mjs';
 import { generatePersonalRoute, resolveEffectiveSkillScores } from '../src/engine/routeEngine.ts';
 import {
   MAX_DIAGNOSTIC_VIDEO_SECONDS,
@@ -744,4 +749,149 @@ test('Curator @username matching, reconcileStaffIdentity, preserve telegramId on
   assert.equal(assertCuratorMemberAccess(store, alinaActor!, 'tg_alina_student'), true);
 });
 
-console.log('ALL TZ v7 ADDENDUM & 22-METRIC TESTS PASSED');
+test('Product metrics: Confirmed Growth (A->B), Skill Deltas, SLA 48h Compliance, Feedback Requests by Type, and per-user Activation', () => {
+  const report = computeProductMetricsReport({
+    now: new Date('2027-02-20T12:00:00Z'),
+    subscriptions: [
+      { telegramId: 'tg_u1', status: 'active', paidPeriodStartIso: '2027-01-11T00:00:00Z' },
+      { telegramId: 'tg_u2', status: 'active', paidPeriodStartIso: '2027-01-11T00:00:00Z' },
+    ],
+    members: [
+      {
+        telegramId: 'tg_u1',
+        name: 'Аня',
+        expertScores: { technique: 4, musicality: 5, plasticity: 4, strength: null, expression: 6, improvisation: 4 },
+        pointBScores: { technique: 6, musicality: 7, plasticity: 5, strength: null, expression: 6, improvisation: 6 },
+      },
+      {
+        telegramId: 'tg_u2',
+        name: 'Лиза',
+        expertScores: { technique: 5, musicality: 5 },
+        pointBScores: { technique: 5, musicality: 5 },
+      },
+    ],
+    submissions: [
+      {
+        id: 's1',
+        memberTelegramId: 'tg_u1',
+        type: 'diagnostic',
+        status: 'approved',
+        createdAtIso: '2027-01-12T10:00:00Z',
+        reviewedAt: '2027-01-13T10:00:00Z', // 24ч -> в срок
+      },
+      {
+        id: 's2',
+        memberTelegramId: 'tg_u2',
+        type: 'practice',
+        status: 'approved',
+        createdAtIso: '2027-01-12T10:00:00Z',
+        reviewedAt: '2027-01-15T12:00:00Z', // 74ч -> с нарушением SLA
+      },
+      {
+        id: 's3',
+        memberTelegramId: 'tg_u1',
+        type: 'practice',
+        status: 'submitted',
+        createdAtIso: '2027-02-20T09:00:00Z', // открыта, дедлайн не наступил
+      },
+    ],
+    events: [
+      { id: 'e1', eventType: 'diagnostic_a_published', telegramId: 'tg_u1', timestampIso: '2027-01-13T10:00:00Z' },
+      { id: 'e2', eventType: 'lesson_video_started', telegramId: 'tg_u1', timestampIso: '2027-01-13T12:00:00Z', payload: { lessonId: 'l1' } },
+      // у u2 нет diagnostic_a_published, но есть watch у u1 — активация считается строго по каждому пользователю
+    ],
+  });
+
+  assert.equal(report.block1Activation.m1Numerator, 1);
+  assert.equal(report.block1Activation.m1Denominator, 2);
+  assert.equal(report.block1Activation.m1FirstWeekActivationPct, 50);
+
+  assert.equal(report.block3ResultMethodology.m17ConfirmedGrowthCount, 1);
+  assert.equal(report.block3ResultMethodology.m17CompletedMonthTotal, 2);
+  assert.equal(report.block3ResultMethodology.m17ConfirmedGrowthPct, 50);
+  const techDelta = report.block3ResultMethodology.m17SkillDeltas.find((d) => d.skillId === 'technique');
+  assert.equal(techDelta?.avgDelta, 1);
+  assert.equal(techDelta?.ratedPairs, 2);
+
+  assert.equal(report.block4CuratorSupport.m18OnTimeCount, 1);
+  assert.equal(report.block4CuratorSupport.m18DueCount, 2);
+  assert.equal(report.block4CuratorSupport.m18SlaCompliancePct, 50);
+
+  assert.equal(report.block4CuratorSupport.m20FeedbackRequestsTotal, 3);
+  assert.equal(report.block4CuratorSupport.m20FeedbackRequestsClosed, 2);
+  const practiceReq = report.block4CuratorSupport.m20FeedbackRequestsByType.find((t) => t.type === 'practice');
+  assert.equal(practiceReq?.total, 2);
+  assert.equal(practiceReq?.closed, 1);
+
+  const csv = formatMetricsReportAsCsv(report);
+  assert.match(csv, /Подтверждённый рост участниц/);
+  assert.match(csv, /Соблюдение регламента кураторства/);
+});
+
+test('Auto Telegram channel access: grant creates 1-use invite link, revoke bans then unbans', async () => {
+  const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+  const mockFetch = (async (url: string, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
+    calls.push({ url: String(url), body });
+    if (String(url).includes('createChatInviteLink')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true, result: { invite_link: 'https://t.me/+oneTimeInvite' } }),
+      } as unknown as Response;
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true, result: true }),
+    } as unknown as Response;
+  }) as typeof fetch;
+
+  const invite = await createMemberChannelInviteLink({
+    telegramId: 'tg_123456',
+    memberName: 'Анна',
+    chatId: '-100111222333',
+    env: { TELEGRAM_BOT_TOKEN: 'TEST_BOT' },
+    fetchImpl: mockFetch,
+  });
+  assert.equal(invite.ok, true);
+  assert.equal(invite.inviteLink, 'https://t.me/+oneTimeInvite');
+  assert.equal(calls.length, 2);
+  assert.match(calls[0].url, /unbanChatMember$/);
+  assert.match(calls[1].url, /createChatInviteLink$/);
+  assert.equal(calls[1].body.member_limit, 1);
+
+  calls.length = 0;
+  const revoked = await removeMemberFromChannel({
+    telegramId: 'tg_123456',
+    chatId: '-100111222333',
+    env: { TELEGRAM_BOT_TOKEN: 'TEST_BOT' },
+    fetchImpl: mockFetch,
+  });
+  assert.equal(revoked.ok, true);
+  assert.equal(calls.length, 2);
+  assert.match(calls[0].url, /banChatMember$/);
+  assert.match(calls[1].url, /unbanChatMember$/);
+
+  calls.length = 0;
+  const adminStore = createEmptyAdminStore();
+  adminStore.chatSettings = {
+    clubChannelLink: 'https://t.me/club',
+    clubChannelChatId: '-100999888777',
+    autoManageChannelAccess: true,
+    curatorChatPool: [],
+    autoDistributeEnabled: true,
+  };
+  const synced = await syncMemberChannelAccess({
+    action: 'grant',
+    telegramId: 'tg_123456',
+    memberName: 'Анна',
+    adminStore,
+    env: { TELEGRAM_BOT_TOKEN: 'TEST_BOT' },
+    fetchImpl: mockFetch,
+  });
+  assert.equal(synced.ok, true);
+  assert.equal(synced.inviteLink, 'https://t.me/+oneTimeInvite');
+});
+
+console.log('ALL TZ v7 ADDENDUM & 25-METRIC TESTS PASSED');

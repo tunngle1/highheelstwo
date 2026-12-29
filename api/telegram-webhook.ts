@@ -1,5 +1,6 @@
-import { loadAdminStore } from './_adminStore.mjs';
+import { loadAdminStore, saveAdminStore, upsertMemberProfile } from './_adminStore.mjs';
 import { dispatchNotification } from './_notifications.mjs';
+import { syncMemberChannelAccess } from './_telegramChannel.mjs';
 import {
   claimRecordForTelegram,
   findSubscriptionByTelegramId,
@@ -92,6 +93,19 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         if (claimed.claimed && claimed.record) {
           await saveSubscriptionStore(claimed.store, claimed.record);
           if (resolveEffectiveStatus(claimed.record) === 'active') {
+            const channelRes = await syncMemberChannelAccess({
+              action: 'grant',
+              telegramId: tgId,
+              memberName: firstName || claimed.record.name,
+              adminStore,
+            }).catch(() => null);
+            if (channelRes?.inviteLink && adminStore) {
+              const updatedAdmin = upsertMemberProfile(adminStore, {
+                telegramId: tgId,
+                clubChannelLink: channelRes.inviteLink,
+              });
+              await saveAdminStore(updatedAdmin.store).catch(() => undefined);
+            }
             await dispatchNotification({
               eventKey: `payment:${claimed.record.lastEvent || 'subscribed'}:${claimed.record.orderId || claimed.record.id}`,
               eventType: 'payment_confirmed',
@@ -101,7 +115,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
                 accessUntilLabel: formatRuDateLabel(
                   claimed.record.accessUntilIso ?? claimed.record.paidUntilIso
                 ),
-                clubChannelUrl: adminStore?.chatSettings?.clubChannelLink,
+                clubChannelUrl: channelRes?.inviteLink || adminStore?.chatSettings?.clubChannelLink,
                 miniAppUrl: deepMiniAppUrl,
               },
             }).catch(() => undefined);
@@ -111,6 +125,12 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         } else {
           const existing = findSubscriptionByTelegramId(subStore, tgId);
           if (existing && resolveEffectiveStatus(existing) === 'active') {
+            const channelRes = await syncMemberChannelAccess({
+              action: 'grant',
+              telegramId: tgId,
+              memberName: firstName || existing.name,
+              adminStore,
+            }).catch(() => null);
             await dispatchNotification({
               eventKey: `start_paid:${tgId}:${msgKey}`,
               eventType: 'payment_confirmed',
@@ -120,7 +140,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
                 accessUntilLabel: formatRuDateLabel(
                   existing.accessUntilIso ?? existing.paidUntilIso
                 ),
-                clubChannelUrl: adminStore?.chatSettings?.clubChannelLink,
+                clubChannelUrl: channelRes?.inviteLink || adminStore?.chatSettings?.clubChannelLink,
                 miniAppUrl: deepMiniAppUrl,
               },
             }).catch(() => undefined);

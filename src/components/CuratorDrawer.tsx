@@ -37,6 +37,7 @@ import {
   autoDistributeChatsApi,
   deleteLessonApi,
   fetchAdminOverviewApi,
+  fetchUnassignedKinescopeVideosApi,
   grantOrRevokeManualAccessApi,
   publishDiagnosticApi,
   runScheduledNotificationsApi,
@@ -48,6 +49,7 @@ import {
   updateChatSettingsApi,
   upsertLessonApi,
   type AdminOverviewResponse,
+  type KinescopeUnassignedVideo,
   type StaffMemberWithSub,
 } from '../api/adminApi';
 import { downloadMetricsCsv, fetchMetricsReport } from '../api/metricsApi';
@@ -342,6 +344,9 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   const [videoUploadStage, setVideoUploadStage] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const videoFileInputRef = useRef<HTMLInputElement>(null);
+  const [unassignedVideos, setUnassignedVideos] = useState<KinescopeUnassignedVideo[]>([]);
+  const [unassignedLoading, setUnassignedLoading] = useState(false);
+  const [unassignedError, setUnassignedError] = useState<string | null>(null);
 
   // Участницы
   const [memberSearch, setMemberSearch] = useState('');
@@ -361,6 +366,8 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   const [curatorChatEdits, setCuratorChatEdits] = useState<Record<string, string>>({});
   const [curatorTgEdits, setCuratorTgEdits] = useState<Record<string, string>>({});
   const [clubChannelDraft, setClubChannelDraft] = useState('');
+  const [clubChannelChatIdDraft, setClubChannelChatIdDraft] = useState('');
+  const [autoManageChannelDraft, setAutoManageChannelDraft] = useState(true);
   const [autoDistributeDraft, setAutoDistributeDraft] = useState(true);
   const [newPoolTitle, setNewPoolTitle] = useState('');
   const [newPoolLink, setNewPoolLink] = useState('https://t.me/');
@@ -405,6 +412,18 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
     }, 3500);
   };
 
+  const loadUnassignedVideos = async (code: string) => {
+    setUnassignedLoading(true);
+    setUnassignedError(null);
+    const res = await fetchUnassignedKinescopeVideosApi(code, user.telegramId);
+    setUnassignedLoading(false);
+    if (res.ok) {
+      setUnassignedVideos(res.videos);
+    } else {
+      setUnassignedError(res.error || 'Не удалось получить видео из Kinescope.');
+    }
+  };
+
   const loadStaffData = async (code: string, role: StaffRole, q = '') => {
     setOverviewLoading(true);
     const ov = await fetchAdminOverviewApi(code, user.telegramId, q);
@@ -415,6 +434,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
     if (role === 'admin' || role === 'owner' || role === 'tech') {
       const mr = await fetchMetricsReport({ passcode: code, staffId: user.telegramId });
       if (mr.ok && mr.report) setMetricsReport(mr.report);
+      void loadUnassignedVideos(code);
     }
   };
 
@@ -465,6 +485,8 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
   useEffect(() => {
     if (overview?.chatSettings) {
       setClubChannelDraft(overview.chatSettings.clubChannelLink || '');
+      setClubChannelChatIdDraft(overview.chatSettings.clubChannelChatId || '');
+      setAutoManageChannelDraft(overview.chatSettings.autoManageChannelAccess !== false);
       setAutoDistributeDraft(Boolean(overview.chatSettings.autoDistributeEnabled));
     }
   }, [overview?.chatSettings]);
@@ -1721,6 +1743,115 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                       </button>
                     </div>
 
+                    {/* Нераспределённые видео из Kinescope */}
+                    <section className="rounded-[22px] border border-[#E5DEE2] bg-white p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <h4 className="text-sm font-extrabold text-[#111111]">
+                              Нераспределённые видео из Kinescope
+                            </h4>
+                            <span className="rounded-full bg-[#FCD6E7] px-2 py-0.5 text-[10.5px] font-extrabold text-[#B8135C] tabular-nums">
+                              {unassignedVideos.length}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-[11.5px] text-[#6F686C]">
+                            Если загрузили урок напрямую в Kinescope — он появится здесь. Нажмите
+                            «Оформить как урок», заполните данные и опубликуйте.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={unassignedLoading}
+                          onClick={() => void loadUnassignedVideos(authedCode)}
+                          className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border border-[#E5DEE2] bg-[#FAF8F6] px-3.5 text-xs font-bold text-[#111111] hover:border-[#E91E78] disabled:opacity-50"
+                        >
+                          <RefreshCw
+                            className={`h-3.5 w-3.5 ${unassignedLoading ? 'animate-spin' : ''}`}
+                          />
+                          <span>Проверить Kinescope</span>
+                        </button>
+                      </div>
+
+                      {unassignedError ? (
+                        <p className="rounded-xl bg-[#FEE2E2] px-3 py-2 text-xs font-semibold text-[#991B1B]">
+                          {unassignedError}
+                        </p>
+                      ) : unassignedLoading && unassignedVideos.length === 0 ? (
+                        <p className="text-xs text-[#6F686C]">Проверяем видео в Kinescope...</p>
+                      ) : unassignedVideos.length === 0 ? (
+                        <p className="rounded-xl bg-[#FAF8F6] px-3.5 py-2.5 text-xs text-[#6F686C]">
+                          Новых нераспределённых видео в Kinescope сейчас нет.
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {unassignedVideos.map((v) => {
+                            const mins = v.durationSeconds
+                              ? Math.max(1, Math.round(v.durationSeconds / 60))
+                              : 8;
+                            return (
+                              <div
+                                key={v.videoId}
+                                className="flex flex-col gap-3 rounded-2xl border border-[#EAE3E6] bg-[#FAF8F6] p-3 sm:flex-row sm:items-center sm:justify-between"
+                              >
+                                <div className="flex min-w-0 items-center gap-3">
+                                  {v.posterUrl ? (
+                                    <img
+                                      src={v.posterUrl}
+                                      alt=""
+                                      className="h-14 w-24 shrink-0 rounded-xl object-cover bg-[#111111]"
+                                    />
+                                  ) : (
+                                    <div className="flex h-14 w-24 shrink-0 items-center justify-center rounded-xl bg-[#111111] text-white/70">
+                                      <Video className="h-5 w-5" />
+                                    </div>
+                                  )}
+                                  <div className="min-w-0 space-y-1">
+                                    <p className="truncate text-xs font-extrabold text-[#111111]">
+                                      {v.title}
+                                    </p>
+                                    <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                                      <span
+                                        className={`rounded-full px-2 py-0.5 font-bold ${
+                                          v.status === 'done'
+                                            ? 'bg-[#E3F9E5] text-[#1E6B38]'
+                                            : 'bg-[#FEF3C7] text-[#92400E]'
+                                        }`}
+                                      >
+                                        {v.status === 'done' ? 'Готово' : 'Обработка'}
+                                      </span>
+                                      <span className="font-semibold text-[#6F686C]">
+                                        {mins} мин
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setEditorLesson({
+                                      ...createBlankLessonDraft(),
+                                      title: v.title === 'Без названия' ? '' : v.title,
+                                      description: v.description || '',
+                                      durationMinutes: mins,
+                                      coverUrl: v.posterUrl || '',
+                                      kinescopeVideoId: v.videoId,
+                                      kinescopeEmbedUrl: v.embedUrl,
+                                      publishStatus: 'draft',
+                                    })
+                                  }
+                                  className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#111111] px-4 text-xs font-bold text-white hover:bg-[#E91E78]"
+                                >
+                                  <span>Оформить как урок →</span>
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
+
                     {/* Quick Counters */}
                     <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                       <div className="rounded-2xl border border-[#E5DEE2] bg-white px-3.5 py-2.5">
@@ -2435,18 +2566,49 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                       </label>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-2.5">
                       <label className="text-[11px] font-bold text-[#6F686C]">
                         Ссылка на канал клуба (для всех по умолчанию)
                       </label>
-                      <div className="flex flex-wrap gap-2">
+                      <input
+                        type="url"
+                        value={clubChannelDraft}
+                        onChange={(e) => setClubChannelDraft(e.target.value)}
+                        placeholder="https://t.me/..."
+                        className="min-h-[40px] w-full rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3 text-xs focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                      />
+
+                      <div className="space-y-2 rounded-xl border border-[#EAE3E6] bg-[#FAF8F6] p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label className="text-[11px] font-bold text-[#111111]">
+                            Автодобавление и автоудаление в закрытом канале (chat_id)
+                          </label>
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-bold text-[#111111]">
+                            <input
+                              type="checkbox"
+                              checked={autoManageChannelDraft}
+                              onChange={(e) => setAutoManageChannelDraft(e.target.checked)}
+                              className="accent-[#E91E78]"
+                            />
+                            <span>Включено</span>
+                          </label>
+                        </div>
                         <input
-                          type="url"
-                          value={clubChannelDraft}
-                          onChange={(e) => setClubChannelDraft(e.target.value)}
-                          placeholder="https://t.me/..."
-                          className="min-h-[40px] flex-1 rounded-xl border border-[#DDD5D9] bg-[#FAF8F6] px-3 text-xs focus:border-[#E91E78] focus:bg-white focus:outline-none"
+                          type="text"
+                          value={clubChannelChatIdDraft}
+                          onChange={(e) => setClubChannelChatIdDraft(e.target.value)}
+                          placeholder="Например: -1001234567890"
+                          className="min-h-[38px] w-full rounded-xl border border-[#DDD5D9] bg-white px-3 text-xs focus:border-[#E91E78] focus:outline-none"
                         />
+                        <p className="text-[10.5px] leading-relaxed text-[#6F686C]">
+                          Добавьте бота администратором закрытого канала с правами «Приглашать
+                          пользователей» и «Блокировать пользователей». При оплате бот выдаст
+                          одноразовую ссылку, а при окончании подписки автоматически удалит
+                          участницу (без вечного бана).
+                        </p>
+                      </div>
+
+                      <div className="flex justify-end">
                         <button
                           type="button"
                           onClick={async () => {
@@ -2455,18 +2617,20 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                               authedCode,
                               {
                                 clubChannelLink: clubChannelDraft.trim(),
+                                clubChannelChatId: clubChannelChatIdDraft.trim(),
+                                autoManageChannelAccess: autoManageChannelDraft,
                                 autoDistributeEnabled: autoDistributeDraft,
                               },
                               user.telegramId
                             );
                             if (res.ok) {
                               await loadStaffData(authedCode, staffRole, memberSearch);
-                              showToast('Ссылка на канал клуба обновлена.');
+                              showToast('Настройки канала клуба сохранены.');
                             } else {
-                              showToast(res.error || 'Не удалось сохранить ссылку.', 'error');
+                              showToast(res.error || 'Не удалось сохранить настройки.', 'error');
                             }
                           }}
-                          className="min-h-[40px] rounded-full bg-[#111111] px-4 text-xs font-bold text-white hover:bg-[#E91E78]"
+                          className="min-h-[40px] rounded-full bg-[#111111] px-5 text-xs font-bold text-white hover:bg-[#E91E78]"
                         >
                           Сохранить канал
                         </button>
@@ -3516,16 +3680,16 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                 );
               })()}
 
-              {/* ============ TAB: МЕТРИКИ (22) ============ */}
+              {/* ============ TAB: МЕТРИКИ (ПРОДУКТОВЫЕ ИЗ EXCEL) ============ */}
               {tab === 'metrics' && isAdminOrOwner && (
                 <div className="space-y-4 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h3 className="text-base font-extrabold text-[#111111]">
-                        Продуктовые метрики (22 показателя)
+                        Продуктовые метрики клуба
                       </h3>
                       <p className="text-xs text-[#6F686C]">
-                        Уникальные сегменты просмотра, порог 90%, медиана ответа, дедупликация сбоев
+                        Только продуктовые показатели (5 блоков, 3 ключевые метрики) · без маркетинга и продаж
                       </p>
                     </div>
                     <button
@@ -3547,19 +3711,67 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                     </p>
                   ) : (
                     <>
+                      {/* 3 КЛЮЧЕВЫЕ ПРОДУКТОВЫЕ МЕТРИКИ */}
+                      <section className="grid gap-2.5 sm:grid-cols-3">
+                        <div className="rounded-[20px] border border-[#1E6B38]/25 bg-[#E3F9E5] p-4">
+                          <p className="text-[10px] font-extrabold tracking-wide text-[#1E6B38] uppercase">
+                            Ключевая · Активация
+                          </p>
+                          <p className="mt-1 text-xs font-bold text-[#111111]">
+                            В первую неделю (цель 80–90%)
+                          </p>
+                          <p className="mt-1 text-2xl font-extrabold text-[#1E6B38] tabular-nums">
+                            {metricsReport.block1Activation.m1FirstWeekActivationPct ?? '—'}%
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[#1E6B38]/80">
+                            {metricsReport.block1Activation.m1Numerator} /{' '}
+                            {metricsReport.block1Activation.m1Denominator} чел.
+                          </p>
+                        </div>
+
+                        <div className="rounded-[20px] border border-[#E91E78]/25 bg-[#FCD6E7]/55 p-4">
+                          <p className="text-[10px] font-extrabold tracking-wide text-[#B8135C] uppercase">
+                            Ключевая · Результат
+                          </p>
+                          <p className="mt-1 text-xs font-bold text-[#111111]">
+                            Подтверждённый рост (А → Б)
+                          </p>
+                          <p className="mt-1 text-2xl font-extrabold text-[#E91E78] tabular-nums">
+                            {metricsReport.block3ResultMethodology.m17ConfirmedGrowthPct ?? '—'}%
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[#9D174D]">
+                            {metricsReport.block3ResultMethodology.m17ConfirmedGrowthCount} /{' '}
+                            {metricsReport.block3ResultMethodology.m17CompletedMonthTotal} уч.
+                          </p>
+                        </div>
+
+                        <div className="rounded-[20px] border border-[#3730A3]/25 bg-[#E0E7FF]/75 p-4">
+                          <p className="text-[10px] font-extrabold tracking-wide text-[#3730A3] uppercase">
+                            Ключевая · Кураторство
+                          </p>
+                          <p className="mt-1 text-xs font-bold text-[#111111]">
+                            Соблюдение регламента (≤ 48 ч)
+                          </p>
+                          <p className="mt-1 text-2xl font-extrabold text-[#3730A3] tabular-nums">
+                            {metricsReport.block4CuratorSupport.m18SlaCompliancePct ?? '—'}%
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[#3730A3]/80">
+                            {metricsReport.block4CuratorSupport.m18OnTimeCount} /{' '}
+                            {metricsReport.block4CuratorSupport.m18DueCount} проверок
+                          </p>
+                        </div>
+                      </section>
+
                       <section className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-2.5">
-                        <h4 className="font-extrabold text-[#111111]">1. Активация (метрики 1–7)</h4>
+                        <h4 className="font-extrabold text-[#111111]">1. Активация</h4>
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                          <div className="rounded-xl bg-[#FCD6E7]/45 p-3">
-                            <p className="text-[11px] text-[#5E575B]">В 1-ю неделю (цель 80–90%)</p>
-                            <p className="text-xl font-extrabold text-[#E91E78]">
-                              {metricsReport.block1Activation.m1FirstWeekActivationPct ?? '—'}%
-                            </p>
-                          </div>
                           <div className="rounded-xl bg-[#FAF8F6] p-3">
-                            <p className="text-[11px] text-[#6F686C]">Первый вход</p>
+                            <p className="text-[11px] text-[#6F686C]">Первый вход после оплаты</p>
                             <p className="text-xl font-extrabold">
                               {metricsReport.block1Activation.m2FirstLoginPct ?? '—'}%
+                            </p>
+                            <p className="text-[10.5px] text-[#6F686C]">
+                              {metricsReport.block1Activation.m2Count} чел.
                             </p>
                           </div>
                           <div className="rounded-xl bg-[#FAF8F6] p-3">
@@ -3567,28 +3779,49 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                             <p className="text-xl font-extrabold">
                               {metricsReport.block1Activation.m3OnboardingStartedPct ?? '—'}%
                             </p>
-                          </div>
-                          <div className="rounded-xl bg-[#FAF8F6] p-3">
-                            <p className="text-[11px] text-[#6F686C]">Ответы сохранены</p>
-                            <p className="text-xl font-extrabold">
-                              {metricsReport.block1Activation.m4OnboardingCompletedPct ?? '—'}%
+                            <p className="text-[10.5px] text-[#6F686C]">
+                              {metricsReport.block1Activation.m3Count} чел.
                             </p>
                           </div>
                           <div className="rounded-xl bg-[#FAF8F6] p-3">
-                            <p className="text-[11px] text-[#6F686C]">Сдача Точки А</p>
+                            <p className="text-[11px] text-[#6F686C]">Завершение онбординга</p>
+                            <p className="text-xl font-extrabold">
+                              {metricsReport.block1Activation.m4OnboardingCompletedPct ?? '—'}%
+                            </p>
+                            <p className="text-[10.5px] text-[#6F686C]">
+                              {metricsReport.block1Activation.m4Count} чел.
+                            </p>
+                          </div>
+                          <div className="rounded-xl bg-[#FAF8F6] p-3">
+                            <p className="text-[11px] text-[#6F686C]">Сдача диагностики А</p>
                             <p className="text-xl font-extrabold">
                               {metricsReport.block1Activation.m5DiagnosticASubmittedPct ?? '—'}%
+                            </p>
+                            <p className="text-[10.5px] text-[#6F686C]">
+                              {metricsReport.block1Activation.m5Count} чел.
                             </p>
                           </div>
                           <div className="rounded-xl bg-[#FAF8F6] p-3">
                             <p className="text-[11px] text-[#6F686C]">
-                              Готово А (ждут: {metricsReport.block1Activation.m6PendingCount})
+                              Завершение А (ждут: {metricsReport.block1Activation.m6PendingCount})
                             </p>
                             <p className="text-xl font-extrabold">
                               {metricsReport.block1Activation.m6DiagnosticACompletedPct ?? '—'}%
                             </p>
+                            <p className="text-[10.5px] text-[#6F686C]">
+                              Готово: {metricsReport.block1Activation.m6Count}
+                            </p>
+                          </div>
+                          <div className="rounded-xl bg-[#FAF8F6] p-3">
+                            <p className="text-[11px] text-[#6F686C]">Оплативших / в базе</p>
+                            <p className="text-xl font-extrabold">
+                              {metricsReport.totals.paidUsers} / {metricsReport.totals.membersCount}
+                            </p>
                           </div>
                         </div>
+                        <p className="pt-1 text-[11px] font-bold text-[#6F686C]">
+                          Отвал по шагам анкеты (1–10)
+                        </p>
                         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
                           {metricsReport.block1Activation.m7OnboardingStepDropoff.map((st) => (
                             <div key={st.step} className="rounded-xl bg-[#FAF8F6] p-2 text-center">
@@ -3601,11 +3834,11 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
 
                       <section className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-2.5">
                         <h4 className="font-extrabold text-[#111111]">
-                          2. Активность и контент (метрики 8–16)
+                          2. Активность и контент
                         </h4>
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                           <div className="rounded-xl bg-[#FAF8F6] p-3">
-                            <p className="text-[11px] text-[#6F686C]">Начали урок</p>
+                            <p className="text-[11px] text-[#6F686C]">Начали смотреть урок</p>
                             <p className="text-lg font-extrabold">
                               {metricsReport.block2ActivityContent.m9StartedLessonRoutePct ?? '—'}%
                             </p>
@@ -3617,13 +3850,13 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                             </p>
                           </div>
                           <div className="rounded-xl bg-[#FAF8F6] p-3">
-                            <p className="text-[11px] text-[#6F686C]">Досмотр ≥90%</p>
+                            <p className="text-[11px] text-[#6F686C]">Завершили просмотр (≥90%)</p>
                             <p className="text-lg font-extrabold">
                               {metricsReport.block2ActivityContent.m11FinishedWatch90Pct ?? '—'}%
                             </p>
                           </div>
                           <div className="rounded-xl bg-[#FAF8F6] p-3">
-                            <p className="text-[11px] text-[#6F686C]">Пройдено</p>
+                            <p className="text-[11px] text-[#6F686C]">Отметили пройденным</p>
                             <p className="text-lg font-extrabold">
                               {metricsReport.block2ActivityContent.m12MarkedLessonDonePct ?? '—'}%
                             </p>
@@ -3635,7 +3868,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                             </p>
                           </div>
                           <div className="rounded-xl bg-[#FAF8F6] p-3">
-                            <p className="text-[11px] text-[#6F686C]">Прогресс месяца</p>
+                            <p className="text-[11px] text-[#6F686C]">Прогресс месяца (из 6)</p>
                             <p className="text-lg font-extrabold">
                               {metricsReport.block2ActivityContent.m14AvgMonthProgressOf6Pct ?? '—'}%
                             </p>
@@ -3655,32 +3888,107 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                         </div>
                       </section>
 
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <section className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-1.5">
-                          <h4 className="font-extrabold text-[#111111]">3. Методология (17) и кураторы (18–20)</h4>
-                          <p>
+                      {/* Блок 3: Результат и методология */}
+                      <section className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h4 className="font-extrabold text-[#111111]">
+                            3. Результат и методология
+                          </h4>
+                          <span className="rounded-full bg-[#FAF8F6] px-3 py-1 text-[11px] font-bold text-[#5E575B]">
                             Корректировки маршрута:{' '}
                             <strong className="text-[#E91E78]">
                               {metricsReport.block3ResultMethodology.m17RouteAdjustmentPct ?? '—'}%
+                            </strong>{' '}
+                            ({metricsReport.block3ResultMethodology.m17AdjustedCount}/
+                            {metricsReport.block3ResultMethodology.m17ReviewedCount})
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-6">
+                          {metricsReport.block3ResultMethodology.m17SkillDeltas.map((d) => {
+                            const label =
+                              SKILL_MAP[d.skillId as SkillId]?.shortName || d.skillId;
+                            const valText =
+                              d.avgDelta === null
+                                ? '—'
+                                : d.avgDelta > 0
+                                ? `+${d.avgDelta}`
+                                : String(d.avgDelta);
+                            return (
+                              <div
+                                key={d.skillId}
+                                className="rounded-xl bg-[#FAF8F6] p-2.5 text-center"
+                              >
+                                <p className="truncate text-[10.5px] font-bold text-[#6F686C]">
+                                  {label}
+                                </p>
+                                <p
+                                  className={`mt-0.5 text-base font-extrabold tabular-nums ${
+                                    d.avgDelta !== null && d.avgDelta > 0
+                                      ? 'text-[#1E6B38]'
+                                      : d.avgDelta !== null && d.avgDelta < 0
+                                      ? 'text-[#B91C1C]'
+                                      : 'text-[#111111]'
+                                  }`}
+                                >
+                                  {valText}
+                                </p>
+                                <p className="text-[9.5px] text-[#8E868B]">
+                                  пар: {d.ratedPairs}
+                                </p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </section>
+
+                      {/* Блок 4 и Блок 5 */}
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <section className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-2">
+                          <h4 className="font-extrabold text-[#111111]">
+                            4. Кураторское сопровождение
+                          </h4>
+                          <p>
+                            Соблюдение регламента (SLA 48ч):{' '}
+                            <strong className="text-[#3730A3]">
+                              {metricsReport.block4CuratorSupport.m18SlaCompliancePct ?? '—'}%
                             </strong>
                           </p>
                           <p>
-                            Полнота (SLA 48ч):{' '}
+                            Полнота сопровождения:{' '}
                             <strong>{metricsReport.block4CuratorSupport.m19SupportCompletenessPct ?? '—'}%</strong>
                           </p>
                           <p>
-                            Первый ответ (среднее / медиана):{' '}
+                            Время первого ответа (средн. / мед.):{' '}
                             <strong>
                               {metricsReport.block4CuratorSupport.m20FirstResponseMeanHours ?? '—'}ч /{' '}
                               {metricsReport.block4CuratorSupport.m20FirstResponseMedianHours ?? '—'}ч
                             </strong>
                           </p>
+                          <div className="space-y-1 border-t border-[#F0EAED] pt-2">
+                            <p className="text-[11px] font-bold text-[#6F686C]">
+                              Запросы ОС: {metricsReport.block4CuratorSupport.m20FeedbackRequestsClosed}/
+                              {metricsReport.block4CuratorSupport.m20FeedbackRequestsTotal} (
+                              {metricsReport.block4CuratorSupport.m20FeedbackRequestsClosedPct ?? '—'}%)
+                            </p>
+                            {metricsReport.block4CuratorSupport.m20FeedbackRequestsByType.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {metricsReport.block4CuratorSupport.m20FeedbackRequestsByType.map((ft) => (
+                                  <span
+                                    key={ft.type}
+                                    className="rounded-full bg-[#FAF8F6] px-2.5 py-0.5 text-[10.5px] font-bold text-[#3E393C]"
+                                  >
+                                    {ft.label}: {ft.closed}/{ft.total}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
                         </section>
 
-                        <section className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-1.5">
-                          <h4 className="font-extrabold text-[#111111]">5. Качество продукта (21–22)</h4>
+                        <section className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-2">
+                          <h4 className="font-extrabold text-[#111111]">5. Качество продукта</h4>
                           <p>
-                            Отклик еженедельного опроса:{' '}
+                            Еженедельная ОС (отклик):{' '}
                             <strong>{metricsReport.block5ProductQuality.m21SurveyResponseRatePct ?? '—'}%</strong>
                           </p>
                           <p>
@@ -3690,16 +3998,36 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
                           </p>
                           <p>
                             Уникальные сбои:{' '}
-                            <strong>{metricsReport.block5ProductQuality.m22UniqueErrorsCount}</strong>
+                            <strong
+                              className={
+                                metricsReport.block5ProductQuality.m22UniqueErrorsCount > 0
+                                  ? 'text-[#B91C1C]'
+                                  : 'text-[#1E6B38]'
+                              }
+                            >
+                              {metricsReport.block5ProductQuality.m22UniqueErrorsCount}
+                            </strong>
                           </p>
+                          {metricsReport.block5ProductQuality.m22ErrorRatesByAction.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 pt-1">
+                              {metricsReport.block5ProductQuality.m22ErrorRatesByAction.map((er) => (
+                                <span
+                                  key={er.action}
+                                  className="rounded-full bg-[#FEE2E2]/70 px-2.5 py-0.5 text-[10.5px] font-bold text-[#991B1B]"
+                                >
+                                  {er.action}: {er.failurePercent ?? '—'}%
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </section>
                       </div>
 
-                      {/* Метрика 8 и 18: таблицы для админа */}
+                      {/* Последнее действие и нагрузка кураторов */}
                       <div className="grid gap-3 sm:grid-cols-2">
                         <section className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-2">
                           <h4 className="font-extrabold text-[#111111]">
-                            8. Последнее действие участниц
+                            Последнее действие участниц
                           </h4>
                           {metricsReport.block2ActivityContent.m8LastActions.length === 0 ? (
                             <p className="text-[#6F686C]">Нет данных об активности.</p>
@@ -3722,7 +4050,7 @@ export const CuratorDrawer: React.FC<CuratorDrawerProps> = ({
 
                         <section className="rounded-[20px] border border-[#E5DEE2] bg-white p-4 space-y-2">
                           <h4 className="font-extrabold text-[#111111]">
-                            18. Нагрузка и очередь кураторов
+                            Нагрузка и очередь кураторов
                           </h4>
                           {metricsReport.block4CuratorSupport.m18CuratorWorkload.length === 0 ? (
                             <p className="text-[#6F686C]">Нет данных по кураторам.</p>

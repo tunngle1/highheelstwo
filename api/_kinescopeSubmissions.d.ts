@@ -39,8 +39,37 @@ export function initKinescopeTusUpload(
   params: InitKinescopeUploadInput
 ): Promise<InitKinescopeUploadResult>;
 
+export interface KinescopeVideoListItem {
+  videoId: string;
+  title: string;
+  description: string;
+  durationSeconds?: number;
+  status: string;
+  embedUrl: string;
+  playUrl: string;
+  posterUrl?: string;
+  createdAt?: string;
+  folderId?: string;
+  projectId?: string;
+}
+
+export interface ListKinescopeVideosResult {
+  ok: boolean;
+  statusCode: number;
+  videos: KinescopeVideoListItem[];
+  submissionsFolderId?: string;
+  error?: string;
+}
+
 export function fetchKinescopeVideoInfo(params: {
   videoId: string;
   env?: Record<string, string | undefined>;
   fetchImpl?: typeof fetch;
 }): Promise<KinescopeVideoInfoResult>;
+
+export function listKinescopeVideos(params?: {
+  perPage?: number;
+  projectId?: string;
+  env?: Record<string, string | undefined>;
+  fetchImpl?: typeof fetch;
+}): Promise<ListKinescopeVideosResult>;

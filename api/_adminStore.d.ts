@@ -27,6 +27,7 @@ export interface CuratorEntry {
   telegramId?: string;
   username?: string;
   telegramChatLink: string;
+  telegramChatId?: string;
   createdAtIso: string;
 }
 
@@ -39,6 +40,8 @@ export interface ChatLinkPoolItem {
 
 export interface ChatSettings {
   clubChannelLink: string;
+  clubChannelChatId?: string;
+  autoManageChannelAccess?: boolean;
   curatorChatPool: ChatLinkPoolItem[];
   autoDistributeEnabled: boolean;
 }
@@ -145,7 +148,14 @@ export function setStaffRole(
 export function addCurator(
   store: AdminStoreData,
   actor: StaffActor,
-  payload: { id?: string; name: string; telegramId?: string; username?: string; telegramChatLink?: string },
+  payload: {
+    id?: string;
+    name: string;
+    telegramId?: string;
+    username?: string;
+    telegramChatLink?: string;
+    telegramChatId?: string;
+  },
   now?: Date
 ): { store: AdminStoreData; curator: CuratorEntry };
 export function assignMemberToCurator(

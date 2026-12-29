@@ -3,10 +3,12 @@ import {
   reconcileStaffIdentity,
   resolveStaffActor,
   saveAdminStore,
+  upsertMemberProfile,
 } from './_adminStore.mjs';
 import type { StaffRole } from './_adminStore.d.ts';
 import { isGetCourseApiConfigured } from './_getcourseApi.mjs';
 import { dispatchNotification } from './_notifications.mjs';
+import { syncMemberChannelAccess } from './_telegramChannel.mjs';
 import {
   buildGetCourseCheckoutUrl,
   claimRecordForTelegram,
@@ -260,6 +262,19 @@ export default async function handler(req: VercelReq, res: VercelRes) {
 
         await saveSubscriptionStore(claimed.store, claimed.record);
         if (resolveEffectiveStatus(claimed.record) === 'active') {
+          const channelRes = await syncMemberChannelAccess({
+            action: 'grant',
+            telegramId,
+            memberName: claimed.record.name,
+            adminStore,
+          }).catch(() => null);
+          if (channelRes?.inviteLink && adminStore) {
+            const updatedAdmin = upsertMemberProfile(adminStore, {
+              telegramId,
+              clubChannelLink: channelRes.inviteLink,
+            });
+            await saveAdminStore(updatedAdmin.store).catch(() => undefined);
+          }
           void dispatchNotification({
             eventKey: `payment:${claimed.record.lastEvent || 'subscribed'}:${claimed.record.orderId || claimed.record.id}`,
             eventType: 'payment_confirmed',
@@ -268,7 +283,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
               accessUntilLabel: formatRuDateLabel(
                 claimed.record.accessUntilIso ?? claimed.record.paidUntilIso
               ),
-              clubChannelUrl: adminStore?.chatSettings?.clubChannelLink,
+              clubChannelUrl: channelRes?.inviteLink || adminStore?.chatSettings?.clubChannelLink,
             },
           }).catch(() => undefined);
         }

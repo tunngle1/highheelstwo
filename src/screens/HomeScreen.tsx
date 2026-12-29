@@ -314,7 +314,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         ) : (
           <button
             type="button"
-            onClick={() => onNavigate('route')}
+            onClick={() => (needsPointAUpload ? openPointA() : onNavigate('route'))}
             className="hhc-tape relative block w-full -rotate-[1.2deg] px-4 py-4 text-left transition-transform duration-100 ease-out active:scale-[0.98] sm:px-5 sm:py-5"
           >
             <div className="flex items-center gap-3.5">
